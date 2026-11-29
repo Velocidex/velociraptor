@@ -21,6 +21,8 @@ import (
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
+	"www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 
 	_ "www.velocidex.com/golang/velociraptor/accessors/data"
 	_ "www.velocidex.com/golang/velociraptor/vql/parsers"
@@ -293,6 +295,230 @@ func (self *NotebookTestSuite) TestCreateNotebook() {
 
 	// Make sure uploads are properly encoded into the file
 	assert.Contains(self.T(), html_export, "downloadFile('aGVsbG8=', 'file.txt')")
+}
+
+func (self *NotebookTestSuite) buildUserScope(
+	repository services.Repository,
+	username string,
+) vfilter.Scope {
+	manager, err := services.GetRepositoryManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	return manager.BuildScope(services.ScopeBuilder{
+		Config:     self.ConfigObj,
+		ACLManager: acl_managers.NewServerACLManager(self.ConfigObj, username),
+		Repository: repository,
+		Logger: logging.NewPlainLogger(
+			self.ConfigObj, &logging.FrontendComponent),
+		Env: ordereddict.NewDict(),
+	})
+}
+
+func (self *NotebookTestSuite) TestNotebookPermissions() {
+	assert.NoError(self.T(), services.GrantRoles(
+		self.ConfigObj, "analyst1", []string{"analyst"}))
+	assert.NoError(self.T(), services.GrantRoles(
+		self.ConfigObj, "collaborator", []string{"investigator"}))
+	assert.NoError(self.T(), services.GrantRoles(
+		self.ConfigObj, "reader1", []string{"reader"}))
+
+	repository := self.LoadArtifacts(testArtifacts...)
+	adminScope := self.buildUserScope(repository, "admin")
+	defer adminScope.Close()
+	analystScope := self.buildUserScope(repository, "analyst1")
+	defer analystScope.Close()
+	collabScope := self.buildUserScope(repository, "collaborator")
+	defer collabScope.Close()
+	readerScope := self.buildUserScope(repository, "reader1")
+	defer readerScope.Close()
+
+	// Check declared VQL metadata permissions.
+	typeMap := types.NewTypeMap()
+	assert.Equal(self.T(), "NOTEBOOK_EDITOR", utils.GetString(
+		CreateNotebookFunction{}.Info(adminScope, typeMap).Metadata, "permissions"))
+	assert.Equal(self.T(), "NOTEBOOK_EDITOR", utils.GetString(
+		UpdateNotebookFunction{}.Info(adminScope, typeMap).Metadata, "permissions"))
+	assert.Equal(self.T(), "NOTEBOOK_EDITOR", utils.GetString(
+		UpdateNotebookCellFunction{}.Info(adminScope, typeMap).Metadata, "permissions"))
+	assert.Equal(self.T(), "SERVER_ADMIN", utils.GetString(
+		DeleteNotebookPlugin{}.Info(adminScope, typeMap).Metadata, "permissions"))
+
+	notebookManager, err := services.GetNotebookManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	// Readers do not hold NOTEBOOK_EDITOR and cannot create notebooks.
+	readerCreate := (&CreateNotebookFunction{}).Call(self.Ctx, readerScope,
+		ordereddict.NewDict().
+			Set("name", "Denied").
+			Set("artifacts", "Test.Artifact"))
+	assert.Equal(self.T(), vfilter.Null{}, readerCreate)
+
+	// Analysts hold NOTEBOOK_EDITOR (without COLLECT_SERVER) and can create,
+	// update metadata, and add/update/delete cells in their own notebooks.
+	resAny := (&CreateNotebookFunction{}).Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("name", "AnalystNotebook").
+			Set("description", "Initial").
+			Set("collaborators", []string{"collaborator"}).
+			Set("artifacts", "Test.Artifact"))
+	analystNB, ok := resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), "analyst1", analystNB.Creator)
+
+	resAny = UpdateNotebookFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("description", "Updated by analyst"))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), "Updated by analyst", analystNB.Description)
+
+	resAny = UpdateNotebookCellFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("input", "cell 1").
+			Set("output", "out 1"))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), 2, len(analystNB.CellMetadata))
+	cellID := analystNB.CellMetadata[1].CellId
+
+	resAny = UpdateNotebookCellFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("cell_id", cellID).
+			Set("input", "cell 1 edited").
+			Set("output", "out 1 edited"))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), "out 1 edited", analystNB.CellMetadata[1].Output)
+
+	// Shared collaborators with NOTEBOOK_EDITOR can also update the notebook and cells.
+	resAny = UpdateNotebookFunction{}.Call(self.Ctx, collabScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("description", "Updated by collaborator"))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), "Updated by collaborator", analystNB.Description)
+
+	resAny = UpdateNotebookCellFunction{}.Call(self.Ctx, collabScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("input", "cell 2").
+			Set("output", "out 2"))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), 3, len(analystNB.CellMetadata))
+
+	// Owner can delete a cell.
+	resAny = UpdateNotebookCellFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("cell_id", analystNB.CellMetadata[2].CellId).
+			Set("delete", true))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), 2, len(analystNB.CellMetadata))
+
+	// Private notebook created by admin: analyst1 (not creator/collaborator) cannot edit it,
+	// while reader1 cannot edit even if public.
+	resAny = (&CreateNotebookFunction{}).Call(self.Ctx, adminScope,
+		ordereddict.NewDict().
+			Set("name", "AdminPrivate").
+			Set("description", "Admin only").
+			Set("public", false).
+			Set("artifacts", "Test.Artifact"))
+	adminNB, ok := resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+
+	resAny = UpdateNotebookCellFunction{}.Call(self.Ctx, adminScope,
+		ordereddict.NewDict().
+			Set("notebook_id", adminNB.NotebookId).
+			Set("input", "admin cell").
+			Set("output", "admin out"))
+	adminNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	adminCellID := adminNB.CellMetadata[1].CellId
+
+	assert.Equal(self.T(), vfilter.Null{}, UpdateNotebookFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", adminNB.NotebookId).
+			Set("description", "Hijacked").
+			Set("attachment", "evil")))
+	assert.Equal(self.T(), vfilter.Null{}, UpdateNotebookCellFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", adminNB.NotebookId).
+			Set("input", "injected").
+			Set("output", "injected")))
+	assert.Equal(self.T(), vfilter.Null{}, UpdateNotebookCellFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", adminNB.NotebookId).
+			Set("cell_id", adminCellID).
+			Set("input", "overwritten").
+			Set("output", "overwritten")))
+	assert.Equal(self.T(), vfilter.Null{}, UpdateNotebookCellFunction{}.Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", adminNB.NotebookId).
+			Set("cell_id", adminCellID).
+			Set("delete", true)))
+
+	unchangedAdminNB, err := notebookManager.GetNotebook(
+		self.Ctx, adminNB.NotebookId, services.DO_NOT_INCLUDE_UPLOADS)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), "Admin only", unchangedAdminNB.Description)
+	assert.Equal(self.T(), 2, len(unchangedAdminNB.CellMetadata))
+
+	// Readers without NOTEBOOK_EDITOR cannot update even a public notebook.
+	publicNBRes := (&CreateNotebookFunction{}).Call(self.Ctx, adminScope,
+		ordereddict.NewDict().
+			Set("name", "PublicNB").
+			Set("public", true).
+			Set("artifacts", "Test.Artifact"))
+	publicNB := publicNBRes.(*api_proto.NotebookMetadata)
+	assert.Equal(self.T(), vfilter.Null{}, UpdateNotebookFunction{}.Call(self.Ctx, readerScope,
+		ordereddict.NewDict().
+			Set("notebook_id", publicNB.NotebookId).
+			Set("description", "Reader edit")))
+	assert.Equal(self.T(), vfilter.Null{}, UpdateNotebookCellFunction{}.Call(self.Ctx, readerScope,
+		ordereddict.NewDict().
+			Set("notebook_id", publicNB.NotebookId).
+			Set("input", "Reader cell").
+			Set("output", "Reader out")))
+
+	// Analysts cannot use notebook_delete (requires SERVER_ADMIN), even on their own notebook.
+	var deleteRows []vfilter.Row
+	for row := range (&DeleteNotebookPlugin{}).Call(self.Ctx, analystScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("really_do_it", true)) {
+		deleteRows = append(deleteRows, row)
+	}
+	assert.Equal(self.T(), 0, len(deleteRows))
+	_, err = notebookManager.GetNotebook(
+		self.Ctx, analystNB.NotebookId, services.DO_NOT_INCLUDE_UPLOADS)
+	assert.NoError(self.T(), err)
+
+	// Administrators (SERVER_ADMIN) can still edit another user's private notebook
+	// and delete notebooks via automation.
+	resAny = UpdateNotebookFunction{}.Call(self.Ctx, adminScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("description", "Admin automation edit"))
+	analystNB, ok = resAny.(*api_proto.NotebookMetadata)
+	assert.True(self.T(), ok)
+	assert.Equal(self.T(), "Admin automation edit", analystNB.Description)
+
+	for row := range (&DeleteNotebookPlugin{}).Call(self.Ctx, adminScope,
+		ordereddict.NewDict().
+			Set("notebook_id", analystNB.NotebookId).
+			Set("really_do_it", true)) {
+		deleteRows = append(deleteRows, row)
+	}
+	assert.True(self.T(), len(deleteRows) > 0)
+	_, err = notebookManager.GetNotebook(
+		self.Ctx, analystNB.NotebookId, services.DO_NOT_INCLUDE_UPLOADS)
+	assert.Error(self.T(), err)
 }
 
 func TestNotebook(t *testing.T) {

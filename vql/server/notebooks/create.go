@@ -28,7 +28,7 @@ func (self *CreateNotebookFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.COLLECT_SERVER)
+	err := vql_subsystem.CheckAccess(scope, acls.NOTEBOOK_EDITOR)
 	if err != nil {
 		scope.Log("notebook_create: %v", err)
 		return vfilter.Null{}
@@ -112,7 +112,7 @@ func (self CreateNotebookFunction) Info(scope vfilter.Scope, type_map *vfilter.T
 		ArgType: type_map.AddType(scope, &CreateNotebookFunctionArg{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
-			Permissions(acls.COLLECT_SERVER).Build(),
+			Permissions(acls.NOTEBOOK_EDITOR).Build(),
 	}
 }
 
