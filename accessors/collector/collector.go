@@ -243,32 +243,41 @@ func (self *CollectorAccessor) maybeSetZipPassword(
 		if utils.ToString(pass) != "" {
 			return collectorPathToDelegatePath(full_path), nil
 		}
-	} else {
-		// Password is already cached in the context - just return it as is.
-		pass, pres = self.scope.GetContext(constants.ZIP_PASSWORDS)
-		if pres && !utils.IsNil(pass) {
+	}
 
-			// Transform the path so it is ready to be used by the zip
-			// accessor.
-			return collectorPathToDelegatePath(full_path), nil
+	delegated_path := collectorPathToDelegatePath(full_path)
+	cache_key := constants.ZIP_PASSWORDS + ":" + delegated_path.PathSpec().GetDelegatePath()
+	if cached, ok := vql_subsystem.CacheGet(self.scope, cache_key).(string); ok {
+		if cached != "" {
+			return delegated_path, nil
+		}
+		return full_path, nil
+	}
+
+	extract_path := full_path
+	if full_path.DelegateAccessor() == "collector" {
+		if inner, err := accessors.PathSpecFromString(
+			full_path.PathSpec().GetDelegatePath()); err == nil {
+			extract_path = full_path.Copy()
+			_ = extract_path.SetPathSpec(inner)
 		}
 	}
 
 	zip_pass, err := ExtractPassword(self.scope,
-		self.ZipFileSystemAccessor, full_path)
+		self.ZipFileSystemAccessor, extract_path)
 	if err == nil {
-		// Record the password in the scope so next time we can
-		// automatically use it.
-		self.scope.SetContext(constants.ZIP_PASSWORDS, string(zip_pass))
+		// Cache the password per container path so opening multiple
+		// encrypted containers on the same scope decrypts each one.
+		vql_subsystem.CacheSet(self.scope, cache_key, zip_pass)
 
 		value, pres := self.scope.Resolve(constants.REPORT_ZIP_PASSWORD)
 		if pres && self.scope.Bool(value) {
 			self.scope.Log(
 				"CollectorAccessor: X509 Decrypted password is %q",
-				string(zip_pass))
+				zip_pass)
 		}
 
-		return collectorPathToDelegatePath(full_path), nil
+		return delegated_path, nil
 	}
 
 	// Report serious errors
@@ -278,6 +287,7 @@ func (self *CollectorAccessor) maybeSetZipPassword(
 
 	// No metadata found - this might be a plain unencrypted
 	// collection.
+	vql_subsystem.CacheSet(self.scope, cache_key, "")
 	return full_path, nil
 }
 
