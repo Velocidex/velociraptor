@@ -181,6 +181,7 @@ func ExtractPassword(
 		// collection zip.
 		return "", err
 	}
+	defer mhandle.Close()
 
 	buf, err := utils.ReadAllWithLimit(mhandle, constants.MAX_MEMORY)
 	if err != nil {
