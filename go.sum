@@ -149,7 +149,6 @@ github.com/Velocidex/ttlcache/v2 v2.9.1-0.20240517145123-a3f45e86e130 h1:+QujZ0D
 github.com/Velocidex/ttlcache/v2 v2.9.1-0.20240517145123-a3f45e86e130/go.mod h1:3/pI9BBAF7gydBWvMVtV7W1qRwshEG9lBwed/d8xfFg=
 github.com/Velocidex/velociraptor-site-search v0.0.0-20260316064028-d30384722e4b h1:syRrijiG7G/sYOwJpPwnZiO4KFL6o9rKSHJbJJa9ShA=
 github.com/Velocidex/velociraptor-site-search v0.0.0-20260316064028-d30384722e4b/go.mod h1:rSacWJgDavAgeyyO4gS1IGBLbJ2V8tw9P3y7jka/3e0=
-github.com/Velocidex/yaml/v2 v2.2.8 h1:GUrSy4SBJ6RjGt43k6MeBKtw2z/27gh4A3hfFmFY3No=
 github.com/Velocidex/yaml/v2 v2.2.8/go.mod h1:PlXIg/Pxmoja48C1vMHo7C5pauAZvLq/UEPOQ3DsjS4=
 github.com/Velocidex/yara-x-go v0.0.0-20251010010632-d8eaad9c539c h1:3X4jyfzsTuOhiGaDXPu+WOrwRxDx2gk1akUdnpb4NHE=
 github.com/Velocidex/yara-x-go v0.0.0-20251010010632-d8eaad9c539c/go.mod h1:nCopKG7AZZpc0mVgW2+z2i+CVYK1yIEl6YFJKkYNg4I=
@@ -1160,5 +1159,5 @@ www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7 h1:BMX/37s
 www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7/go.mod h1:pxSECT5mWM3goJ4sxB4HCJNKnKqiAlpyT8XnvBwkLGU=
 www.velocidex.com/golang/vfilter v0.0.0-20261126030731-e8d9b6c49516 h1:NOgI+XGe+V3eH8Eux01akX5ScpuA7mUr8nb3cyie4fU=
 www.velocidex.com/golang/vfilter v0.0.0-20261126030731-e8d9b6c49516/go.mod h1:ro+MdggudpYgFHO0EiBVNifrU3CCnH6+i64130H6bmQ=
-www.velocidex.com/golang/vtypes v0.0.0-20261028150435-b85936486574 h1:eCd2AKDtRYFxdO/DWN28uQL2wOCco96NWeqXUc+WNoc=
-www.velocidex.com/golang/vtypes v0.0.0-20261028150435-b85936486574/go.mod h1:tjaJNlBWbvH4cEMrEu678CFR2hrtcdyPINIpRxrOh4U=
+www.velocidex.com/golang/vtypes v0.0.0-20261127125624-ce9d69458e26 h1:hG/WmE2ZHU9/1oigOXXyeOl0XuHgMQwOCfyCMl/x5/U=
+www.velocidex.com/golang/vtypes v0.0.0-20261127125624-ce9d69458e26/go.mod h1:/Qfdw5zcAvwHZZSGNR1pNqD02afvUwzqBsm4a7nqPg8=
