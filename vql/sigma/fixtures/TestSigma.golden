@@ -2093,5 +2093,119 @@
    },
    "Details": null
   }
+ ],
+ "Wildcard in selection": [
+  {
+   "PipeName": "\\PoshAB12CD",
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Wildcard in selection",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "PipeName",
+          "values": [
+           "\\Posh*"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "Wildcard in filter": [
+  {
+   "DestPort": 135,
+   "Application": "\\device\\harddiskvolume2\\Users\\x\\evil.exe",
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "filter": false,
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Wildcard in filter",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "filter": {
+       "event_matchers": [
+        [
+         {
+          "field": "Application",
+          "modifiers": [
+           "startswith"
+          ],
+          "values": [
+           "\\device\\harddiskvolume?\\Windows\\"
+          ]
+         }
+        ]
+       ]
+      },
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "DestPort",
+          "values": [
+           135
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "selection"
+        },
+        {
+         "Expr": {
+          "Name": "filter"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
  ]
 }

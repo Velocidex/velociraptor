@@ -673,6 +673,52 @@ detection:
 							Set("Baz", "Hello world"))),
 			},
 		},
+		{
+			description: "Wildcard in selection",
+			rule: `
+title: Wildcard in selection
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    PipeName: '\Posh*'
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				// Should match
+				ordereddict.NewDict().Set("PipeName", `\PoshAB12CD`),
+				// Should not match
+				ordereddict.NewDict().Set("PipeName", `\Pipe\Posh`),
+			},
+		},
+		{
+			description: "Wildcard in filter",
+			rule: `
+title: Wildcard in filter
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    DestPort: 135
+  filter:
+    Application|startswith: '\device\harddiskvolume?\Windows\'
+  condition: selection and not filter
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				// Should match
+				ordereddict.NewDict().Set("DestPort", 135).
+					Set("Application", `\device\harddiskvolume2\Users\x\evil.exe`),
+				// Should be excluded by the filter
+				ordereddict.NewDict().Set("DestPort", 135).
+					Set("Application", `\device\harddiskvolume2\windows\system32\certsrv.exe`),
+			},
+		},
 	}
 )
 
