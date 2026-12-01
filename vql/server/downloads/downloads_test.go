@@ -21,7 +21,9 @@ import (
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/logging"
+	"www.velocidex.com/golang/velociraptor/paths"
 	"www.velocidex.com/golang/velociraptor/reporting"
+	"www.velocidex.com/golang/velociraptor/result_sets"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
 	"www.velocidex.com/golang/velociraptor/third_party/zip"
@@ -153,6 +155,99 @@ func (self *TestSuite) TestExportCollectionServerArtifact() {
 	// Make sure the collection is
 	goldie.Assert(self.T(), "TestExportCollectionServerArtifact",
 		json.MustMarshalIndent(file_details))
+}
+
+func (self *TestSuite) TestExportCollectionWithoutUploads() {
+	defer utils.MockTime(utils.NewMockClock(time.Unix(10, 10)))()
+	defer utils.SetFlowIdForTests("F.1235")()
+
+	repository := self.LoadArtifacts(`
+name: TestArtifactNoUploads
+type: SERVER
+sources:
+- query: SELECT "Hello" AS Col FROM scope()
+`)
+
+	launcher, err := services.GetLauncher(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	flow_id, err := launcher.ScheduleArtifactCollection(self.Ctx, self.ConfigObj,
+		self.acl_manager,
+		repository, &flows_proto.ArtifactCollectorArgs{
+			Artifacts: []string{"TestArtifactNoUploads"},
+			Creator:   utils.GetSuperuserName(self.ConfigObj),
+			ClientId:  constants.VELOCIRAPTOR_SERVER_CLIENT_ID,
+		}, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+
+	vtesting.WaitUntil(time.Second*5, self.T(), func() bool {
+		flow, err := launcher.GetFlowDetails(
+			self.Ctx, self.ConfigObj, services.GetFlowOptions{},
+			constants.VELOCIRAPTOR_SERVER_CLIENT_ID, flow_id)
+		assert.NoError(self.T(), err)
+
+		return flow.Context.State == flows_proto.ArtifactCollectorContext_FINISHED
+	})
+
+	builder := services.ScopeBuilder{
+		Config:     self.ConfigObj,
+		ACLManager: self.acl_manager,
+		Logger:     logging.NewPlainLogger(self.ConfigObj, &logging.FrontendComponent),
+		Env:        ordereddict.NewDict(),
+	}
+	manager, _ := services.GetRepositoryManager(self.ConfigObj)
+	scope := manager.BuildScope(builder)
+
+	flow_path_manager := paths.NewFlowPathManager(
+		constants.VELOCIRAPTOR_SERVER_CLIENT_ID, flow_id)
+	file_store_factory := file_store.GetFileStore(self.ConfigObj)
+
+	// Confirm uploads.json does not exist for this flow.
+	_, err = result_sets.NewResultSetReader(
+		file_store_factory, flow_path_manager.UploadMetadata())
+	assert.Error(self.T(), err)
+
+	// Calling downloadFlowToZip directly without uploads.json must succeed.
+	test_zip_path := path_specs.NewUnsafeFilestorePath("tmp", "no_uploads.zip")
+	fd, err := file_store_factory.WriteFileWithCompletion(
+		test_zip_path, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	container, err := reporting.NewContainerFromWriter(
+		test_zip_path.String(), self.ConfigObj, fd, "",
+		reporting.DEFAULT_COMPRESSION, reporting.NO_METADATA)
+	assert.NoError(self.T(), err)
+	defer file_store_factory.Delete(test_zip_path)
+
+	err = downloadFlowToZip(self.Ctx, scope, self.ConfigObj,
+		reporting.ContainerFormatJson, constants.VELOCIRAPTOR_SERVER_CLIENT_ID,
+		path_specs.NewUnsafeFilestorePath(), flow_id, false, container)
+	close_err := container.Close()
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), close_err)
+
+	// Also test deleting logs.json (missing logs and uploads).
+	assert.NoError(self.T(), result_sets.DeleteResultSet(
+		file_store_factory, flow_path_manager.Log()))
+
+	// CreateFlowDownload must also produce a valid zip with results/.
+	result := (&CreateFlowDownload{}).Call(self.Ctx, scope,
+		ordereddict.NewDict().
+			Set("client_id", constants.VELOCIRAPTOR_SERVER_CLIENT_ID).
+			Set("flow_id", flow_id).
+			Set("wait", true).
+			Set("format", "csv").
+			Set("expand_sparse", false).
+			Set("name", "TestNoUploads"))
+
+	path_spec, ok := result.(*path_specs.FSPathSpec)
+	assert.True(self.T(), ok)
+
+	file_details, err := openZipFile(self.ConfigObj, scope, path_spec)
+	assert.NoError(self.T(), err)
+	_, has_context := file_details.Get("collection_context.json")
+	assert.True(self.T(), has_context)
+	_, has_results := file_details.Get("results/TestArtifactNoUploads.json")
+	assert.True(self.T(), has_results)
 }
 
 // First import a collection from a zip file to create a

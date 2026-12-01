@@ -56,6 +56,12 @@ func (self *ApiServer) GetHuntFlows(
 		return nil, Status(self.verbose, err)
 	}
 
+	result := &api_proto.GetTableResponse{
+		Columns: []string{
+			"ClientId", "Hostname", "FlowId", "StartedTime", "State", "Duration",
+			"TotalBytes", "TotalRows",
+		}}
+
 	scope := vql_subsystem.MakeScope()
 	flow_chan, total_rows, err := hunt_dispatcher.GetFlows(
 		ctx, org_config_obj,
@@ -64,15 +70,11 @@ func (self *ApiServer) GetHuntFlows(
 		},
 		scope, in.HuntId, int(in.StartRow))
 	if err != nil {
-		return nil, Status(self.verbose, err)
+		result.Error = utils.MakeError(err)
+		return result, nil
 	}
 
-	result := &api_proto.GetTableResponse{
-		TotalRows: total_rows,
-		Columns: []string{
-			"ClientId", "Hostname", "FlowId", "StartedTime", "State", "Duration",
-			"TotalBytes", "TotalRows",
-		}}
+	result.TotalRows = total_rows
 
 	for flow := range flow_chan {
 		if flow.Context == nil {
@@ -137,21 +139,23 @@ func (self *ApiServer) GetHuntTable(
 		return nil, Status(self.verbose, err)
 	}
 
-	hunts, total, err := hunt_dispatcher.GetHunts(
-		ctx, org_config_obj, options,
-		services.GetHuntOptions{Request: false},
-		int64(in.StartRow), int64(in.Rows))
-	if err != nil {
-		return nil, Status(self.verbose, err)
-	}
-
 	result := &api_proto.GetTableResponse{
-		TotalRows: total,
 		Columns: []string{
 			"State", "Tags", "HuntId",
 			"Description", "Created",
 			"Started", "Expires", "Scheduled", "Creator",
 		}}
+
+	hunts, total, err := hunt_dispatcher.GetHunts(
+		ctx, org_config_obj, options,
+		services.GetHuntOptions{Request: false},
+		int64(in.StartRow), int64(in.Rows))
+	if err != nil {
+		result.Error = utils.MakeError(err)
+		return result, nil
+	}
+
+	result.TotalRows = total
 
 	for _, hunt := range hunts {
 		var total_clients_scheduled uint64

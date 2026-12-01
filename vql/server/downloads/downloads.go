@@ -410,8 +410,12 @@ func copyUploadFiles(
 	reader, err := result_sets.NewResultSetReader(file_store_factory,
 		flow_path_manager.UploadMetadata())
 	if err != nil {
+		if utils.IsNotFound(err) {
+			return nil
+		}
 		return err
 	}
+	defer reader.Close()
 
 	output_chan := make(chan vfilter.Row)
 
@@ -677,6 +681,9 @@ func copyResultSetIntoContainer(
 	file_store_factory := file_store.GetFileStore(config_obj)
 	reader, err := result_sets.NewResultSetReader(file_store_factory, src)
 	if err != nil {
+		if utils.IsNotFound(err) {
+			return nil
+		}
 		return err
 	}
 	defer reader.Close()
