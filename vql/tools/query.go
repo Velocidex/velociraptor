@@ -2,11 +2,13 @@ package tools
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/actions"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/executor/throttler"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -16,6 +18,7 @@ import (
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
 	"www.velocidex.com/golang/vfilter/types"
+	"www.velocidex.com/golang/vfilter/utils/dict"
 )
 
 type QueryPluginArgs struct {
@@ -61,7 +64,9 @@ func (self QueryPlugin) Call(
 		return output_chan
 	}
 
-	//  This plugin can run arbitrary queries, which might need arbitrary permissions. We add the most important ones here - a noop function only used by the static analyzer.
+	//  This plugin can run arbitrary queries, which might need
+	//  arbitrary permissions. We add the most important ones here - a
+	//  noop function only used by the static analyzer.
 	vql_subsystem.ImplyPermissions(acls.EXECVE, acls.FILESYSTEM_WRITE, acls.MACHINE_STATE)
 
 	config_obj, ok := vql_subsystem.GetServerConfig(scope)
@@ -210,7 +215,7 @@ func (self QueryPlugin) Call(
 			scope.Log("query: %v", err)
 		}
 
-		runQuery(ctx, subscope, output_chan, arg.Query, arg.ExitCB)
+		runQuery(ctx, org_config_obj, subscope, output_chan, arg.Query, arg.ExitCB)
 	}()
 
 	return output_chan
@@ -219,6 +224,7 @@ func (self QueryPlugin) Call(
 
 func runQuery(
 	ctx context.Context,
+	config_obj *config_proto.Config,
 	scope vfilter.Scope,
 	output_chan chan vfilter.Row,
 	query vfilter.Any,
@@ -226,13 +232,13 @@ func runQuery(
 
 	switch t := query.(type) {
 	case string:
-		runStringQuery(ctx, scope, output_chan, t, limit)
+		runStringQuery(ctx, config_obj, scope, output_chan, t, limit)
 
 	case vfilter.StoredQuery:
 		runStoredQuery(ctx, scope, output_chan, t, limit)
 
 	case vfilter.LazyExpr:
-		runQuery(ctx, scope, output_chan, t.ReduceWithScope(ctx, scope), limit)
+		runQuery(ctx, config_obj, scope, output_chan, t.ReduceWithScope(ctx, scope), limit)
 
 	default:
 		scope.Log("ERROR:query: query should be a string or subquery")
@@ -270,13 +276,15 @@ func runStoredQuery(
 
 func runStringQuery(
 	ctx context.Context,
+	config_obj *config_proto.Config,
 	scope vfilter.Scope,
 	output_chan chan vfilter.Row,
 	query_string string,
 	limit *vfilter.Lambda) {
 
 	// Parse and compile the query
-	scope.Log("query: running query %v", query_string)
+	scope.Log("query: running query %v on org %v", query_string,
+		utils.NormalizedOrgId(config_obj.OrgId))
 	statements, err := vfilter.MultiParse(query_string)
 	if err != nil {
 		scope.Log("ERROR:query: %v", err)
@@ -330,4 +338,35 @@ func (self QueryPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vf
 
 func init() {
 	vql_subsystem.RegisterPlugin(&QueryPlugin{})
+}
+
+func RunFunctionInOrg(
+	ctx context.Context,
+	scope types.Scope,
+	function string,
+	org_id string,
+	args *ordereddict.Dict) vfilter.Any {
+
+	pl := &QueryPlugin{}
+	row_chan := pl.Call(ctx, scope, ordereddict.NewDict().
+		Set("query", fmt.Sprintf("SELECT %v(`**`=Args) AS Value FROM scope()", function)).
+		Set("env", ordereddict.NewDict().Set("Args", args)).
+		Set("org_id", org_id))
+
+	for {
+		select {
+		case <-ctx.Done():
+			return vfilter.Null{}
+		case row, ok := <-row_chan:
+			if !ok {
+				return vfilter.Null{}
+			}
+
+			res, pres := dict.RowToDict(ctx, scope, row).Get("Value")
+			if !pres {
+				return vfilter.Null{}
+			}
+			return res
+		}
+	}
 }

@@ -1,3 +1,4 @@
+
 syntax = "proto3";
 
 import "proto/semantic.proto";
@@ -30,6 +31,14 @@ message VelociraptorUser {
             description: "SHA256 hash of the password."
         }];
     bytes password_salt = 3;
+
+    // For API Keys, the indentity is verified via a cetificate
+    // name. This means that the certificate can not be revoked in
+    // future. Recent versions of Velociraptor record the certificate
+    // fingerprint in the user record and pin this certificate in the
+    // API call. This allows certificates to be rotated easily as the
+    // fingerprint can be changed in future.
+    bytes certificate_fingerprint = 16;
 
     string email = 4;
     string picture = 5;

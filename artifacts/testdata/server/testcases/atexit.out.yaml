@@ -7,7 +7,7 @@ Output: [
   "Log": "Velociraptor: Running query SELECT * FROM query(query=''' LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\") ''')\n"
  },
  {
-  "Log": "Velociraptor: query: running query  LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\") \n"
+  "Log": "Velociraptor: query: running query  LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\")  on org root\n"
  },
  {
   "Log": "Velociraptor: DEFAULT:First!\n"

@@ -27,8 +27,6 @@ import (
 
 	errors "github.com/go-errors/errors"
 	"software.sslmate.com/src/go-pkcs12"
-	"www.velocidex.com/golang/velociraptor/utils/yaml"
-
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/config"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
@@ -42,6 +40,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/startup"
 	vsurvey "www.velocidex.com/golang/velociraptor/tools/survey"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/yaml"
 )
 
 var (
@@ -481,26 +480,31 @@ func doDumpApiClientConfig() error {
 	}
 	fd.Close()
 
+	// Make sure the user actually exists.
+	user_manager := services.GetUserManager()
+	record, err := user_manager.GetUserWithHashes(ctx,
+		utils.GetSuperuserName(config_obj), *config_api_client_common_name)
+	if err != nil {
+		record = &api_proto.VelociraptorUser{
+			Name: *config_api_client_common_name,
+		}
+	}
+
+	// Update the user's fingerprint - this will revoke older certs.
+	record.CertificateFingerprint = bundle.Fingerprint()
+
+	// Need to ensure we have a user
+	err = user_manager.SetUser(ctx, record)
+	if err != nil {
+		return err
+	}
+
 	fmt.Printf("Creating API client file on %v.\n", *config_api_client_output)
 	if *config_api_add_roles != "" {
 		err = services.GrantRoles(config_obj, *config_api_client_common_name,
 			strings.Split(*config_api_add_roles, ","))
 		if err != nil {
 			return fmt.Errorf("Unable to set role ACL: %w", err)
-		}
-
-		// Make sure the user actually exists.
-		user_manager := services.GetUserManager()
-		_, err = user_manager.GetUser(ctx,
-			utils.GetSuperuserName(config_obj), *config_api_client_common_name)
-		if err != nil {
-			// Need to ensure we have a user
-			err := user_manager.SetUser(ctx, &api_proto.VelociraptorUser{
-				Name: *config_api_client_common_name,
-			})
-			if err != nil {
-				return err
-			}
 		}
 
 	} else {

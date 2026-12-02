@@ -28,6 +28,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/services"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	"www.velocidex.com/golang/velociraptor/vql/tools"
 	"www.velocidex.com/golang/velociraptor/vql/tools/collector"
 	vql_utils "www.velocidex.com/golang/velociraptor/vql/utils"
 	"www.velocidex.com/golang/vfilter"
@@ -101,24 +102,8 @@ func (self *ScheduleCollectionFunction) Call(ctx context.Context,
 
 	// If we are required to switch orgs do so now.
 	if arg.OrgId != "" {
-		org_manager, err := services.GetOrgManager()
-		if err != nil {
-			scope.Log("collect_client: %v", err)
-			return vfilter.Null{}
-		}
-
-		// If an org is specified we use the config obj from the org.
-		config_obj, err = org_manager.GetOrgConfig(arg.OrgId)
-		if err != nil {
-			scope.Log("collect_client: %v", err)
-			return vfilter.Null{}
-		}
-
-		// Switch the ACL manager into the required org
-		org_acl_manager, ok := acl_manager.(vql_subsystem.OrgACLManager)
-		if ok {
-			org_acl_manager.SwitchDefaultOrg(config_obj)
-		}
+		args.Delete("org_id")
+		return tools.RunFunctionInOrg(ctx, scope, "collect_client", arg.OrgId, args)
 	}
 
 	client_info_manager, err := services.GetClientInfoManager(config_obj)

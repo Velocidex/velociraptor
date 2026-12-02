@@ -1165,6 +1165,7 @@ export default class NotebookCellRenderer extends React.Component {
                           // Extract the log level and render the
                           // classes based on it
                           let className = "";
+                          msg = msg || "";
                           let match = msg.match(/(ERROR|DEBUG|WARN|INFO|DEFAULT):(.+)/);
                           if (match) {
                               msg = match[2];
