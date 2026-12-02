@@ -28,7 +28,6 @@ import (
 	"www.velocidex.com/golang/velociraptor/constants"
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
-	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/paths/artifacts"
 	"www.velocidex.com/golang/velociraptor/services"
@@ -226,6 +225,7 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 	}
 
 	var orgs_we_scheduled []string
+	var res_hunt vfilter.Any
 
 	// Schedule the hunt on all the relevant orgs.
 	for _, org_id := range arg.OrgIds {
@@ -238,9 +238,12 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		// Handle redirected orgs
 		if org_config_obj.OrgRedirected {
 			args.Delete("org_id")
-			_ = orgs.RedirectFunctionToOrg(
+			res := orgs.RedirectFunctionToOrg(
 				ctx, org_config_obj, scope,
 				org_id, self, args)
+			if res_hunt == nil {
+				res_hunt = res
+			}
 			continue
 		}
 
@@ -282,6 +285,10 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		// The first hunt will create an Id then subsequent hunts will
 		// reuse same ID.
 		hunt_request.HuntId = new_hunt.HuntId
+
+		if res_hunt == nil {
+			res_hunt = new_hunt
+		}
 	}
 
 	if len(orgs_we_scheduled) == 0 {
@@ -301,7 +308,7 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 
 	return ordereddict.NewDict().
 		Set("HuntId", hunt_request.HuntId).
-		Set("Request", json.ConvertProtoToOrderedDict(hunt_request))
+		Set("Request", res_hunt)
 }
 
 func (self ScheduleHuntFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
