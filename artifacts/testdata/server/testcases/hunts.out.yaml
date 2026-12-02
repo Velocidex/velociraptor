@@ -36,7 +36,6 @@ Output: [
   "Timestamp": "2020-08-01T09:17:02Z",
   "FlowId": "F.BSJMEJIPT6P9I",
   "ClientId": "C.4f5e52adf0a337a9",
-  "_OrgId": "root",
   "Fqdn": "DESKTOP-BP4S7TF"
  }
 ]
@@ -80,12 +79,16 @@ Query: SELECT hunt(description='Test Hunt1', artifacts='Generic.Client.Info', in
 Output: [
  {
   "hunt(description='Test Hunt1', artifacts='Generic.Client.Info', include_labels=\"Foo\").Request.condition": {
-   "UnionField": {
-    "Labels": {
-     "label": [
-      "Foo"
-     ]
-    }
+   "excluded_labels": {
+    "label": []
+   },
+   "labels": {
+    "label": [
+     "Foo"
+    ]
+   },
+   "os": {
+    "os": "ALL"
    }
   },
   "hunt(description='Test Hunt1', artifacts='Generic.Client.Info', include_labels=\"Foo\", exclude_labels=\"Bar\").Request.condition": {
@@ -94,19 +97,24 @@ Output: [
      "Bar"
     ]
    },
-   "UnionField": {
-    "Labels": {
-     "label": [
-      "Foo"
-     ]
-    }
+   "labels": {
+    "label": [
+     "Foo"
+    ]
+   },
+   "os": {
+    "os": "ALL"
    }
   },
   "hunt(description='Test Hunt1', artifacts='Generic.Client.Info', os=\"linux\").Request.condition": {
-   "UnionField": {
-    "Os": {
-     "os": 2
-    }
+   "excluded_labels": {
+    "label": []
+   },
+   "labels": {
+    "label": []
+   },
+   "os": {
+    "os": "LINUX"
    }
   }
  }

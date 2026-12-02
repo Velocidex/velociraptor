@@ -37,7 +37,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
-	"www.velocidex.com/golang/velociraptor/vql/orgs"
+	"www.velocidex.com/golang/velociraptor/vql/tools"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
 )
@@ -192,41 +192,46 @@ func (self HuntResultsPlugin) Call(
 
 		principal := vql_subsystem.GetPrincipal(scope)
 
-		org_manager, err := services.GetOrgManager()
-		if err != nil {
-			return
-		}
-
+	orgs_loop:
 		for _, org_id := range arg.Orgs {
-			org_config_obj, err := org_manager.GetOrgConfig(org_id)
-			if err != nil {
-				continue
-			}
+			org_id := utils.NormalizedOrgId(org_id)
 
-			// Handle redirected orgs
-			if org_config_obj.OrgRedirected {
+			// Operate on another org through the query plugin.
+			if !utils.CompareOrgIds(org_id, config_obj.OrgId) {
+				pl := &tools.QueryPlugin{}
 				args.Delete("orgs")
-				for row := range orgs.RedirectPluginToOrg(
-					ctx, org_config_obj, scope,
-					org_id, self, args) {
+				row_chan := pl.Call(ctx, scope, ordereddict.NewDict().
+					Set("query", "SELECT * FROM hunt_results(`**`=Args)").
+					Set("env", ordereddict.NewDict().Set("Args", args)).
+					Set("org_id", org_id))
+				for {
 					select {
 					case <-ctx.Done():
 						return
-					case output_chan <- row:
+
+					case row, ok := <-row_chan:
+						if !ok {
+							continue orgs_loop
+						}
+
+						row_dict, ok := row.(*ordereddict.Dict)
+						if ok {
+							row_dict.Set("OrgId", org_id)
+						}
+						output_chan <- row
 					}
 				}
-				continue
 			}
 
 			// Make sure the principal has read access in this org.
 			permissions := acls.READ_RESULTS
 			perm, err := services.CheckAccess(
-				org_config_obj, principal, permissions)
+				config_obj, principal, permissions)
 			if !perm || err != nil {
 				continue
 			}
 
-			available_artifacts, err := self.GetAvailableArtifacts(ctx, org_config_obj, arg.HuntId)
+			available_artifacts, err := self.GetAvailableArtifacts(ctx, config_obj, arg.HuntId)
 			if err != nil {
 				scope.Log("hunt_results: %v", err)
 				continue
@@ -252,19 +257,19 @@ func (self HuntResultsPlugin) Call(
 				return
 			}
 
-			indexer, err := services.GetIndexer(org_config_obj)
+			indexer, err := services.GetIndexer(config_obj)
 			if err != nil {
 				return
 			}
 
-			hunt_dispatcher, err := services.GetHuntDispatcher(org_config_obj)
+			hunt_dispatcher, err := services.GetHuntDispatcher(config_obj)
 			if err != nil {
 				return
 			}
 
 			options := services.FlowSearchOptions{BasicInformation: true}
 			flow_chan, _, err := hunt_dispatcher.GetFlows(
-				ctx, org_config_obj, options, scope, arg.HuntId, 0)
+				ctx, config_obj, options, scope, arg.HuntId, 0)
 			if err != nil {
 				// If there are no flows in this hunt - it is not an
 				// error it just means no results.
@@ -276,7 +281,7 @@ func (self HuntResultsPlugin) Call(
 				// Use the indexer for enriching with Fqdn
 				fqdn := ""
 				api_client, err := indexer.FastGetApiClient(ctx,
-					org_config_obj, flow_details.Context.ClientId)
+					config_obj, flow_details.Context.ClientId)
 				if err == nil {
 					if api_client.OsInfo != nil {
 						fqdn = api_client.OsInfo.Fqdn
@@ -289,12 +294,12 @@ func (self HuntResultsPlugin) Call(
 				// type MODE_CLIENT because hunts never run on the
 				// server.
 				path_manager := artifact_paths.NewArtifactPathManagerWithMode(
-					org_config_obj,
+					config_obj,
 					flow_details.Context.ClientId,
 					flow_details.Context.SessionId,
 					artifact_name, artifact_modes.MODE_CLIENT)
 
-				file_store_factory := file_store.GetFileStore(org_config_obj)
+				file_store_factory := file_store.GetFileStore(config_obj)
 
 				reader, err := result_sets.NewResultSetReader(
 					file_store_factory, path_manager.Path())
@@ -308,8 +313,11 @@ func (self HuntResultsPlugin) Call(
 				for row := range reader.Rows(ctx) {
 					row.Set("FlowId", flow_details.Context.SessionId).
 						Set("ClientId", flow_details.Context.ClientId).
-						Set("_OrgId", org_id).
 						Set("Fqdn", fqdn)
+
+					if len(arg.Orgs) > 1 {
+						row.Set("OrgId", org_id)
+					}
 
 					select {
 					case <-ctx.Done():

@@ -75,6 +75,10 @@ func (self testRows) Call(ctx context.Context, scope vfilter.Scope,
 }
 
 func newCluster(t *testing.T, topics ...string) *kfake.Cluster {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	t.Helper()
 	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(3, topics...))
 	if err != nil {
@@ -270,6 +274,10 @@ SELECT * FROM kafka_upload(
 // With no broker listening, the plugin must give up within its timeout
 // and report the failure in its result row, not hang the query.
 func TestBrokerDown(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	scope := newScope([]string{"127.0.0.1:1"})
 
 	start := time.Now()
@@ -296,6 +304,10 @@ SELECT * FROM kafka_upload(
 // SCRAM-SHA-256 against a broker that requires SASL: the right password
 // delivers, the wrong one fails cleanly within the timeout.
 func TestSASL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	c, err := kfake.NewCluster(kfake.NumBrokers(1),
 		kfake.SeedTopics(1, "vr.events"),
 		kfake.EnableSASL(),
@@ -460,6 +472,10 @@ func freePort(t *testing.T) int {
 // dropped; with hold, the records wait and are delivered once a broker
 // appears on that address.
 func TestHoldBrokerDownBeforeSend(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	for _, hold := range []bool{false, true} {
 		port := freePort(t)
 		addr := fmt.Sprintf("127.0.0.1:%d", port)
@@ -609,6 +625,10 @@ func TestApplySecret(t *testing.T) {
 // Credentials that exist only in the secret authenticate against a
 // SCRAM-protected broker; the query passes no brokers or password.
 func TestSecretDrivesSCRAM(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	c, err := kfake.NewCluster(kfake.NumBrokers(1),
 		kfake.SeedTopics(1, "vr.events"),
 		kfake.EnableSASL(),
@@ -642,6 +662,10 @@ func TestSecretDrivesSCRAM(t *testing.T) {
 
 // A broker that requires SASL refuses a client that sends none.
 func TestSASLRequiredWithoutCredentials(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	c, err := kfake.NewCluster(kfake.NumBrokers(1),
 		kfake.SeedTopics(1, "vr.events"),
 		kfake.EnableSASL(),
@@ -681,6 +705,10 @@ func TestNoClientLinger(t *testing.T) {
 // A misconfiguration that hold mode waits on (bad credentials) must be
 // named in the stall warning, so nobody goes looking at the broker.
 func TestStallWarningNamesTheCause(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	c, err := kfake.NewCluster(kfake.NumBrokers(1),
 		kfake.SeedTopics(1, "vr.events"),
 		kfake.EnableSASL(),
@@ -858,6 +886,10 @@ func recreateTopic(t *testing.T, brokers []string, topic string) {
 // resent to the new topic, not dropped; without hold at most the batch
 // in flight fails. Either way, later batches reach the new topic.
 func TestRecreatedTopic(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	for _, hold := range []bool{true, false} {
 		t.Run(fmt.Sprintf("hold=%v", hold), func(t *testing.T) {
 			c := newCluster(t, "vr.events")
@@ -918,6 +950,10 @@ func TestRecreatedTopic(t *testing.T) {
 // without relying on the clock: on Windows an error logged right after
 // the mark can carry the very same timestamp.
 func TestLastErrorSinceMark(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	le := &LastError{}
 	le.Log(kgo.LogLevelWarn, "old problem", "err", "stale")
 	mark := le.Mark()

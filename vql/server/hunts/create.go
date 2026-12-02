@@ -28,6 +28,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/constants"
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
+	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/paths/artifacts"
 	"www.velocidex.com/golang/velociraptor/services"
@@ -115,18 +116,9 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
-	// Only the org admin is allowed to launch on multiple orgs.
-	if len(arg.OrgIds) > 0 {
-		err := vql_subsystem.CheckAccess(scope, acls.ORG_ADMIN)
-		if err != nil {
-			scope.Log("hunt: %v", err)
-			return vfilter.Null{}
-		}
-
-	} else {
-		// Schedule on the current org
-		arg.OrgIds = append(arg.OrgIds, utils.NormalizedOrgId(config_obj.OrgId))
-	}
+	// Schedule on the current org and other orgs
+	arg.OrgIds = append(arg.OrgIds, utils.NormalizedOrgId(config_obj.OrgId))
+	arg.OrgIds = utils.Uniquify(arg.OrgIds)
 
 	repository, err := vql_utils.GetRepository(scope)
 	if err != nil {
@@ -235,8 +227,6 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 
 	var orgs_we_scheduled []string
 
-	var new_hunt *api_proto.Hunt
-
 	// Schedule the hunt on all the relevant orgs.
 	for _, org_id := range arg.OrgIds {
 		org_config_obj, err := org_manager.GetOrgConfig(org_id)
@@ -278,7 +268,9 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 			org_hunt_request.OrgIds = arg.OrgIds
 		}
 
-		new_hunt, err = hunt_dispatcher.CreateHunt(
+		// It is possible that the hunt can not be scheduled on this
+		// org because the artifacts do not exist there. Just skip it.
+		new_hunt, err := hunt_dispatcher.CreateHunt(
 			ctx, org_config_obj, acl_manager, org_hunt_request)
 		if err != nil {
 			scope.Log("hunt: %v", err)
@@ -292,24 +284,24 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		hunt_request.HuntId = new_hunt.HuntId
 	}
 
-	if new_hunt == nil {
+	if len(orgs_we_scheduled) == 0 {
 		return vfilter.Null{}
 	}
 
 	err = services.LogAudit(ctx,
 		config_obj, principal, "CreateHunt",
 		ordereddict.NewDict().
-			Set("hunt_id", new_hunt.HuntId).
+			Set("hunt_id", hunt_request.HuntId).
 			Set("details", vfilter.RowToDict(ctx, scope, arg)).
 			Set("orgs", orgs_we_scheduled))
 	if err != nil {
 		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
-		logger.Error("<red>CreateHunt</> %v %v", principal, new_hunt.HuntId)
+		logger.Error("<red>CreateHunt</> %v %v", principal, hunt_request.HuntId)
 	}
 
 	return ordereddict.NewDict().
-		Set("HuntId", new_hunt.HuntId).
-		Set("Request", new_hunt)
+		Set("HuntId", hunt_request.HuntId).
+		Set("Request", json.ConvertProtoToOrderedDict(hunt_request))
 }
 
 func (self ScheduleHuntFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {

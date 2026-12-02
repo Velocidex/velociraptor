@@ -169,13 +169,20 @@ func (x *UserStats) GetLastIpAddress() string {
 }
 
 type VelociraptorUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	PasswordHash  []byte                 `protobuf:"bytes,2,opt,name=password_hash,json=passwordHash,proto3" json:"password_hash,omitempty"`
-	PasswordSalt  []byte                 `protobuf:"bytes,3,opt,name=password_salt,json=passwordSalt,proto3" json:"password_salt,omitempty"`
-	Email         string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
-	Picture       string                 `protobuf:"bytes,5,opt,name=picture,proto3" json:"picture,omitempty"`
-	VerifiedEmail bool                   `protobuf:"varint,6,opt,name=verified_email,json=verifiedEmail,proto3" json:"verified_email,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	PasswordHash []byte                 `protobuf:"bytes,2,opt,name=password_hash,json=passwordHash,proto3" json:"password_hash,omitempty"`
+	PasswordSalt []byte                 `protobuf:"bytes,3,opt,name=password_salt,json=passwordSalt,proto3" json:"password_salt,omitempty"`
+	// For API Keys, the indentity is verified via a cetificate
+	// name. This means that the certificate can not be revoked in
+	// future. Recent versions of Velociraptor record the certificate
+	// fingerprint in the user record and pin this certificate in the
+	// API call. This allows certificates to be rotated easily as the
+	// fingerprint can be changed in future.
+	CertificateFingerprint []byte `protobuf:"bytes,16,opt,name=certificate_fingerprint,json=certificateFingerprint,proto3" json:"certificate_fingerprint,omitempty"`
+	Email                  string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	Picture                string `protobuf:"bytes,5,opt,name=picture,proto3" json:"picture,omitempty"`
+	VerifiedEmail          bool   `protobuf:"varint,6,opt,name=verified_email,json=verifiedEmail,proto3" json:"verified_email,omitempty"`
 	// Many IdP use a unique ID for the user - we track it with the
 	// username as we can verify against the oid. For example,
 	// changing the user's email will retain the original OID so we
@@ -245,6 +252,13 @@ func (x *VelociraptorUser) GetPasswordHash() []byte {
 func (x *VelociraptorUser) GetPasswordSalt() []byte {
 	if x != nil {
 		return x.PasswordSalt
+	}
+	return nil
+}
+
+func (x *VelociraptorUser) GetCertificateFingerprint() []byte {
+	if x != nil {
+		return x.CertificateFingerprint
 	}
 	return nil
 }
@@ -1373,11 +1387,12 @@ const file_users_proto_rawDesc = "" +
 	"\astrings\x18\x01 \x03(\tR\astrings\"]\n" +
 	"\tUserStats\x12(\n" +
 	"\x10last_active_time\x18\x01 \x01(\x03R\x0elastActiveTime\x12&\n" +
-	"\x0flast_ip_address\x18\x02 \x01(\tR\rlastIpAddress\"\x9c\x04\n" +
+	"\x0flast_ip_address\x18\x02 \x01(\tR\rlastIpAddress\"\xd5\x04\n" +
 	"\x10VelociraptorUser\x12(\n" +
 	"\x04name\x18\x01 \x01(\tB\x14\xe2\xfc\xe3\xc4\x01\x0e\x12\fThe usernameR\x04name\x12I\n" +
 	"\rpassword_hash\x18\x02 \x01(\fB$\xe2\xfc\xe3\xc4\x01\x1e\x12\x1cSHA256 hash of the password.R\fpasswordHash\x12#\n" +
-	"\rpassword_salt\x18\x03 \x01(\fR\fpasswordSalt\x12\x14\n" +
+	"\rpassword_salt\x18\x03 \x01(\fR\fpasswordSalt\x127\n" +
+	"\x17certificate_fingerprint\x18\x10 \x01(\fR\x16certificateFingerprint\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x12\x18\n" +
 	"\apicture\x18\x05 \x01(\tR\apicture\x12%\n" +
 	"\x0everified_email\x18\x06 \x01(\bR\rverifiedEmail\x12\x10\n" +

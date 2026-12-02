@@ -317,6 +317,10 @@ SELECT * FROM kafka_consume(brokers=Brokers, topics="secure", start="earliest",
 
 // When nothing arrives because of a problem, the stall warning names it.
 func TestConsumeStallWarningNamesTheCause(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	old := ConsumePollInterval
 	ConsumePollInterval = 500 * time.Millisecond
 	defer func() { ConsumePollInterval = old }()
@@ -355,6 +359,10 @@ SELECT * FROM kafka_consume(brokers=Brokers, topics="jobs",
 // A group that cannot be joined (no broker) still ends the query once
 // the join grace and idle_timeout have passed.
 func TestConsumeJoinGraceIsBounded(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	old := GroupJoinGrace
 	GroupJoinGrace = 2 * time.Second
 	defer func() { GroupJoinGrace = old }()
@@ -372,6 +380,10 @@ SELECT * FROM kafka_consume(brokers=Brokers, topics="t", group="g", idle_timeout
 // When idle_timeout ends a query that read nothing because of a problem,
 // the log says what the problem was, even before any stall warning.
 func TestConsumeIdleStopNamesTheCause(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, "t"),
 		kfake.EnableSASL(), kfake.Superuser("SCRAM-SHA-256", "vr", "s3cret"))
 	if err != nil {
