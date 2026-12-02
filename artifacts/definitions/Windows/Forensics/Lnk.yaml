@@ -522,7 +522,6 @@ export: |
                "0x35": "ShellBag0x30",
                "0x36": "ShellBag0x30",
                "0x3a": "ShellBag0x30",
-               "0x3a": "ShellBag0x30",
                "0x3f": "ShellBagZipContentsWithParent",
                "0x41": "ShellBag0x40",
                "0x42": "ShellBag0x40",
