@@ -583,7 +583,7 @@ func (self NullReader) Close() error {
 }
 
 func (self NullReader) Stat() (api.FileInfo, error) {
-	return nil, errors.New("Not found")
+	return nil, utils.Wrap(utils.NotFoundError, "Not found")
 }
 
 func (self ResultSetFactory) DeleteResultSet(

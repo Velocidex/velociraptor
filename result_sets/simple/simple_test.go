@@ -1,6 +1,7 @@
 package simple_test
 
 import (
+	"errors"
 	"os"
 	"sync"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 
 	"github.com/stretchr/testify/suite"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
@@ -426,6 +428,21 @@ func (self *ResultSetTestSuite) TestResultSetWriterWriteJSONL() {
 
 	value, _ := rows[0].GetInt64("Foo")
 	assert.Equal(self.T(), value, int64(3))
+}
+
+func (self *ResultSetTestSuite) TestMissingResultSetNotFound() {
+	missing_path := paths.NewFlowPathManager(
+		self.client_id, "F.MISSING").UploadMetadata()
+
+	_, err := result_sets.NewResultSetReader(self.file_store, missing_path)
+	assert.Error(self.T(), err)
+	assert.True(self.T(), errors.Is(err, utils.NotFoundError))
+	assert.True(self.T(), errors.Is(err, os.ErrNotExist))
+	assert.True(self.T(), utils.IsNotFound(err))
+
+	proto_err := utils.MakeError(err)
+	assert.Equal(self.T(), api_proto.ErrorCode_NOT_FOUND, proto_err.GetCode())
+	assert.True(self.T(), errors.Is(utils.GetError(proto_err), utils.NotFoundError))
 }
 
 func TestResultSets(t *testing.T) {

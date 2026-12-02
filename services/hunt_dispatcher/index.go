@@ -136,6 +136,7 @@ func (self *HuntStorageManagerImpl) _FlushIndex(ctx context.Context) (int, error
 	}
 
 	self.dirty = false
+	self.index_stale = false
 
 	return count, nil
 }

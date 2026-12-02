@@ -151,6 +151,8 @@ func GetError(err *api_proto.Error) error {
 		return nil
 	case api_proto.ErrorCode_EOF:
 		return io.EOF
+	case api_proto.ErrorCode_NOT_FOUND:
+		return NotFoundError
 	case api_proto.ErrorCode_ERROR:
 		return UnknownError
 	}
