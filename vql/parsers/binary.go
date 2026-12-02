@@ -56,10 +56,12 @@ func (self ParseBinaryFunction) Call(
 		vtypes.AddModel(profile)
 
 		// Parse the profile.
-		err := profile.ParseStructDefinitions(arg.Profile)
-		if err != nil {
-			scope.Log("parse_binary: %s", err)
-			return &vfilter.Null{}
+		if arg.Profile != "" {
+			err := profile.ParseStructDefinitions(arg.Profile)
+			if err != nil {
+				scope.Log("parse_binary: %s", err)
+				return &vfilter.Null{}
+			}
 		}
 		vql_subsystem.CacheSet(scope, arg.Profile, profile)
 	}

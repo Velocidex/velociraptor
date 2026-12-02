@@ -160,7 +160,7 @@ require (
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
 	www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
 	www.velocidex.com/golang/vfilter v0.0.0-20261126030731-e8d9b6c49516
-	www.velocidex.com/golang/vtypes v0.0.0-20261028150435-b85936486574
+	www.velocidex.com/golang/vtypes v0.0.0-20261127125624-ce9d69458e26
 )
 
 require (
@@ -185,7 +185,6 @@ require (
 	github.com/Masterminds/goutils v1.1.1 // indirect
 	github.com/PuerkitoBio/goquery v1.8.1 // indirect
 	github.com/RoaringBitmap/roaring/v2 v2.14.5 // indirect
-	github.com/Velocidex/yaml/v2 v2.2.8 // indirect
 	github.com/alecthomas/colour v0.1.0 // indirect
 	github.com/alecthomas/participle v0.7.1 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect
