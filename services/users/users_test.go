@@ -122,6 +122,8 @@ func (self *UserManagerTestSuite) TestMakeUsers() {
 }
 
 func (self *UserManagerTestSuite) TestACLS() {
+	self.makeUserWithRoles("TestUser", "root", "reader")
+
 	bundle, err := crypto.GenerateServerCert(self.ConfigObj, "TestUser")
 	assert.NoError(self.T(), err)
 
