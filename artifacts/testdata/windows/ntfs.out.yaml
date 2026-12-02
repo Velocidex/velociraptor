@@ -4,6 +4,12 @@ Output: [
   "OSPath": "\\\\.\\C:"
  },
  {
+  "OSPath": "\\\\.\\D:"
+ },
+ {
+  "OSPath": "\\\\.\\X:"
+ },
+ {
   "OSPath": "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1"
  },
  {
@@ -15,6 +21,12 @@ Query: SELECT OSPath FROM glob(globs="\\*", accessor="ntfs")
 Output: [
  {
   "OSPath": "\\\\.\\C:"
+ },
+ {
+  "OSPath": "\\\\.\\D:"
+ },
+ {
+  "OSPath": "\\\\.\\X:"
  },
  {
   "OSPath": "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1"
@@ -84,6 +96,12 @@ Output: [
   "OSPath": "\\\\.\\C:"
  },
  {
+  "OSPath": "\\\\.\\D:"
+ },
+ {
+  "OSPath": "\\\\.\\X:"
+ },
+ {
   "OSPath": "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1"
  },
  {
@@ -95,6 +113,12 @@ Query: SELECT OSPath FROM glob(globs="\\*", accessor="lazy_ntfs")
 Output: [
  {
   "OSPath": "\\\\.\\C:"
+ },
+ {
+  "OSPath": "\\\\.\\D:"
+ },
+ {
+  "OSPath": "\\\\.\\X:"
  },
  {
   "OSPath": "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1"
