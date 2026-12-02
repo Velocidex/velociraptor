@@ -37,6 +37,10 @@ type testPKI struct {
 }
 
 func newTestPKI(t *testing.T) testPKI {
+	if testing.Short() {
+		t.Skip("skipping kafka test in short mode")
+	}
+
 	t.Helper()
 	newCA := func(name string) (*x509.Certificate, *ecdsa.PrivateKey, string) {
 		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

@@ -531,7 +531,11 @@ func (self _InstallProcessTracker) Call(ctx context.Context,
 	}
 
 	raw_filename := ""
-	if arg.CacheFile != "" {
+	// A special filename for memory access.
+	if arg.CacheFile == ":memory:" {
+		raw_filename = arg.CacheFile
+
+	} else if arg.CacheFile != "" {
 		err = vql_subsystem.CheckAccess(scope, acls.FILESYSTEM_WRITE)
 		if err != nil {
 			scope.Log("process_tracker: %v", err)

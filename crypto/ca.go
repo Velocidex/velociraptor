@@ -21,6 +21,7 @@ package crypto
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -39,6 +40,11 @@ type CertBundle struct {
 
 	PrivateKeyObj interface{}
 	Certificate   *x509.Certificate
+}
+
+func (self *CertBundle) Fingerprint() []byte {
+	res := sha256.Sum256(self.Certificate.Raw)
+	return res[:]
 }
 
 func GenerateCACert(rsaBits int) (*CertBundle, error) {

@@ -4853,8 +4853,14 @@ type Security struct {
 	// are accepted. By default a regex is not specified, meaning that
 	// clients may not label themselves.
 	ClientSelfLabelsRegex string `protobuf:"bytes,62,opt,name=client_self_labels_regex,json=clientSelfLabelsRegex,proto3" json:"client_self_labels_regex,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Recent versions of Velociraptor pin API client certificates by
+	// recording their fingerprint in the user record. This allows
+	// those certificates to be easily rotated - Velociraptor will
+	// reject older certificates if the certificate was reissued. This
+	// setting disables this pinning - not recommended to set!
+	DisableApiCertificatePinning bool `protobuf:"varint,63,opt,name=disable_api_certificate_pinning,json=disableApiCertificatePinning,proto3" json:"disable_api_certificate_pinning,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *Security) Reset() {
@@ -5004,6 +5010,13 @@ func (x *Security) GetClientSelfLabelsRegex() string {
 		return x.ClientSelfLabelsRegex
 	}
 	return ""
+}
+
+func (x *Security) GetDisableApiCertificatePinning() bool {
+	if x != nil {
+		return x.DisableApiCertificatePinning
+	}
+	return false
 }
 
 type Config struct {
@@ -5775,7 +5788,7 @@ const file_config_proto_rawDesc = "" +
 	"\bhostname\x18\x06 \x01(\tR\bhostname\x12\x1f\n" +
 	"\x03env\x18\a \x03(\v2\r.proto.VQLEnvR\x03env\x12-\n" +
 	"\x12disabled_functions\x18\b \x03(\tR\x11disabledFunctions\x12)\n" +
-	"\x10disabled_plugins\x18\t \x03(\tR\x0fdisabledPlugins\"\x8f\a\n" +
+	"\x10disabled_plugins\x18\t \x03(\tR\x0fdisabledPlugins\"\xd6\a\n" +
 	"\bSecurity\x12?\n" +
 	"\x1callowed_file_accessor_prefix\x18\x01 \x03(\tR\x19allowedFileAccessorPrefix\x12=\n" +
 	"\x1bdenied_file_accessor_prefix\x18; \x03(\tR\x18deniedFileAccessorPrefix\x12;\n" +
@@ -5795,7 +5808,8 @@ const file_config_proto_rawDesc = "" +
 	"secretsDek\x12/\n" +
 	"\x14vql_must_use_secrets\x18\x05 \x01(\bR\x11vqlMustUseSecrets\x12*\n" +
 	"\x11shadowed_env_vars\x18\x04 \x03(\tR\x0fshadowedEnvVars\x127\n" +
-	"\x18client_self_labels_regex\x18> \x01(\tR\x15clientSelfLabelsRegex\"\xbd\r\n" +
+	"\x18client_self_labels_regex\x18> \x01(\tR\x15clientSelfLabelsRegex\x12E\n" +
+	"\x1fdisable_api_certificate_pinning\x18? \x01(\bR\x1cdisableApiCertificatePinning\"\xbd\r\n" +
 	"\x06Config\x12F\n" +
 	"\aversion\x18\b \x01(\v2\x0e.proto.VersionB\x1c\xe2\xfc\xe3\xc4\x01\x16\x12\x14Version information.R\aversion\x12J\n" +
 	"\x06Client\x18\x01 \x01(\v2\x13.proto.ClientConfigB\x1d\xe2\xfc\xe3\xc4\x01\x17\x12\x15Client configuration.R\x06Client\x12P\n" +

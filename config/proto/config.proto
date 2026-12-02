@@ -1576,6 +1576,13 @@ message Security {
     // are accepted. By default a regex is not specified, meaning that
     // clients may not label themselves.
     string client_self_labels_regex = 62;
+
+    // Recent versions of Velociraptor pin API client certificates by
+    // recording their fingerprint in the user record. This allows
+    // those certificates to be easily rotated - Velociraptor will
+    // reject older certificates if the certificate was reissued. This
+    // setting disables this pinning - not recommended to set!
+    bool disable_api_certificate_pinning = 63;
 }
 
 
