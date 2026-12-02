@@ -1,16 +1,27 @@
 package collector_test
 
 import (
+	"bytes"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
+	"www.velocidex.com/golang/velociraptor/accessors"
+	crypto_utils "www.velocidex.com/golang/velociraptor/crypto/utils"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/third_party/zip"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vql/filesystem"
+	"www.velocidex.com/golang/velociraptor/vtesting"
+	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 	"www.velocidex.com/golang/vfilter"
 
@@ -111,6 +122,118 @@ func (self *TestSuite) TestAutomaticDecryption() {
 	}
 
 	goldie.AssertJson(self.T(), "TestAutomaticDecryption", lines)
+}
+
+func createCollectorZip(t *testing.T, zip_path, member_name, content, password string, cert *x509.Certificate) {
+	t.Helper()
+
+	fd, err := os.Create(zip_path)
+	assert.NoError(t, err)
+	defer fd.Close()
+
+	outer := zip.NewWriter(fd)
+	if password == "" {
+		w, err := outer.Create(member_name)
+		assert.NoError(t, err)
+		_, err = w.Write([]byte(content))
+		assert.NoError(t, err)
+		assert.NoError(t, outer.Close())
+		return
+	}
+
+	var data_zip bytes.Buffer
+	inner := zip.NewWriter(&data_zip)
+	w, err := inner.Encrypt(member_name, password, zip.AES256Encryption)
+	assert.NoError(t, err)
+	_, err = w.Write([]byte(content))
+	assert.NoError(t, err)
+	assert.NoError(t, inner.Close())
+
+	dw, err := outer.Create("data.zip")
+	assert.NoError(t, err)
+	_, err = dw.Write(data_zip.Bytes())
+	assert.NoError(t, err)
+
+	enc_pass, err := crypto_utils.EncryptWithX509PubKey([]byte(password), cert)
+	assert.NoError(t, err)
+
+	meta_bytes, err := json.Marshal([]map[string]string{{
+		"Scheme":        "x509",
+		"EncryptedPass": base64.StdEncoding.EncodeToString(enc_pass),
+	}})
+	assert.NoError(t, err)
+
+	mw, err := outer.Create("metadata.json")
+	assert.NoError(t, err)
+	_, err = mw.Write(meta_bytes)
+	assert.NoError(t, err)
+	assert.NoError(t, outer.Close())
+}
+
+func (self *TestSuite) TestMultipleEncryptedContainers() {
+	cert, err := crypto_utils.ParseX509CertFromPemStr([]byte(TestFrontendCertificate))
+	assert.NoError(self.T(), err)
+
+	tmp := self.T().TempDir()
+	enc1_path := filepath.Join(tmp, "enc1.zip")
+	enc2_path := filepath.Join(tmp, "enc2.zip")
+	plain_path := filepath.Join(tmp, "plain.zip")
+
+	createCollectorZip(self.T(), enc1_path, "one.txt", "first container", "password-one", cert)
+	createCollectorZip(self.T(), enc2_path, "two.txt", "second container", "password-two", cert)
+	createCollectorZip(self.T(), plain_path, "plain.txt", "plain container", "", nil)
+
+	manager, err := services.GetRepositoryManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	snapshot := vtesting.GetMetrics(self.T(), "accessor_zip_")
+
+	func() {
+		scope := manager.BuildScope(services.ScopeBuilder{
+			Config:     self.ConfigObj,
+			ACLManager: acl_managers.NullACLManager{},
+			Logger:     logging.NewPlainLogger(self.ConfigObj, &logging.FrontendComponent),
+			Env:        ordereddict.NewDict(),
+		})
+		defer scope.Close()
+
+		accessor, err := accessors.GetAccessor("collector", scope)
+		assert.NoError(self.T(), err)
+
+		read_container := func(container_path, expected_name, expected_data string) {
+			root_ospath, err := accessor.ParsePath("")
+			assert.NoError(self.T(), err)
+			err = root_ospath.SetPathSpec(&accessors.PathSpec{
+				DelegatePath: container_path,
+				Path:         "/",
+			})
+			assert.NoError(self.T(), err)
+
+			entries, err := accessor.ReadDirWithOSPath(root_ospath)
+			assert.NoError(self.T(), err)
+			assert.Equal(self.T(), 1, len(entries))
+			assert.Equal(self.T(), expected_name, entries[0].Name())
+
+			reader, err := accessor.OpenWithOSPath(entries[0].OSPath())
+			assert.NoError(self.T(), err)
+			defer reader.Close()
+
+			data, err := io.ReadAll(reader)
+			assert.NoError(self.T(), err)
+			assert.Equal(self.T(), expected_data, string(data))
+		}
+
+		read_container(enc1_path, "one.txt", "first container")
+		read_container(enc2_path, "two.txt", "second container")
+		read_container(plain_path, "plain.txt", "plain container")
+		read_container(enc1_path, "one.txt", "first container")
+	}()
+
+	state := vtesting.GetMetricsDifference(self.T(), "accessor_zip_", snapshot)
+	value, _ := state.GetInt64("accessor_zip_current_open")
+	assert.Equal(self.T(), int64(0), value)
+	value, _ = state.GetInt64("accessor_zip_current_references")
+	assert.Equal(self.T(), int64(0), value)
 }
 
 func TestCollectorAccessor(t *testing.T) {
