@@ -389,6 +389,12 @@ func (self *HuntDispatcher) CreateHunt(
 			"While writing hunt %v: %w", hunt.HuntId, err)
 	}
 
+	_, err = self.Store.FlushIndex(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"While flushing hunt index for %v: %w", hunt.HuntId, err)
+	}
+
 	row := ordereddict.NewDict().
 		Set("Timestamp", utils.GetTime().Now().UTC().Unix()).
 		Set("Hunt", hunt)
