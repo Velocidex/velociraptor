@@ -12,7 +12,6 @@ import (
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
-	crypto_utils "www.velocidex.com/golang/velociraptor/crypto/utils"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
 )
@@ -123,8 +122,11 @@ func GetGRPCUserInfo(
 					continue
 				}
 
-				result.Name = crypto_utils.GetSubjectName(
-					tlsInfo.State.PeerCertificates[0])
+				result.Name, err = services.VerifyFingerprint(
+					ctx, config_obj, tlsInfo.State.PeerCertificates[0])
+				if err != nil {
+					return nil, err
+				}
 
 				// Calls from the gRPC gateway are allowed to embed
 				// the authenticated web user in the metadata. This

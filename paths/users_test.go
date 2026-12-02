@@ -8,7 +8,7 @@ import (
 func (self *PathManagerTestSuite) TestUserPathManager() {
 	manager := paths.NewUserPathManager("你好世界")
 
-	assert.Equal(self.T(), "/ds/users/%E4%BD%A0%E5%A5%BD%E4%B8%96%E7%95%8C.db",
+	assert.Equal(self.T(), "/ds/users/%E4%BD%A0%E5%A5%BD%E4%B8%96%E7%95%8C.json.db",
 		self.getDatastorePath(manager.Path()))
 
 	assert.Equal(self.T(), "/ds/acl/%E4%BD%A0%E5%A5%BD%E4%B8%96%E7%95%8C.json.db",

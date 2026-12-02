@@ -18,12 +18,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package services
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/x509"
+	"fmt"
 
 	"github.com/Velocidex/ordereddict"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	crypto_utils "www.velocidex.com/golang/velociraptor/crypto/utils"
 	"www.velocidex.com/golang/velociraptor/utils"
 )
 
@@ -187,4 +192,41 @@ func MessageAllUsers(
 	}
 
 	return nil
+}
+
+func VerifyFingerprint(
+	ctx context.Context,
+	config_obj *config_proto.Config,
+	cert *x509.Certificate) (string, error) {
+
+	name := crypto_utils.GetSubjectName(cert)
+
+	// Special users should not be pinned.
+	if name == utils.GetSuperuserName(config_obj) ||
+		name == utils.GetGatewayName(config_obj) {
+		return name, nil
+	}
+
+	user_manager := GetUserManager()
+	record, err := user_manager.GetUser(ctx, utils.GetSuperuserName(config_obj), name)
+	if err != nil {
+		return "", err
+	}
+
+	disable_pinning := false
+	if config_obj.Security != nil {
+		disable_pinning = config_obj.Security.DisableApiCertificatePinning
+	}
+
+	if !disable_pinning && len(record.CertificateFingerprint) == 32 {
+		fingerprint := sha256.Sum256(cert.Raw)
+		if !bytes.Equal(fingerprint[:], record.CertificateFingerprint) {
+			return "", fmt.Errorf("Unexpected certificate for user %v, "+
+				"expected fingerprint %x and got %x. "+
+				"Either disable API certificate pinning or re-issure API certificate",
+				name, record.CertificateFingerprint, fingerprint)
+		}
+	}
+
+	return name, nil
 }

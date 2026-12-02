@@ -159,14 +159,6 @@ func (self *ServerACLManager) CheckAccessInOrg(
 	return true, nil
 }
 
-// NOOP because we always use the same token for all comparisons.
-func (self *ServerACLManager) SwitchDefaultOrg(config_obj *config_proto.Config) {
-	self.mu.Lock()
-	defer self.mu.Unlock()
-
-	self.config_obj = config_obj
-}
-
 func (self *ServerACLManager) CheckAccessWithArgs(
 	permission acls.ACL_PERMISSION, args ...string) (bool, error) {
 
