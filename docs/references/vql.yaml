@@ -1400,7 +1400,7 @@
   category: windows
   metadata:
     File: vql/windows/crypto.go
-    Fn: www.velocidex.com/golang/velociraptor/vql/windows.init.3
+    Fn: www.velocidex.com/golang/velociraptor/vql/windows.init.2
     Line: "193"
     permissions: MACHINE_STATE
   platforms:
@@ -6454,7 +6454,7 @@
     description: Name of a 'Kafka Creds' secret supplying brokers and authentication.
   - name: topic
     type: string
-    description: Topic to produce to. If unset, each row must carry a _topic column.
+    description: Topic to produce to. If unset each row must carry a _topic column.
   - name: key_field
     type: string
     description: Row column used as the record key; decides the partition (e.g. ClientId).
@@ -6475,17 +6475,17 @@
   - name: stall_warning
     type: int64
     description: Log a warning every this many seconds while a batch waits for the
-      broker (default 60, negative disables).
+      broker (default 60- negative disables).
   - name: compression
     type: string
-    description: none, gzip, snappy, lz4 or zstd (default zstd).
+    description: none/gzip/snappy/lz4 or zstd (default zstd).
   - name: headers
     type: ordereddict.Dict
     description: Static headers added to every record.
   - name: header_fields
     type: string
     description: Row columns copied into per-record headers (they stay in the payload
-      too), e.g. Artifact, ClientId.
+      too) e.g. Artifact/ClientId.
     repeated: true
   - name: client_id
     type: string
@@ -14765,6 +14765,14 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/pslist.(*UsersPlugin).Info
     Line: "32"
     permissions: MACHINE_STATE
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
 - name: utf16
   description: |
     Parse input from utf16.

@@ -170,16 +170,16 @@ type KafkaUploadArgs struct {
 	Query        vfilter.StoredQuery `vfilter:"required,field=query,doc=Source for rows to upload."`
 	Brokers      []string            `vfilter:"optional,field=brokers,doc=Seed brokers (host:port). Required unless a secret supplies them."`
 	Secret       string              `vfilter:"optional,field=secret,doc=Name of a 'Kafka Creds' secret supplying brokers and authentication."`
-	Topic        string              `vfilter:"optional,field=topic,doc=Topic to produce to. If unset, each row must carry a _topic column."`
+	Topic        string              `vfilter:"optional,field=topic,doc=Topic to produce to. If unset each row must carry a _topic column."`
 	KeyField     string              `vfilter:"optional,field=key_field,doc=Row column used as the record key; decides the partition (e.g. ClientId)."`
 	ChunkSize    int64               `vfilter:"optional,field=chunk_size,doc=Rows per batch (default 1000)."`
 	WaitTime     int64               `vfilter:"optional,field=wait_time,doc=Maximum seconds to buffer before flushing (default 2)."`
 	Timeout      int64               `vfilter:"optional,field=timeout,doc=Seconds to wait for a batch to be acknowledged before failing it (default 30). Ignored when hold is set."`
 	Hold         bool                `vfilter:"optional,field=hold,doc=Never drop records: wait for the broker indefinitely instead of failing batches after timeout. Recommended for monitoring artifacts."`
-	StallWarning int64               `vfilter:"optional,field=stall_warning,doc=Log a warning every this many seconds while a batch waits for the broker (default 60, negative disables)."`
-	Compression  string              `vfilter:"optional,field=compression,doc=none, gzip, snappy, lz4 or zstd (default zstd)."`
+	StallWarning int64               `vfilter:"optional,field=stall_warning,doc=Log a warning every this many seconds while a batch waits for the broker (default 60- negative disables)."`
+	Compression  string              `vfilter:"optional,field=compression,doc=none/gzip/snappy/lz4 or zstd (default zstd)."`
 	Headers      *ordereddict.Dict   `vfilter:"optional,field=headers,doc=Static headers added to every record."`
-	HeaderFields []string            `vfilter:"optional,field=header_fields,doc=Row columns copied into per-record headers (they stay in the payload too), e.g. Artifact, ClientId."`
+	HeaderFields []string            `vfilter:"optional,field=header_fields,doc=Row columns copied into per-record headers (they stay in the payload too) e.g. Artifact/ClientId."`
 	ClientID     string              `vfilter:"optional,field=client_id,doc=Kafka client id (default velociraptor)."`
 
 	UseTLS     bool   `vfilter:"optional,field=use_tls,doc=Connect to the brokers over TLS."`
