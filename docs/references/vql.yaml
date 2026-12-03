@@ -9522,8 +9522,8 @@
     description: A process ID to list. If not provided list all processes.
   category: popular
   metadata:
-    File: vql/linux/process.go
-    Fn: www.velocidex.com/golang/velociraptor/vql/linux.PslistPlugin.Info
+    File: vql/common/process.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.PslistPlugin.Info
     Line: "101"
     permissions: MACHINE_STATE
   platforms:
