@@ -17,9 +17,10 @@ type _ReverseFunction struct{}
 
 func (self _ReverseFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "reverse",
-		Doc:     "reverse an array.",
-		ArgType: type_map.AddType(scope, &_ReverseFunctionArgs{}),
+		Name:     "reverse",
+		Doc:      "reverse an array.",
+		ArgType:  type_map.AddType(scope, &_ReverseFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

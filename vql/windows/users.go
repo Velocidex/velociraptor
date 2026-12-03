@@ -27,11 +27,7 @@ import (
 	"unsafe"
 
 	"github.com/Velocidex/ordereddict"
-	"www.velocidex.com/golang/velociraptor/acls"
-	"www.velocidex.com/golang/velociraptor/vql"
-	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	vfilter "www.velocidex.com/golang/vfilter"
-	"www.velocidex.com/golang/vfilter/arg_parser"
 )
 
 type UserRecord struct {
@@ -104,7 +100,7 @@ func ParseUserRecord(a *USER_INFO_3) *UserRecord {
 	}
 }
 
-func getUsers(
+func GetUsers(
 	ctx context.Context, scope vfilter.Scope, args *ordereddict.Dict) []vfilter.Row {
 	var result []vfilter.Row
 
@@ -144,33 +140,6 @@ func getUsers(
 	return result
 }
 
-type LookupSidFunctionArgs struct {
-	Sid string `vfilter:"required,field=sid,doc=A SID to lookup using LookupAccountSid "`
-}
-
-type LookupSidFunction struct{}
-
-func (self *LookupSidFunction) Call(ctx context.Context,
-	scope vfilter.Scope,
-	args *ordereddict.Dict) vfilter.Any {
-	defer vql_subsystem.RegisterMonitor(ctx, "lookupSID", args)()
-
-	err := vql_subsystem.CheckAccess(scope, acls.MACHINE_STATE)
-	if err != nil {
-		scope.Log("lookupSID: %s", err)
-		return false
-	}
-
-	arg := &LookupSidFunctionArgs{}
-	err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
-	if err != nil {
-		scope.Log("lookupSID: %s", err.Error())
-		return false
-	}
-
-	return GetNameFromSID(arg.Sid)
-}
-
 func GetNameFromSID(name string) string {
 	sid, err := syscall.StringToSid(name)
 	if err != nil {
@@ -190,24 +159,4 @@ func GetNameFromSID(name string) string {
 	}
 
 	return syscall.UTF16ToString(utf16_name)
-}
-
-func (self *LookupSidFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
-	return &vfilter.FunctionInfo{
-		Name:     "lookupSID",
-		Doc:      "Get information about the SID.",
-		ArgType:  type_map.AddType(scope, &LookupSidFunctionArgs{}),
-		Metadata: vql.VQLMetadata().Permissions(acls.MACHINE_STATE).Build(),
-	}
-}
-
-func init() {
-	vql_subsystem.RegisterPlugin(&vfilter.GenericListPlugin{
-		PluginName: "users",
-		Doc: "Display information about workstation local users. " +
-			"This is obtained through the NetUserEnum() API.",
-		Function: getUsers,
-	})
-
-	vql_subsystem.RegisterFunction(&LookupSidFunction{})
 }

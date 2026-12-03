@@ -13,8 +13,9 @@ type _UUIDFunc struct{}
 
 func (self _UUIDFunc) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name: "uuid",
-		Doc:  "Generate a UUID.",
+		Name:     "uuid",
+		Doc:      "Generate a UUID.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

@@ -76,6 +76,7 @@ func (self ArrayFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *
 	return &vfilter.FunctionInfo{
 		Name:         "array",
 		Doc:          "Create an array with all the args.",
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 		FreeFormArgs: true,
 	}
 }
@@ -103,9 +104,10 @@ func (self *JoinFunction) Call(ctx context.Context,
 
 func (self JoinFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "join",
-		Doc:     "Join all the args on a separator.",
-		ArgType: type_map.AddType(scope, &JoinFunctionArgs{}),
+		Name:     "join",
+		Doc:      "Join all the args on a separator.",
+		ArgType:  type_map.AddType(scope, &JoinFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -153,9 +155,10 @@ func (self *LenFunction) Call(ctx context.Context,
 
 func (self LenFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "len",
-		Doc:     "Returns the length of an object.",
-		ArgType: type_map.AddType(scope, &LenFunctionArgs{}),
+		Name:     "len",
+		Doc:      "Returns the length of an object.",
+		ArgType:  type_map.AddType(scope, &LenFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -226,9 +229,10 @@ func (self *SliceFunction) Call(ctx context.Context,
 
 func (self SliceFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "slice",
-		Doc:     "Slice an array.",
-		ArgType: type_map.AddType(scope, &SliceFunctionArgs{}),
+		Name:     "slice",
+		Doc:      "Slice an array.",
+		ArgType:  type_map.AddType(scope, &SliceFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

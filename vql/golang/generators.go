@@ -176,10 +176,11 @@ func (self *GeneratorFunction) Call(ctx context.Context,
 
 func (self GeneratorFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "generate",
-		Doc:     "Create a named generator that receives rows from the query.",
-		ArgType: type_map.AddType(scope, &GeneratorArgs{}),
-		Version: 3,
+		Name:     "generate",
+		Doc:      "Create a named generator that receives rows from the query.",
+		ArgType:  type_map.AddType(scope, &GeneratorArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  3,
 	}
 }
 

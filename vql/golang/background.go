@@ -54,10 +54,11 @@ func (self *BackgroundFunction) Call(ctx context.Context,
 
 func (self BackgroundFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "background",
-		Doc:     "Run a query in the background. All output from the query is discarded",
-		ArgType: type_map.AddType(scope, &BackgroundArgs{}),
-		Version: 1,
+		Name:     "background",
+		Doc:      "Run a query in the background. All output from the query is discarded",
+		ArgType:  type_map.AddType(scope, &BackgroundArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  1,
 	}
 }
 

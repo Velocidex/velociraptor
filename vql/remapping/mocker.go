@@ -9,6 +9,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/vql"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/vfilter"
@@ -132,7 +133,8 @@ func (self MockerPlugin) Call(ctx context.Context,
 func (self *MockerPlugin) Info(scope types.Scope,
 	type_map *types.TypeMap) *types.PluginInfo {
 	return &types.PluginInfo{
-		Name: self.name,
+		Name:     self.name,
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 
@@ -171,7 +173,8 @@ func (self *MockerFunction) Call(ctx context.Context,
 func (self *MockerFunction) Info(scope types.Scope,
 	type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name: self.name,
+		Name:     self.name,
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 
@@ -311,9 +314,10 @@ func (self *MockFunction) Call(ctx context.Context,
 func (self MockFunction) Info(
 	scope types.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "mock",
-		Doc:     "Mock a plugin.",
-		ArgType: type_map.AddType(scope, &MockerFunctionArgs{}),
+		Name:     "mock",
+		Doc:      "Mock a plugin.",
+		ArgType:  type_map.AddType(scope, &MockerFunctionArgs{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 
@@ -383,9 +387,10 @@ func (self *MockCheckFunction) Call(ctx context.Context,
 func (self MockCheckFunction) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "mock_check",
-		Doc:     "Check expectations on a mock.",
-		ArgType: type_map.AddType(scope, &MockCheckArgs{}),
+		Name:     "mock_check",
+		Doc:      "Check expectations on a mock.",
+		ArgType:  type_map.AddType(scope, &MockCheckArgs{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 
@@ -444,9 +449,10 @@ func (self *MockReplayFunction) Call(ctx context.Context,
 func (self MockReplayFunction) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "mock_replay",
-		Doc:     "Replay recorded calls on a mock.",
-		ArgType: type_map.AddType(scope, &MockCheckArgs{}),
+		Name:     "mock_replay",
+		Doc:      "Replay recorded calls on a mock.",
+		ArgType:  type_map.AddType(scope, &MockCheckArgs{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 
@@ -468,8 +474,9 @@ func (self *MockClearFunction) Call(ctx context.Context,
 func (self MockClearFunction) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name: "mock_clear",
-		Doc:  "Resets all mocks.",
+		Name:     "mock_clear",
+		Doc:      "Resets all mocks.",
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 

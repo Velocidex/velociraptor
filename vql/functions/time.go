@@ -148,10 +148,11 @@ type _Timestamp struct{}
 
 func (self _Timestamp) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "timestamp",
-		Doc:     "Convert from different types to a time.Time.",
-		ArgType: type_map.AddType(scope, _TimestampArg{}),
-		Version: 2,
+		Name:     "timestamp",
+		Doc:      "Convert from different types to a time.Time.",
+		ArgType:  type_map.AddType(scope, _TimestampArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 
@@ -444,10 +445,11 @@ type _TimestampFormat struct{}
 
 func (self _TimestampFormat) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "timestamp_format",
-		Doc:     "Format a timestamp into a string.",
-		ArgType: type_map.AddType(scope, _TimestampFormatArg{}),
-		Version: 1,
+		Name:     "timestamp_format",
+		Doc:      "Format a timestamp into a string.",
+		ArgType:  type_map.AddType(scope, _TimestampFormatArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  1,
 	}
 }
 

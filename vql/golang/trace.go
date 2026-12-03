@@ -16,6 +16,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/prometheus/client_golang/prometheus"
+	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/actions"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/logging"
@@ -32,13 +33,19 @@ func (self *TraceFunction) Call(ctx context.Context,
 
 	defer vql_subsystem.RegisterMonitor(ctx, "trace", args)()
 
+	err := vql_subsystem.CheckAccess(scope, acls.ORG_ADMIN)
+	if err != nil {
+		scope.Log("trace: %v", err)
+		return &vfilter.Null{}
+	}
+
 	buf := new(bytes.Buffer)
 	lf := []byte("\n")
 	zipfile := zip.NewWriter(buf)
 
 	// Cap the size of these dumps because the important info is near
 	// the top.
-	err := storeFile(zipfile, "allocs", 200000)
+	err = storeFile(zipfile, "allocs", 200000)
 	if err != nil {
 		scope.Log("trace: %v", err)
 	}
@@ -222,9 +229,10 @@ func storeFile(zipfile *zip.Writer, name string, max_len int) error {
 
 func (self TraceFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "trace",
-		Doc:     "Upload a trace file.",
-		Version: 1,
+		Name:     "trace",
+		Doc:      "Upload a trace file.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  1,
 	}
 }
 

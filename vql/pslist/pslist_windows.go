@@ -19,7 +19,7 @@
    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-package windows
+package pslist
 
 import (
 	"context"
@@ -30,18 +30,14 @@ import (
 	"unsafe"
 
 	"github.com/Velocidex/ordereddict"
-	"golang.org/x/sys/windows"
+	sys_windows "golang.org/x/sys/windows"
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/utils/allocs"
-	"www.velocidex.com/golang/velociraptor/vql"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	"www.velocidex.com/golang/velociraptor/vql/windows"
 	vfilter "www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
 )
-
-type PslistArgs struct {
-	Pid int64 `vfilter:"optional,field=pid,doc=A process ID to list. If not provided list all processes."`
-}
 
 type Win32_Process struct {
 	Pid             uint32
@@ -56,8 +52,8 @@ type Win32_Process struct {
 	CreateTime      time.Time
 	User            float64 `json:"user"`
 	System          float64 `json:"system"`
-	IoCounters      *IO_COUNTERS
-	Memory          *PROCESS_MEMORY_COUNTERS
+	IoCounters      *windows.IO_COUNTERS
+	Memory          *windows.PROCESS_MEMORY_COUNTERS
 	PebBaseAddress  uint64
 	IsWow64         bool
 }
@@ -75,7 +71,7 @@ func (self *Win32_Process) getHandle() (syscall.Handle, error) {
 	handle, err := syscall.OpenProcess(syscall.PROCESS_QUERY_INFORMATION, false, self.Pid)
 	if err != nil {
 		// Try again to open with limited permissions.
-		handle, err = syscall.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,
+		handle, err = syscall.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION,
 			false, self.Pid)
 		if err != nil {
 			return 0, err
@@ -86,18 +82,18 @@ func (self *Win32_Process) getHandle() (syscall.Handle, error) {
 }
 
 func (self *Win32_Process) getMemCounters(handle syscall.Handle) {
-	var u PROCESS_MEMORY_COUNTERS
+	var u windows.PROCESS_MEMORY_COUNTERS
 	length := uint32(unsafe.Sizeof(u))
-	err := GetProcessMemoryInfo(handle, &u, length)
+	err := windows.GetProcessMemoryInfo(handle, &u, length)
 	if err == nil {
 		self.Memory = &u
 	}
 }
 
 func (self *Win32_Process) getIOCounters(handle syscall.Handle) {
-	var u IO_COUNTERS
+	var u windows.IO_COUNTERS
 
-	ok := GetProcessIoCounters(handle, &u)
+	ok := windows.GetProcessIoCounters(handle, &u)
 	if ok {
 		self.IoCounters = &u
 	}
@@ -123,29 +119,29 @@ func (self *Win32_Process) getTimes(handle syscall.Handle) {
 func (self *Win32_Process) getCmdLine(handle syscall.Handle) {
 	buffer := allocs.AllocateAlignedBuff(1024 * 2)
 	length := uint32(0)
-	status := NtQueryInformationProcess(handle, ProcessCommandLineInformation,
+	status := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation,
 		(*byte)(unsafe.Pointer(&buffer[0])), uint32(len(buffer)), &length)
-	if status == STATUS_SUCCESS {
-		self.CommandLine = (*UNICODE_STRING)(unsafe.Pointer(&buffer[0])).String()
+	if status == windows.STATUS_SUCCESS {
+		self.CommandLine = (*windows.UNICODE_STRING)(unsafe.Pointer(&buffer[0])).String()
 	}
 }
 
 func (self *Win32_Process) getProcessInfo(handle syscall.Handle) {
-	handle_info := PROCESS_BASIC_INFORMATION{}
+	handle_info := windows.PROCESS_BASIC_INFORMATION{}
 	var length uint32
 	var processMachine, nativeMachine uint16
-	err := windows.IsWow64Process2(
-		windows.Handle(handle), &processMachine, &nativeMachine)
+	err := sys_windows.IsWow64Process2(
+		sys_windows.Handle(handle), &processMachine, &nativeMachine)
 	if err == nil {
 		if processMachine == pe.IMAGE_FILE_MACHINE_I386 {
 			self.IsWow64 = true
 		}
 	}
 
-	status := NtQueryInformationProcess(handle, ProcessBasicInformation,
+	status := windows.NtQueryInformationProcess(handle, windows.ProcessBasicInformation,
 		(*byte)(unsafe.Pointer(&handle_info)),
 		uint32(unsafe.Sizeof(handle_info)), &length)
-	if status == STATUS_SUCCESS {
+	if status == windows.STATUS_SUCCESS {
 		self.PebBaseAddress = handle_info.PebBaseAddress
 	}
 }
@@ -153,7 +149,7 @@ func (self *Win32_Process) getProcessInfo(handle syscall.Handle) {
 func (self *Win32_Process) getBinary(handle syscall.Handle) {
 	buffer := make([]uint16, 1024)
 	length := uint32(len(buffer))
-	ok := QueryFullProcessImageName(handle, 0,
+	ok := windows.QueryFullProcessImageName(handle, 0,
 		(*byte)(unsafe.Pointer(&buffer[0])), &length)
 	if ok {
 		self.Exe = syscall.UTF16ToString(buffer[:length])
@@ -174,7 +170,7 @@ func (self *Win32_Process) getUsername(handle syscall.Handle) {
 	user, domain, _, err := tokenUser.User.Sid.LookupAccount("")
 	self.Username = domain + "\\" + user
 
-	elevation := TOKEN_ELEVATION{}
+	elevation := windows.TOKEN_ELEVATION{}
 	length := uint32(0)
 	err = syscall.GetTokenInformation(token, syscall.TokenElevation,
 		(*byte)(unsafe.Pointer(&elevation)), uint32(unsafe.Sizeof(elevation)), &length)
@@ -182,8 +178,6 @@ func (self *Win32_Process) getUsername(handle syscall.Handle) {
 		self.TokenIsElevated = elevation.TokenIsElevated > 0
 	}
 }
-
-type PslistPlugin struct{}
 
 func (self PslistPlugin) Call(
 	ctx context.Context,
@@ -215,18 +209,18 @@ func (self PslistPlugin) Call(
 
 		// If the caller specifies a pid, only query for this
 		// pid (0 means all pids).
-		handle, err := windows.CreateToolhelp32Snapshot(
-			TH32CS_SNAPPROCESS, uint32(arg.Pid))
+		handle, err := sys_windows.CreateToolhelp32Snapshot(
+			windows.TH32CS_SNAPPROCESS, uint32(arg.Pid))
 		if err != nil {
 			scope.Log("CreateToolhelp32Snapshot: %v ", err)
 			return
 		}
-		defer windows.Close(handle)
+		defer sys_windows.Close(handle)
 
-		entry := windows.ProcessEntry32{}
+		entry := sys_windows.ProcessEntry32{}
 		entry.Size = uint32(unsafe.Sizeof(entry))
 
-		err = windows.Process32First(handle, &entry)
+		err = sys_windows.Process32First(handle, &entry)
 		if err != nil {
 			scope.Log("Process32First: %v ", err)
 			return
@@ -261,7 +255,7 @@ func (self PslistPlugin) Call(
 				case output_chan <- info:
 				}
 			}
-			err = windows.Process32Next(handle, &entry)
+			err = sys_windows.Process32Next(handle, &entry)
 			if err == syscall.ERROR_NO_MORE_FILES {
 				return
 			} else if err != nil {
@@ -273,17 +267,4 @@ func (self PslistPlugin) Call(
 	}()
 
 	return output_chan
-}
-
-func (self PslistPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
-	return &vfilter.PluginInfo{
-		Name:     "pslist",
-		Doc:      "Enumerate running processes.",
-		ArgType:  type_map.AddType(scope, &PslistArgs{}),
-		Metadata: vql.VQLMetadata().Permissions(acls.MACHINE_STATE).Build(),
-	}
-}
-
-func init() {
-	vql_subsystem.RegisterPlugin(&PslistPlugin{})
 }

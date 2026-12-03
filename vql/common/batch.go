@@ -115,10 +115,11 @@ func (self BatchPlugin) Call(
 
 func (self BatchPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "batch",
-		Doc:     "Batches query rows into multiple arrays.",
-		ArgType: type_map.AddType(scope, &BatchPluginArgs{}),
-		Version: 2,
+		Name:     "batch",
+		Doc:      "Batches query rows into multiple arrays.",
+		ArgType:  type_map.AddType(scope, &BatchPluginArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

@@ -497,7 +497,9 @@ func (self *Store) LoadSnapshotFromLegacyData(
 	logger.Debug("<green>ClientInfo Manager</> Rebuilt %v clients from Legacy data.", count)
 
 	// Save the data for next time.
-	return self.SaveSnapshot(ctx, config_obj, !SYNC_UPDATE)
+	timed_ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	return self.SaveSnapshot(timed_ctx, config_obj, !SYNC_UPDATE)
 }
 
 func NewStorage(uuid int64, config_obj *config_proto.Config) *Store {

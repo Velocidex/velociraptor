@@ -34,7 +34,6 @@ import (
 	"golang.org/x/sys/windows"
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/utils/allocs"
-	"www.velocidex.com/golang/velociraptor/vql"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	vfilter "www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -96,80 +95,95 @@ func (self *ConnectionStat) Timestamp() time.Time {
 	return self.timestamp
 }
 
-func runNetstat(
-	ctx context.Context, scope vfilter.Scope, args *ordereddict.Dict) []vfilter.Row {
-	var result []vfilter.Row
+func (self _NetstatPlugin) Call(ctx context.Context,
+	scope vfilter.Scope,
+	args *ordereddict.Dict) <-chan vfilter.Row {
+	output_chan := make(chan vfilter.Row)
 
-	err := vql_subsystem.CheckAccess(scope, acls.MACHINE_STATE)
-	if err != nil {
-		scope.Log("netstat: %s", err)
-		return result
-	}
+	go func() {
+		defer close(output_chan)
+		defer vql_subsystem.RegisterMonitor(ctx, "netstat", args)()
 
-	arg := &NetstatArgs{}
+		err := vql_subsystem.CheckAccess(scope, acls.MACHINE_STATE)
+		if err != nil {
+			scope.Log("netstat: %s", err)
+			return
+		}
 
-	logerror := func(err error) []vfilter.Row {
-		scope.Log("netstat: %s", err.Error())
-		return result
-	}
+		arg := &NetstatArgs{}
+		err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+		if err != nil {
+			scope.Log("netstat: %s", err)
+			return
+		}
 
-	err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
-	if err != nil {
-		return logerror(err)
-	}
+		moduleHandle, err := windows.LoadLibrary(iphlpapiDll)
+		if err != nil {
+			scope.Log("netstat: %s", err)
+			return
+		}
 
-	moduleHandle, err := windows.LoadLibrary(iphlpapiDll)
-	if err != nil {
-		return logerror(err)
-	}
+		GetExtendedTcpTable, err := windows.GetProcAddress(moduleHandle, "GetExtendedTcpTable")
+		if err != nil {
+			scope.Log("netstat: %s", err)
+			return
+		}
 
-	GetExtendedTcpTable, err := windows.GetProcAddress(moduleHandle, "GetExtendedTcpTable")
-	if err != nil {
-		return logerror(err)
-	}
+		res, err := getNetTable(GetExtendedTcpTable, windows.AF_INET, TCP_TABLE_OWNER_MODULE_ALL)
+		if err != nil {
+			scope.Log("netstat: %s", err)
+			return
+		}
 
-	res, err := getNetTable(GetExtendedTcpTable, windows.AF_INET, TCP_TABLE_OWNER_MODULE_ALL)
-	if err != nil {
-		return logerror(err)
-	}
+		for _, item := range parse_MIB_TCPROW_OWNER_MODULE(res) {
+			select {
+			case <-ctx.Done():
+				return
+			case output_chan <- item:
+			}
+		}
 
-	for _, item := range parse_MIB_TCPROW_OWNER_MODULE(res) {
-		result = append(result, item)
-	}
+		res, err = getNetTable(GetExtendedTcpTable, windows.AF_INET6, TCP_TABLE_OWNER_MODULE_ALL)
+		if err == nil {
+			for _, item := range parse_MIB_TCP6ROW_OWNER_MODULE(res) {
+				select {
+				case <-ctx.Done():
+					return
+				case output_chan <- item:
+				}
+			}
+		}
 
-	res, err = getNetTable(GetExtendedTcpTable, windows.AF_INET6, TCP_TABLE_OWNER_MODULE_ALL)
-	if err != nil {
-		return logerror(err)
-	}
+		GetExtendedUdpTable, err := windows.GetProcAddress(moduleHandle, "GetExtendedUdpTable")
+		if err != nil {
+			scope.Log("netstat: %s", err)
+			return
+		}
 
-	for _, item := range parse_MIB_TCP6ROW_OWNER_MODULE(res) {
-		result = append(result, item)
-	}
+		res, err = getNetTable(GetExtendedUdpTable, windows.AF_INET, UDP_TABLE_OWNER_MODULE)
+		if err == nil {
+			for _, item := range parse_MIB_UDPROW_OWNER_MODULE(res) {
+				select {
+				case <-ctx.Done():
+					return
+				case output_chan <- item:
+				}
+			}
+		}
 
-	GetExtendedUdpTable, err := windows.GetProcAddress(moduleHandle, "GetExtendedUdpTable")
-	if err != nil {
-		return logerror(err)
-	}
+		res, err = getNetTable(GetExtendedUdpTable, windows.AF_INET6, UDP_TABLE_OWNER_MODULE)
+		if err == nil {
+			for _, item := range parse_MIB_UDP6ROW_OWNER_MODULE(res) {
+				select {
+				case <-ctx.Done():
+					return
+				case output_chan <- item:
+				}
+			}
+		}
+	}()
 
-	res, err = getNetTable(GetExtendedUdpTable, windows.AF_INET, UDP_TABLE_OWNER_MODULE)
-	if err != nil {
-		return logerror(err)
-	}
-
-	for _, item := range parse_MIB_UDPROW_OWNER_MODULE(res) {
-		result = append(result, item)
-	}
-
-	res, err = getNetTable(GetExtendedUdpTable, windows.AF_INET6, UDP_TABLE_OWNER_MODULE)
-	if err != nil {
-		return logerror(err)
-	}
-
-	for _, item := range parse_MIB_UDP6ROW_OWNER_MODULE(res) {
-		result = append(result, item)
-	}
-
-	return result
+	return output_chan
 }
 
 // https://docs.microsoft.com/en-au/previous-versions/windows/desktop/api/udpmib/ns-udpmib-_mib_udprow_owner_module
@@ -346,16 +360,4 @@ func getNetTable(fn uintptr, family int, class int) ([]byte, error) {
 			return nil, fmt.Errorf("getNetTable: %w", syscall.GetLastError())
 		}
 	}
-}
-
-var _Netstat = vfilter.GenericListPlugin{
-	PluginName: "netstat",
-	Doc:        "Collect network information.",
-	Function:   runNetstat,
-	ArgType:    &NetstatArgs{},
-	Metadata:   vql.VQLMetadata().Permissions(acls.MACHINE_STATE).Build(),
-}
-
-func init() {
-	vql_subsystem.RegisterPlugin(&_Netstat)
 }

@@ -119,10 +119,11 @@ func normalize_path(path string) string {
 
 func (self UrlFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "url",
-		Doc:     "Construct a URL or parse one.",
-		ArgType: type_map.AddType(scope, &UrlArgs{}),
-		Version: 2,
+		Name:     "url",
+		Doc:      "Construct a URL or parse one.",
+		ArgType:  type_map.AddType(scope, &UrlArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

@@ -57,10 +57,11 @@ type ParseJsonFunction struct{}
 
 func (self ParseJsonFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "parse_json",
-		Doc:     "Parse a JSON string into an object.",
-		ArgType: type_map.AddType(scope, &ParseJsonFunctionArg{}),
-		Version: 2,
+		Name:     "parse_json",
+		Doc:      "Parse a JSON string into an object.",
+		ArgType:  type_map.AddType(scope, &ParseJsonFunctionArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 
@@ -102,10 +103,11 @@ type ParseJsonArray struct{}
 
 func (self ParseJsonArray) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "parse_json_array",
-		Doc:     "Parse a JSON string into an array.",
-		ArgType: type_map.AddType(scope, &ParseJsonFunctionArg{}),
-		Version: 2,
+		Name:     "parse_json_array",
+		Doc:      "Parse a JSON string into an array.",
+		ArgType:  type_map.AddType(scope, &ParseJsonFunctionArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 
@@ -312,10 +314,11 @@ func (self ParseJsonArrayPlugin) Call(
 
 func (self ParseJsonArrayPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "parse_json_array",
-		Doc:     "Parses events from a line oriented json file.",
-		ArgType: type_map.AddType(scope, &ParseJsonFunctionArg{}),
-		Version: 2,
+		Name:     "parse_json_array",
+		Doc:      "Parses events from a line oriented json file.",
+		ArgType:  type_map.AddType(scope, &ParseJsonFunctionArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

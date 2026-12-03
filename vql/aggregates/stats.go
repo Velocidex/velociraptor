@@ -27,9 +27,10 @@ type _RateFunction struct {
 
 func (self _RateFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "rate",
-		Doc:     "Calculates the rate (derivative) between two quantities.",
-		ArgType: type_map.AddType(scope, _RateFunctionArgs{}),
+		Name:     "rate",
+		Doc:      "Calculates the rate (derivative) between two quantities.",
+		ArgType:  type_map.AddType(scope, _RateFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
