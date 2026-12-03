@@ -6416,8 +6416,6 @@
   - name: password
     type: string
     description: SASL password.
-  - name: Conn
-    type: kafka.KafkaUploadArgs
   metadata:
     File: vql/tools/kafka/consume.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/kafka.KafkaConsumePlugin.Info

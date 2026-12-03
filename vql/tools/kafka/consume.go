@@ -61,7 +61,7 @@ func (self KafkaConsumePlugin) Call(ctx context.Context,
 
 		// The same Kafka Creds secret, TLS setup and client
 		// certificate handling as kafka_upload().
-		conn := arg.Conn()
+		conn := arg.conn()
 		err = mergeSecret(ctx, scope, conn)
 		if err != nil {
 			scope.Log("kafka_consume: %v", err)
@@ -127,10 +127,10 @@ type KafkaConsumeArgs struct {
 	Password      string `vfilter:"optional,field=password,doc=SASL password."`
 }
 
-// Conn returns the connection settings in the form the shared helpers
+// conn returns the connection settings in the form the shared helpers
 // (secrets, TLS, client certificates, SASL) take, so both plugins honour
 // the same Kafka Creds fields in the same way.
-func (self *KafkaConsumeArgs) Conn() *KafkaUploadArgs {
+func (self *KafkaConsumeArgs) conn() *KafkaUploadArgs {
 	return &KafkaUploadArgs{
 		Brokers:       self.Brokers,
 		Secret:        self.Secret,
