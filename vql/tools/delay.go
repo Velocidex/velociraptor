@@ -159,10 +159,10 @@ func (self DelayPlugin) Info(
 	scope vfilter.Scope,
 	type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: "delay",
-		Doc:  "Executes 'query' and delays relaying the rows by the specified number of seconds.",
-
-		ArgType: type_map.AddType(scope, &DelayPluginArgs{}),
+		Name:     "delay",
+		Doc:      "Executes 'query' and delays relaying the rows by the specified number of seconds.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		ArgType:  type_map.AddType(scope, &DelayPluginArgs{}),
 	}
 }
 

@@ -1,3 +1,6 @@
+//go:build sumo
+// +build sumo
+
 // Package kafka provides the kafka_upload() VQL plugin: it uploads the
 // rows of a query to a Kafka topic, batching by chunk_size/wait_time
 // like elastic_upload().

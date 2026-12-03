@@ -96,6 +96,7 @@ func (self AlertFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *
 		Name:         "alert",
 		Doc:          "Generate an alert message.",
 		ArgType:      type_map.AddType(scope, &AlertFunctionArgs{}),
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 		FreeFormArgs: true,
 		Version:      2,
 	}

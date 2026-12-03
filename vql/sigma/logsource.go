@@ -120,6 +120,7 @@ func (self LogSourcesFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeM
 		Doc:          "Constructs a Log sources object to be used in sigma rules. Call with args being category/product/service and values being stored queries. You may use a * as a placeholder for any of these fields.",
 		FreeFormArgs: true,
 		Version:      2,
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

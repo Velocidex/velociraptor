@@ -48,6 +48,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: add_server_monitoring
@@ -72,6 +74,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: adx_upload
@@ -118,9 +122,12 @@
     description: Alternatively use a secret from the secrets service. Secret must
       be of type 'ADX Creds'
   metadata:
+    File: vql/server/adx.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server._ADXPlugin.Info
+    Line: "492"
     permissions: NETWORK
   platforms:
-  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
 - name: alert
   description: |
     Generate an alert message.
@@ -144,10 +151,16 @@
   - name: condition
     type: Any
     description: If specified we ignore the alert unless the condition is true
+  metadata:
+    File: vql/functions/alerts.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.AlertFunction.Info
+    Line: "99"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -167,10 +180,16 @@
     type: string
     description: Optionally one or more regex can be provided for convenience
     repeated: true
+  metadata:
+    File: vql/aggregates/all.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/aggregates._AllFunction.Info
+    Line: "27"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: amsi
@@ -185,6 +204,10 @@
     description: A string to scan
     required: true
   category: windows
+  metadata:
+    File: vql/windows/amsi.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/windows._AMSIFunction.Info
+    Line: "88"
   platforms:
   - windows_386_cgo
   - windows_amd64_cgo
@@ -204,10 +227,16 @@
     type: string
     description: Optionally one or more regex can be provided for convenience
     repeated: true
+  metadata:
+    File: vql/aggregates/any.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/aggregates._AnyFunction.Info
+    Line: "22"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: array
@@ -259,10 +288,16 @@
     This works because the `.` operator on a list, creates another
     list with the `.` operator applying on each member.
   type: Function
+  metadata:
+    File: vql/functions/lists.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.ArrayFunction.Info
+    Line: "79"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -291,6 +326,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: artifact_delete
@@ -311,6 +348,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: artifact_set
@@ -343,6 +382,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: artifact_set_metadata
@@ -395,6 +436,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: atexit
@@ -422,10 +465,16 @@
   - name: timeout
     type: uint64
     description: How long to wait for destructors to run (default 60 seconds).
+  metadata:
+    File: vql/tools/atexit.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.AtExitFunction.Info
+    Line: "79"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: atoi
@@ -445,10 +494,16 @@
     description: A string to convert to int
     required: true
   category: popular
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._ToInt.Info
+    Line: "231"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: audit
@@ -470,6 +525,8 @@
     permissions: MACHINE_STATE
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: authenticode
   description: |
     Parses authenticode information from PE files.
@@ -498,6 +555,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: auto
@@ -606,13 +665,12 @@
     description: Alternatively use a secret from the secrets service. Secret must
       be of type 'Azure Monitor Creds'.
   metadata:
+    File: vql/server/azure_monitor.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server._AzureMonitorPlugin.Info
+    Line: "874"
     permissions: NETWORK
   platforms:
-  - darwin_amd64_cgo
-  - darwin_arm64_cgo
-  - linux_amd64_cgo
-  - windows_386_cgo
-  - windows_amd64_cgo
+  - linux_amd64_cgo_sumo
 - name: background
   description: |
     Run a query in the background.
@@ -626,8 +684,17 @@
   - name: query
     type: StoredQuery
     description: Run this query in the background.
+  metadata:
+    File: vql/golang/background.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/golang.BackgroundFunction.Info
+    Line: "60"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: backup
   description: Generates a backup file.
@@ -648,6 +715,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: backup_restore
@@ -681,6 +750,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: base64decode
@@ -692,10 +763,16 @@
     description: A string to decode
     required: true
   category: encode
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._Base64Decode.Info
+    Line: "71"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: base64encode
@@ -707,10 +784,16 @@
     description: A string to decode
     required: true
   category: encode
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._Base64Encode.Info
+    Line: "135"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: base85decode
@@ -722,10 +805,16 @@
     description: A string to decode
     required: true
   category: encode
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._Base85Decode.Info
+    Line: "104"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: basename
@@ -754,10 +843,16 @@
     type: string
     description: Type of path (e.g. windows, linux)
   category: popular
+  metadata:
+    File: vql/functions/paths.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.BasenameFunction.Info
+    Line: "100"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: batch
@@ -792,10 +887,16 @@
   - name: timeout
     type: uint64
     description: If specified we flush incomplete batches in this many seconds.
+  metadata:
+    File: vql/common/batch.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.BatchPlugin.Info
+    Line: "121"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: bit_and
@@ -806,8 +907,17 @@
     type: uint64
   - name: b
     type: uint64
+  metadata:
+    File: vql/functions/bits/bits.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/bits._AndFunction.Info
+    Line: "24"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: bit_not
   description: Returns a bitwise NOT operation on an integer.
@@ -815,8 +925,17 @@
   args:
   - name: value
     type: uint64
+  metadata:
+    File: vql/functions/bits/bits.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/bits._NotFunction.Info
+    Line: "85"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: bit_or
   description: Returns a bitwise OR operation between two integers.
@@ -826,8 +945,17 @@
     type: uint64
   - name: b
     type: uint64
+  metadata:
+    File: vql/functions/bits/bits.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/bits._OrFunction.Info
+    Line: "55"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: bit_shl
   description: Shifts the value to the left.
@@ -837,8 +965,17 @@
     type: uint64
   - name: bits
     type: uint64
+  metadata:
+    File: vql/functions/bits/shift.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/bits._ShlFunction.Info
+    Line: "56"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: bit_shr
   description: Shifts the value to the right.
@@ -848,8 +985,17 @@
     type: uint64
   - name: bits
     type: uint64
+  metadata:
+    File: vql/functions/bits/shift.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/bits._ShrFunction.Info
+    Line: "25"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: bit_xor
   description: Returns a bitwise XOR operation on an integer.
@@ -859,8 +1005,17 @@
     type: uint64
   - name: b
     type: uint64
+  metadata:
+    File: vql/functions/bits/bits.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/bits._XORFunction.Info
+    Line: "116"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: brotli_decompress
   description: |
@@ -881,10 +1036,16 @@
     type: int64
     description: Maximum length of bytes to read into memory
   category: encode
+  metadata:
+    File: vql/functions/decompress.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.BrotliDecompress.Info
+    Line: "93"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: bzip2
@@ -972,6 +1133,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: cache_dns
@@ -986,8 +1149,17 @@
     type: string
     description: The ip of the domain
     required: true
+  metadata:
+    File: vql/tools/dns/tracker.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/dns.(*CacheDNS).Info
+    Line: "128"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: cancel_flow
   description: |
@@ -1015,6 +1187,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: carve_evtx
@@ -1119,6 +1293,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: carve_usn
@@ -1174,7 +1350,10 @@
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: cat
@@ -1200,10 +1379,15 @@
   metadata:
     File: vql/filesystem/cat.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.CatPlugin.Info
-    Line: "126"
+    Line: "125"
     permissions: FILESYSTEM_READ
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: certificates
   description: |
@@ -1251,10 +1435,16 @@
     type: bool
     description: If specified we run all queries asynchronously and combine the output.
   category: popular
+  metadata:
+    File: vql/common/chain.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common._ChainPlugin.Info
+    Line: "25"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -1286,10 +1476,16 @@
     description: A list of CIDR notation network ranges
     repeated: true
     required: true
+  metadata:
+    File: vql/networking/cidrmatch.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/networking._CIDRContains.Info
+    Line: "57"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: client_create
@@ -1327,6 +1523,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: client_delete
@@ -1350,6 +1548,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: client_info
@@ -1399,6 +1599,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: client_metadata
@@ -1429,6 +1631,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: client_set_metadata
@@ -1501,6 +1705,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -1541,6 +1747,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: clock
@@ -1585,6 +1793,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: collect
@@ -1661,6 +1871,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: collect_client
@@ -1796,13 +2008,15 @@
   metadata:
     File: vql/server/flows/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.ScheduleCollectionFunction.Info
-    Line: "208"
+    Line: "193"
     execution: master
     permissions: COLLECT_CLIENT,COLLECT_SERVER,COLLECT_BASIC
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: collector
@@ -1871,10 +2085,16 @@
     description: One of more regular expressions that will include columns.
     repeated: true
   category: popular
+  metadata:
+    File: vql/common/columns.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.ColumnFilter.Info
+    Line: "138"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: combine
@@ -1883,10 +2103,16 @@
 
     A convenience plugin acting like chain(async=TRUE).
   type: Plugin
+  metadata:
+    File: vql/common/chain.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common._CombinePlugin.Info
+    Line: "108"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -1913,10 +2139,16 @@
     type: bool
     description: Use bash rules (Uses Windows rules by default).
   category: parsers
+  metadata:
+    File: vql/functions/commandline.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.CommandlineToArgvFunction.Info
+    Line: "50"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: compress
@@ -1963,6 +2195,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: connections
@@ -1976,7 +2210,13 @@
     Line: "116"
     permissions: MACHINE_STATE
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
 - name: copy
   description: |
     Copy a file.
@@ -2030,6 +2270,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: count
@@ -2053,10 +2295,16 @@
     type: Any
     description: Not used anymore
   category: popular
+  metadata:
+    File: functions/aggregates.go
+    Fn: www.velocidex.com/golang/vfilter/functions._CountFunction.Info
+    Line: "104"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: create_flow_download
@@ -2112,6 +2360,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: create_hunt_download
@@ -2159,6 +2409,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: create_notebook_download
@@ -2185,6 +2437,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: crypto_rc4
@@ -2200,10 +2454,16 @@
     description: Rc4 key (1-256bytes).
     required: true
   category: encode
+  metadata:
+    File: vql/functions/rc4.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.Crypto_rc4.Info
+    Line: "67"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: data
@@ -2280,7 +2540,12 @@
     Line: "375"
     permissions: COLLECT_SERVER,FILESYSTEM_READ,FILESYSTEM_WRITE,SERVER_ADMIN
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: dedup
   description: Dedups the query based on a column. This will suppress rows with identical
@@ -2301,8 +2566,17 @@
   - name: size
     type: int64
     description: Size of the LRU cache.
+  metadata:
+    File: vql/common/dedup.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.DedupPlugin.Info
+    Line: "99"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: delay
   description: Executes 'query' and delays relaying the rows by the specified number
@@ -2320,10 +2594,16 @@
   - name: buffer_size
     type: int64
     description: Maximum number of rows to buffer (default 1000).
+  metadata:
+    File: vql/tools/delay.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.DelayPlugin.Info
+    Line: "164"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: delete_events
@@ -2357,6 +2637,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: delete_flow
@@ -2386,6 +2668,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: describe_address
@@ -2444,10 +2728,16 @@
     unpredictable key names.
   type: Function
   category: popular
+  metadata:
+    File: vql/functions/dict.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._DictFunc.Info
+    Line: "111"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -2547,6 +2837,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: dirname
@@ -2574,10 +2866,16 @@
   - name: path_type
     type: string
     description: Type of path (e.g. windows, linux)
+  metadata:
+    File: vql/functions/paths.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.DirnameFunction.Info
+    Line: "68"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ebpf_events
@@ -2590,8 +2888,14 @@
     - [watch_ebpf]({{< ref "/vql_reference/linux/watch_ebpf/" >}})
   type: Plugin
   category: linux
+  metadata:
+    File: vql/linux/ebpf/ebpf.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/linux/ebpf.EBPFEventListPlugin.Info
+    Line: "188"
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: efivariables
   description: Enumerate efi variables.
   type: Plugin
@@ -2614,6 +2918,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: elastic_upload
@@ -2700,6 +3006,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: encode
@@ -2719,10 +3027,16 @@
     description: Encoding format (csv,json,yaml,hex,base64)
     required: true
   category: encode
+  metadata:
+    File: vql/functions/encode.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.EncodeOverride.Info
+    Line: "169"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: entropy
@@ -2733,10 +3047,16 @@
     type: string
     required: true
   category: encode
+  metadata:
+    File: vql/functions/entropy.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.Entropy.Info
+    Line: "74"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: enumerate
@@ -2756,10 +3076,16 @@
   - name: items
     type: Any
     description: The items to enumerate
+  metadata:
+    File: functions/aggregates.go
+    Fn: www.velocidex.com/golang/vfilter/functions._EnumerateFunction.Info
+    Line: "313"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: enumerate_flow
@@ -2790,6 +3116,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: environ
@@ -2810,6 +3138,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: environ
@@ -2833,6 +3163,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: etw_sessions
@@ -2882,10 +3214,16 @@
     type: Any
     description: An array of elements to use as args for the lambda function. If not
       provided we pass the scope
+  metadata:
+    File: vql/functions/eval.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.EvalFunction.Info
+    Line: "25"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ewf
@@ -3010,6 +3348,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: expand
@@ -3055,6 +3395,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ext4
@@ -3120,17 +3462,32 @@
     description: The type of favorite.
     required: true
   category: server
+  metadata:
+    File: vql/server/favorites/delete.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/favorites.RmFavorite.Info
+    Line: "75"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: favorites_list
   description: List all user's favorites.
   type: Plugin
+  metadata:
+    File: vql/server/favorites/list.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/favorites.ListFavoritesPlugin.Info
+    Line: "80"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: favorites_save
   description: |
@@ -3165,10 +3522,16 @@
     description: The type of favorite.
     required: true
   category: server
+  metadata:
+    File: vql/server/favorites/create.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/favorites.AddFavorite.Info
+    Line: "100"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: fifo
@@ -3247,6 +3610,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: file
@@ -3329,10 +3694,16 @@
     description: A VFS path to convert
     required: true
   category: server
+  metadata:
+    File: vql/server/file_store.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server.FileStore.Info
+    Line: "227"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: file_store_delete
@@ -3354,16 +3725,24 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: filesystems
   description: |
     Enumerates mounted filesystems.
   type: Plugin
+  metadata:
+    File: vql/filesystem/filesystem.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.init.2
+    Line: "452"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: filter
@@ -3396,10 +3775,16 @@
     type: vfilter.Lambda
     description: A VQL lambda to use to filter elements
   category: popular
+  metadata:
+    File: vql/functions/functional/filter.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/functional.FilterFunction.Info
+    Line: "60"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: flatten
@@ -3411,10 +3796,16 @@
     type: StoredQuery
     required: true
   category: popular
+  metadata:
+    File: plugins/flatten.go
+    Fn: www.velocidex.com/golang/vfilter/plugins._FlattenPluginImpl.Info
+    Line: "124"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: flow_logs
@@ -3439,6 +3830,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: flow_results
@@ -3477,6 +3870,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: flows
@@ -3508,6 +3903,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: for
@@ -3564,10 +3961,16 @@
     type: string
     description: If set we only extract the column from row.
   category: popular
+  metadata:
+    File: plugins/foreach.go
+    Fn: www.velocidex.com/golang/vfilter/plugins._ForeachPluginImpl.Info
+    Line: "110"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: format
@@ -3654,10 +4057,16 @@
     type: Any
     description: An array of elements to apply into the format string.
   category: popular
+  metadata:
+    File: vql/functions/format.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.FormatFunction.Info
+    Line: "84"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: fs
@@ -3714,12 +4123,13 @@
     type: ordereddict.Dict
     description: The publish attributes
     required: true
+  metadata:
+    File: vql/tools/gcs_pubsub_publish.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.GCSPubsubPublishFunction.Info
+    Line: "98"
+    permissions: NETWORK
   platforms:
-  - darwin_amd64_cgo
-  - darwin_arm64_cgo
-  - linux_amd64_cgo
-  - windows_386_cgo
-  - windows_amd64_cgo
+  - linux_amd64_cgo_sumo
 - name: generate
   description: |
     Create a named generator that receives rows from the query.
@@ -3795,10 +4205,16 @@
   - name: description
     type: string
     description: A description to add to debug server
+  metadata:
+    File: vql/golang/generators.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/golang.GeneratorFunction.Info
+    Line: "182"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: geoip
@@ -3836,6 +4252,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: get
@@ -3883,10 +4301,16 @@
   - name: default
     type: Any
   category: popular
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._GetFunction.Info
+    Line: "401"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: get_client_monitoring
@@ -3913,6 +4337,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: get_flow
@@ -3940,6 +4366,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: get_server_monitoring
@@ -3958,6 +4386,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: getpid
@@ -3975,6 +4405,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: glob
@@ -4122,6 +4554,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: grok
@@ -4149,10 +4583,16 @@
     type: bool
     description: Extract all captures.
   category: parsers
+  metadata:
+    File: vql/parsers/grok.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.GrokParseFunction.Info
+    Line: "27"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: gui_users
@@ -4174,6 +4614,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: gunzip
@@ -4196,10 +4638,16 @@
     type: int64
     description: Maximum length of bytes to read into memory
   category: encode
+  metadata:
+    File: vql/functions/gunzip.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.Gunzip.Info
+    Line: "82"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: gzip
@@ -4283,13 +4731,24 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: help
   description: Dump information about all VQL functions and plugins.
   type: Plugin
+  metadata:
+    File: vql/utils/help.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/utils.init.0
+    Line: "18"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: host
   description: |
@@ -4346,6 +4805,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: http_client
@@ -4587,6 +5048,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: humanize
@@ -4610,10 +5073,16 @@
     type: int64
     description: Format integer with comma (e.g. 1,230)
   category: popular
+  metadata:
+    File: vql/functions/humanize.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.HumanizeFunction.Info
+    Line: "72"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt
@@ -4710,12 +5179,14 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.ScheduleHuntFunction.Info
-    Line: "320"
+    Line: "319"
     permissions: START_HUNT,ORG_ADMIN
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt_add
@@ -4768,12 +5239,14 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.AddToHuntFunction.Info
-    Line: "482"
+    Line: "481"
     permissions: START_HUNT
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt_delete
@@ -4803,6 +5276,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt_flows
@@ -4835,12 +5310,14 @@
   metadata:
     File: vql/server/hunts/hunts.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.HuntFlowsPlugin.Info
-    Line: "472"
+    Line: "480"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt_info
@@ -4866,7 +5343,10 @@
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt_reindex
@@ -4884,9 +5364,6 @@
   - name: hunt_id
     type: string
     description: The hunt to reindex. If not specified we index all hunts
-  platforms:
-  - linux_amd64_cgo
-  - windows_amd64_cgo
 - name: hunt_results
   description: |
     Retrieve the results of a hunt.
@@ -4920,12 +5397,14 @@
   metadata:
     File: vql/server/hunts/hunts.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.HuntResultsPlugin.Info
-    Line: "375"
+    Line: "383"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunt_update
@@ -4967,6 +5446,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: hunts
@@ -4992,6 +5473,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: if
@@ -5015,10 +5498,16 @@
   - name: else
     type: types.LazyAny
   category: popular
+  metadata:
+    File: functions/if.go
+    Fn: www.velocidex.com/golang/vfilter/functions._IfFunction.Info
+    Line: "25"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: if
@@ -5078,10 +5567,16 @@
   - name: else
     type: StoredQuery
   category: popular
+  metadata:
+    File: plugins/if.go
+    Fn: www.velocidex.com/golang/vfilter/plugins._IfPlugin.Info
+    Line: "49"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: import
@@ -5109,6 +5604,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: import_collection
@@ -5185,6 +5682,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: index
@@ -5259,7 +5758,12 @@
     Line: "240"
     permissions: FILESYSTEM_WRITE
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: index_search
   description: Search a previously created index.
@@ -5291,7 +5795,12 @@
     Line: "358"
     permissions: FILESYSTEM_READ
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: info
   description: Get information about the running host. This is the function version
@@ -5303,7 +5812,12 @@
     Line: "120"
     permissions: MACHINE_STATE
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: info
   description: |
@@ -5379,6 +5893,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: int
@@ -5392,10 +5908,16 @@
     type: Any
     description: The integer to round
   category: popular
+  metadata:
+    File: vql/functions/ints.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.IntFunction.Info
+    Line: "86"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: interfaces
@@ -5412,6 +5934,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: inventory
@@ -5426,10 +5950,16 @@
     for more information.
   type: Plugin
   category: server
+  metadata:
+    File: vql/server/inventory.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server.InventoryPlugin.Info
+    Line: "262"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: inventory_add
@@ -5472,6 +6002,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: inventory_get
@@ -5497,6 +6029,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ip
@@ -5560,10 +6094,16 @@
   - name: netaddr4_be
     type: int64
     description: A network order IPv4 address (as big endian).
+  metadata:
+    File: vql/functions/networks.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.IpFunction.Info
+    Line: "83"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: items
@@ -5577,10 +6117,16 @@
   - name: item
     type: Any
   category: popular
+  metadata:
+    File: vql/functions/dict.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._ItemsFunc.Info
+    Line: "74"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: items
@@ -5636,10 +6182,16 @@
     type: Any
     description: The item to enumerate.
   category: popular
+  metadata:
+    File: vql/common/items.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.ItemsPlugin.Info
+    Line: "102"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: join
@@ -5658,10 +6210,16 @@
     type: string
     description: The separator. Defaults to an empty string if not explicitly set
   category: popular
+  metadata:
+    File: vql/functions/lists.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.JoinFunction.Info
+    Line: "110"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: js
@@ -5676,10 +6234,16 @@
     type: string
     description: If set use this key to cache the JS VM.
   category: experimental
+  metadata:
+    File: vql/tools/js.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.JSCompile.Info
+    Line: "93"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: js_call
@@ -5697,10 +6261,16 @@
     type: string
     description: If set use this key to cache the JS VM.
   category: experimental
+  metadata:
+    File: vql/tools/js.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.JSCall.Info
+    Line: "155"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: js_get
@@ -5715,10 +6285,16 @@
     type: string
     description: If set use this key to cache the JS VM.
   category: experimental
+  metadata:
+    File: vql/tools/js.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.JSGet.Info
+    Line: "262"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: js_set
@@ -5737,10 +6313,16 @@
     type: string
     description: If set use this key to cache the JS VM.
   category: experimental
+  metadata:
+    File: vql/tools/js.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.JSSet.Info
+    Line: "214"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: kafka_consume
@@ -5766,30 +6348,38 @@
   args:
   - name: topics
     type: string
-    description: Topics to read. Names starting with ^ are regular expressions (then all must be).
-    required: true
+    description: Topics to read. Names starting with ^ are regular expressions (then
+      all must be).
     repeated: true
+    required: true
   - name: group
     type: string
-    description: Consumer group. Records are committed once they have become rows, so a stopped query resumes where it left off. Without a group nothing is committed and every run begins at start.
+    description: Consumer group. Records are committed once they have become rows,
+      so a stopped query resumes where it left off. Without a group nothing is committed
+      and every run begins at start.
   - name: start
     type: string
-    description: 'Where to begin when the group has no committed position, or with no group: latest (default) or earliest.'
+    description: 'Where to begin when the group has no committed position, or with
+      no group: latest (default) or earliest.'
   - name: decode
     type: string
-    description: 'json (default): a JSON object''s fields become columns; raw: the value as text in a Value column.'
+    description: 'json (default): a JSON object''s fields become columns; raw: the
+      value as text in a Value column.'
   - name: max_records
     type: int64
     description: 'Stop after this many records (default: no limit).'
   - name: idle_timeout
     type: int64
-    description: 'Stop after this many seconds without a new record (default: never). With a group it counts from when the group assigns partitions, which can take a few seconds.'
+    description: 'Stop after this many seconds without a new record (default: never).
+      With a group it counts from when the group assigns partitions, which can take
+      a few seconds.'
   - name: stall_warning
     type: int64
-    description: While no records arrive, log the client's last error at most every this many seconds (default 60, negative disables).
+    description: While no records arrive, log the client's last error at most every
+      this many seconds (default 60, negative disables).
   - name: brokers
     type: string
-    description: 'Seed brokers (host:port). Required unless a secret supplies them.'
+    description: Seed brokers (host:port). Required unless a secret supplies them.
     repeated: true
   - name: secret
     type: string
@@ -5808,7 +6398,8 @@
     description: Disable TLS certificate verification.
   - name: client_cert
     type: string
-    description: PEM client certificate to present to the brokers (mutual TLS). Needs client_key and use_tls.
+    description: PEM client certificate to present to the brokers (mutual TLS). Needs
+      client_key and use_tls.
   - name: client_key
     type: string
     description: PEM private key for client_cert (unencrypted PKCS#1, PKCS#8 or EC).
@@ -5821,11 +6412,15 @@
   - name: password
     type: string
     description: SASL password.
+  - name: Conn
+    type: kafka.KafkaUploadArgs
   metadata:
+    File: vql/tools/kafka/consume.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/kafka.KafkaConsumePlugin.Info
+    Line: "37"
     permissions: NETWORK
   platforms:
-  - linux_amd64_cgo
-  - windows_amd64_cgo
+  - linux_amd64_cgo_sumo
 - name: kafka_upload
   description: |
     Upload rows to a Kafka topic.
@@ -5852,7 +6447,7 @@
     required: true
   - name: brokers
     type: string
-    description: 'Seed brokers (host:port). Required unless a secret supplies them.'
+    description: Seed brokers (host:port). Required unless a secret supplies them.
     repeated: true
   - name: secret
     type: string
@@ -5871,13 +6466,16 @@
     description: Maximum seconds to buffer before flushing (default 2).
   - name: timeout
     type: int64
-    description: Seconds to wait for a batch to be acknowledged before failing it (default 30). Ignored when hold is set.
+    description: Seconds to wait for a batch to be acknowledged before failing it
+      (default 30). Ignored when hold is set.
   - name: hold
     type: bool
-    description: 'Never drop records: wait for the broker indefinitely instead of failing batches after timeout. Recommended for monitoring artifacts.'
+    description: 'Never drop records: wait for the broker indefinitely instead of
+      failing batches after timeout. Recommended for monitoring artifacts.'
   - name: stall_warning
     type: int64
-    description: Log a warning every this many seconds while a batch waits for the broker (default 60, negative disables).
+    description: Log a warning every this many seconds while a batch waits for the
+      broker (default 60, negative disables).
   - name: compression
     type: string
     description: none, gzip, snappy, lz4 or zstd (default zstd).
@@ -5886,7 +6484,8 @@
     description: Static headers added to every record.
   - name: header_fields
     type: string
-    description: Row columns copied into per-record headers (they stay in the payload too), e.g. Artifact, ClientId.
+    description: Row columns copied into per-record headers (they stay in the payload
+      too), e.g. Artifact, ClientId.
     repeated: true
   - name: client_id
     type: string
@@ -5902,7 +6501,8 @@
     description: Disable TLS certificate verification.
   - name: client_cert
     type: string
-    description: PEM client certificate to present to the brokers (mutual TLS). Needs client_key and use_tls.
+    description: PEM client certificate to present to the brokers (mutual TLS). Needs
+      client_key and use_tls.
   - name: client_key
     type: string
     description: PEM private key for client_cert (unencrypted PKCS#1, PKCS#8 or EC).
@@ -5916,10 +6516,12 @@
     type: string
     description: SASL password.
   metadata:
+    File: vql/tools/kafka/kafka.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/kafka.KafkaUploadPlugin.Info
+    Line: "48"
     permissions: NETWORK
   platforms:
-  - linux_amd64_cgo
-  - windows_amd64_cgo
+  - linux_amd64_cgo_sumo
 - name: killkillkill
   description: |
     Sends a kill message to the client and forces a restart - this is very aggressive!
@@ -5938,6 +6540,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: label
@@ -5978,14 +6582,24 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: lazy_dict
   description: Construct a dict from arbitrary keyword args - does not materialize
     args so it is suitable for building args via `**` expansion.
   type: Function
+  metadata:
+    File: vql/functions/dict.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.(*_LazyDictFunc).Info
+    Line: "128"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: lazy_ntfs
@@ -6018,10 +6632,16 @@
     description: A list of items to filter
     required: true
   category: popular
+  metadata:
+    File: vql/functions/lists.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.LenFunction.Info
+    Line: "161"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: leveldb
@@ -6044,6 +6664,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: link_to
@@ -6169,7 +6791,10 @@
     Line: "348"
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: log
@@ -6253,10 +6878,16 @@
     type: string
     description: Level to log at (DEFAULT, WARN, ERROR, INFO, DEBUG).
   category: popular
+  metadata:
+    File: vql/functions/log.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.LogFunction.Info
+    Line: "178"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: logging
@@ -6280,6 +6911,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: logscale_upload
@@ -6341,6 +6974,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: lookupSID
@@ -6358,9 +6993,11 @@
     Line: "45"
     permissions: MACHINE_STATE
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
-  - windows_386_cgo
-  - windows_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: lowcase
   description: Returns the lowercase version of a string.
   type: Function
@@ -6370,10 +7007,16 @@
     description: The string to process
     required: true
   category: popular
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._ToLower.Info
+    Line: "165"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: lru
@@ -6408,10 +7051,16 @@
   - name: size
     type: int64
     description: Size of the LRU (default 1000)
+  metadata:
+    File: vql/common/lru.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.LRUFunction.Info
+    Line: "98"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: lzxpress_decompress
@@ -6430,10 +7079,16 @@
     type: uint64
     description: The uncompressed size
   category: encode
+  metadata:
+    File: vql/parsers/lzxpress.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.LZXpressFunction.Info
+    Line: "50"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: magic
@@ -6498,6 +7153,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mail
@@ -6585,12 +7242,14 @@
   metadata:
     File: vql/networking/mail.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking.MailFunction.Info
-    Line: "318"
+    Line: "319"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mail
@@ -6651,10 +7310,16 @@
     type: ordereddict.Dict
     description: A dict of headers to send.
   category: server
+  metadata:
+    File: vql/networking/mail.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/networking.MailPlugin.Info
+    Line: "89"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: map
@@ -6668,8 +7333,17 @@
   - name: lambda
     type: vfilter.Lambda
     description: A VQL Lambda to apply on each item
+  metadata:
+    File: vql/functions/functional/map.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/functional._MapFunction.Info
+    Line: "25"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: max
   description: |
@@ -6690,10 +7364,16 @@
   - name: item
     type: LazyExpr
     required: true
+  metadata:
+    File: functions/aggregates.go
+    Fn: www.velocidex.com/golang/vfilter/functions._MaxFunction.Info
+    Line: "265"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: me
@@ -6788,10 +7468,16 @@
     type: accessors.OSPath
     description: Filename for a persistent cache.
   category: popular
+  metadata:
+    File: vql/tools/lru/memoize.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/lru._MemoizeFunction.Info
+    Line: "106"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mft
@@ -6837,10 +7523,16 @@
   - name: item
     type: LazyExpr
     required: true
+  metadata:
+    File: functions/aggregates.go
+    Fn: www.velocidex.com/golang/vfilter/functions._MinFunction.Info
+    Line: "220"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mock
@@ -6861,10 +7553,16 @@
     description: The result to return
     required: true
   category: developer
+  metadata:
+    File: vql/remapping/mocker.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/remapping.MockFunction.Info
+    Line: "320"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mock_check
@@ -6884,20 +7582,32 @@
     type: bool
     description: This call will clear previous mocks for this plugin
   category: developer
+  metadata:
+    File: vql/remapping/mocker.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/remapping.MockCheckFunction.Info
+    Line: "393"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mock_clear
   description: Resets all mocks.
   type: Function
   category: developer
+  metadata:
+    File: vql/remapping/mocker.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/remapping.MockClearFunction.Info
+    Line: "479"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mock_replay
@@ -6917,10 +7627,16 @@
     type: bool
     description: This call will clear previous mocks for this plugin
   category: developer
+  metadata:
+    File: vql/remapping/mocker.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/remapping.MockReplayFunction.Info
+    Line: "455"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: modules
@@ -6938,7 +7654,6 @@
     Line: "101"
     permissions: MACHINE_STATE
   platforms:
-  - windows_386_cgo
   - windows_amd64_cgo
 - name: monitoring
   description: |
@@ -6975,6 +7690,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: monitoring_logs
@@ -7009,6 +7726,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: mscfb
@@ -7047,12 +7766,14 @@
   metadata:
     File: vql/networking/netcat.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking.NetcatPlugin.Info
-    Line: "149"
+    Line: "150"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: netstat
@@ -7060,14 +7781,16 @@
   type: Plugin
   category: popular
   metadata:
-    File: vql/networking/netstat_linux.go
+    File: vql/networking/netstat.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking._NetstatPlugin.Info
-    Line: "267"
+    Line: "19"
     permissions: MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebook_create
@@ -7105,6 +7828,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebook_delete
@@ -7127,6 +7852,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebook_export
@@ -7155,6 +7882,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebook_get
@@ -7180,6 +7909,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebook_update
@@ -7215,7 +7946,10 @@
     permissions: COLLECT_SERVER
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebook_update_cell
@@ -7255,6 +7989,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: notebooks
@@ -7271,7 +8007,12 @@
     execution: master
     permissions: SERVER_ADMIN,READ_RESULTS
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: now
   description: |
@@ -7314,10 +8055,16 @@
     type: bool
     description: Return the time in ns
   category: popular
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._Now.Info
+    Line: "312"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ntfs
@@ -7418,16 +8165,24 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: org
   description: Return the details of the current org.
   type: Function
   category: server
+  metadata:
+    File: vql/server/orgs/current.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/orgs.CurrentOrgFunction.Info
+    Line: "62"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: org_create
@@ -7452,6 +8207,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: org_delete
@@ -7477,6 +8234,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: orgs
@@ -7492,6 +8251,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: overlay
@@ -7544,6 +8305,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parallelize
@@ -7629,6 +8392,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_auditd
@@ -7654,6 +8419,8 @@
     permissions: FILESYSTEM_READ
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: parse_binary
   description: |
     Parse a binary file into a data structure using a profile.
@@ -7716,6 +8483,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_csv
@@ -7780,6 +8549,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_ese
@@ -7800,12 +8571,14 @@
   metadata:
     File: vql/parsers/ese/ese.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/ese._ESEPlugin.Info
-    Line: "242"
+    Line: "243"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_ese_catalog
@@ -7822,12 +8595,14 @@
   metadata:
     File: vql/parsers/ese/ese.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/ese._ESECatalogPlugin.Info
-    Line: "320"
+    Line: "321"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_evtx
@@ -7884,6 +8659,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_float
@@ -7895,10 +8672,16 @@
     description: A string to convert to int
     required: true
   category: parsers
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._ParseFloat.Info
+    Line: "279"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_journald
@@ -7933,6 +8716,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_json
@@ -7965,10 +8750,16 @@
     description: Json schema to use for validation.
     repeated: true
   category: parsers
+  metadata:
+    File: vql/parsers/json.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseJsonFunction.Info
+    Line: "63"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_json_array
@@ -7989,10 +8780,16 @@
     description: Json schema to use for validation.
     repeated: true
   category: parsers
+  metadata:
+    File: vql/parsers/json.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseJsonArray.Info
+    Line: "109"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_json_array
@@ -8009,10 +8806,16 @@
     description: Json schema to use for validation.
     repeated: true
   category: parsers
+  metadata:
+    File: vql/parsers/json.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseJsonArrayPlugin.Info
+    Line: "320"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_jsonl
@@ -8031,12 +8834,14 @@
   metadata:
     File: vql/parsers/json.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseJsonlPlugin.Info
-    Line: "270"
+    Line: "272"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_lines
@@ -8089,6 +8894,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_mft
@@ -8134,12 +8941,14 @@
   metadata:
     File: vql/parsers/ntfs.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.MFTScanPlugin.Info
-    Line: "281"
+    Line: "282"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_ntfs
@@ -8206,10 +9015,17 @@
     type: int64
     description: The offset to the MFT entry to parse.
   category: parsers
+  metadata:
+    File: vql/parsers/ntfs.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.NTFSFunction.Info
+    Line: "100"
+    permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_ntfs_i30
@@ -8248,10 +9064,17 @@
     type: int64
     description: The offset to the MFT entry to parse.
   category: parsers
+  metadata:
+    File: vql/parsers/ntfs.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.NTFSI30ScanPlugin.Info
+    Line: "339"
+    permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_ntfs_ranges
@@ -8287,10 +9110,17 @@
     type: int64
     description: The offset to the MFT entry to parse.
   category: parsers
+  metadata:
+    File: vql/parsers/ntfs.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.NTFSRangesPlugin.Info
+    Line: "419"
+    permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_pe
@@ -8395,6 +9225,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_pkcs7
@@ -8406,10 +9238,16 @@
     description: PKCS7 DER encoded string.
     required: true
   category: parsers
+  metadata:
+    File: vql/parsers/crypto/pkcs7.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers/crypto.ParsePKCS7Function.Info
+    Line: "27"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_pst
@@ -8432,7 +9270,12 @@
     Line: "219"
     permissions: FILESYSTEM_READ
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_records_with_regex
   description: |
@@ -8534,6 +9377,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_recyclebin
@@ -8558,6 +9403,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_string_with_regex
@@ -8575,10 +9422,16 @@
     repeated: true
     required: true
   category: parsers
+  metadata:
+    File: vql/parsers/regexparser.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers._ParseStringWithRegexFunction.Info
+    Line: "258"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_unified_logs
@@ -8603,7 +9456,12 @@
     Line: "97"
     permissions: FILESYSTEM_READ
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_usn
   description: |
@@ -8655,6 +9513,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_x509
@@ -8685,10 +9545,16 @@
     description: X509 DER encoded string.
     required: true
   category: parsers
+  metadata:
+    File: vql/parsers/crypto/pkcs7.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers/crypto.ParseX509Function.Info
+    Line: "64"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_xml
@@ -8714,6 +9580,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: parse_yaml
@@ -8736,22 +9604,30 @@
   metadata:
     File: vql/parsers/yaml.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseYamlFunction.Info
-    Line: "128"
+    Line: "148"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: partitions
   description: List all partitions
   type: Plugin
   category: windows
+  metadata:
+    File: vql/filesystem/filesystems.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.init.3
+    Line: "53"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: passwd
@@ -8776,6 +9652,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: patch
@@ -8831,10 +9709,16 @@
   - name: merge
     type: Any
     description: A merge patch to apply
+  metadata:
+    File: vql/functions/patch.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.PatchFunction.Info
+    Line: "28"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: path_join
@@ -8852,10 +9736,16 @@
   - name: path_type
     type: string
     description: Type of path (e.g. 'windows')
+  metadata:
+    File: vql/functions/paths.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.PathJoinFunction.Info
+    Line: "196"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: path_split
@@ -8871,10 +9761,16 @@
     type: string
     description: Type of path (e.g. 'windows')
   category: parsers
+  metadata:
+    File: vql/functions/paths.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.PathSplitFunction.Info
+    Line: "234"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pathspec
@@ -8904,10 +9800,16 @@
     type: string
     description: The accessor to use to parse the path with
   category: parsers
+  metadata:
+    File: vql/filesystem/pathspec.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.PathSpecFunction.Info
+    Line: "149"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pe_dump
@@ -8936,6 +9838,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pipe
@@ -9012,10 +9916,16 @@
     type: string
     description: 'The separator that will be used to split each read (default: no
       separator will be used)'
+  metadata:
+    File: accessors/pipe/pipe.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/pipe.PipeFunction.Info
+    Line: "149"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pk_decrypt
@@ -9037,10 +9947,16 @@
     description: 'Encryption scheme to use. Defaults to RSA. Currently supported:
       RSA'
   category: encode
+  metadata:
+    File: vql/parsers/crypto/pubkey.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers/crypto.PKDecryptFunction.Info
+    Line: "149"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pk_encrypt
@@ -9071,6 +9987,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: plist
@@ -9094,6 +10012,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: plist
@@ -9118,6 +10038,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: prefetch
@@ -9142,6 +10064,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: proc_dump
@@ -9220,6 +10144,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process
@@ -9287,19 +10213,31 @@
   - name: cache
     type: string
     description: The path to the cache file - if not set we use a memory based cache.
+  metadata:
+    File: vql/tools/process/tracker.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.(*_InstallProcessTracker).Info
+    Line: "664"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_all
   description: Get all processes stored in the tracker.
   type: Function
+  metadata:
+    File: vql/tools/process/children.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.getAll.Info
+    Line: "72"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_callchain
@@ -9314,10 +10252,16 @@
   - name: max_items
     type: int64
     description: The maximum number of process entries to return (default 10)
+  metadata:
+    File: vql/tools/process/callchain.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.getChain.Info
+    Line: "48"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_children
@@ -9332,10 +10276,16 @@
   - name: max_items
     type: int64
     description: The maximum number of process entries to return (default 10)
+  metadata:
+    File: vql/tools/process/children.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.getChildren.Info
+    Line: "46"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_get
@@ -9351,20 +10301,32 @@
     type: int64
     description: The maximum number of process entries to return (default 10)
   category: popular
+  metadata:
+    File: vql/tools/process/pid.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.getProcess.Info
+    Line: "46"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_pslist
   description: List all processes from the process tracker.
   type: Plugin
   category: popular
+  metadata:
+    File: vql/tools/process/pslist.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process._ProcessTrackerPsList.Info
+    Line: "18"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_tree
@@ -9382,19 +10344,31 @@
   - name: max_items
     type: int64
     description: The maximum number of process entries to return (default 1000)
+  metadata:
+    File: vql/tools/process/tree.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.getProcessTree.Info
+    Line: "132"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: process_tracker_updates
   description: Get the process tracker update events from the global process tracker.
   type: Plugin
+  metadata:
+    File: vql/tools/process/protocols.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools/process.ProcessTrackerUpdater.Info
+    Line: "22"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: profile
@@ -9452,6 +10426,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: profile_goroutines
@@ -9471,6 +10447,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: profile_memory
@@ -9486,6 +10464,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pskill
@@ -9505,6 +10485,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pslist
@@ -9522,14 +10504,16 @@
     description: A process ID to list. If not provided list all processes.
   category: popular
   metadata:
-    File: vql/linux/process.go
-    Fn: www.velocidex.com/golang/velociraptor/vql/linux.PslistPlugin.Info
-    Line: "101"
+    File: vql/pslist/pslist.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/pslist.PslistPlugin.Info
+    Line: "21"
     permissions: MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: pst
@@ -9736,12 +10720,14 @@
   metadata:
     File: vql/tools/query.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.QueryPlugin.Info
-    Line: "326"
+    Line: "334"
     permissions: IMPERSONATION,EXECVE,FILESYSTEM_WRITE,MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: rand
@@ -9751,10 +10737,16 @@
   - name: range
     type: int64
     description: Selects a random number up to this range.
+  metadata:
+    File: vql/functions/sleep.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.RandFunction.Info
+    Line: "90"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: range
@@ -9772,10 +10764,16 @@
     type: int64
     description: Step (default 1)
   category: popular
+  metadata:
+    File: plugins/range.go
+    Fn: www.velocidex.com/golang/vfilter/plugins.RangePlugin.Info
+    Line: "58"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ranged
@@ -9806,10 +10804,16 @@
     type: float64
     description: The Y float
     required: true
+  metadata:
+    File: vql/aggregates/stats.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/aggregates._RateFunction.Info
+    Line: "33"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: raw_ext4
@@ -9966,6 +10970,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: read_file
@@ -9995,6 +11001,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: read_file
@@ -10033,6 +11041,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: read_reg_key
@@ -10057,10 +11067,16 @@
     type: accessors.OSPath
     description: The root directory to glob from (default '/').
   category: windows
+  metadata:
+    File: vql/filesystem/raw_registry.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.ReadKeyValues.Info
+    Line: "119"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: reduce
@@ -10076,8 +11092,17 @@
   - name: lambda
     type: vfilter.Lambda
     description: A VQL Lambda to apply on each item
+  metadata:
+    File: vql/functions/functional/reduce.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/functional._ReduceFunction.Info
+    Line: "33"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: reformat
   description: |-
@@ -10090,10 +11115,16 @@
     type: string
     description: The artifact VQL to reformat.
     required: true
+  metadata:
+    File: vql/functions/reformat.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.ReformatFunction.Info
+    Line: "77"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: reg
@@ -10192,10 +11223,16 @@
     description: A regex to apply
     required: true
   category: parsers
+  metadata:
+    File: vql/parsers/regexparser.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers._RegexReplace.Info
+    Line: "325"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: regex_transform
@@ -10223,10 +11260,16 @@
     type: string
     description: A key for caching
   category: popular
+  metadata:
+    File: vql/parsers/regexparser.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers._RegexMap.Info
+    Line: "403"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: registry
@@ -10320,6 +11363,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: relpath
@@ -10338,10 +11383,16 @@
     type: string
     description: Separator to use (default native)
   category: parsers
+  metadata:
+    File: vql/functions/paths.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.RelnameFunction.Info
+    Line: "138"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: remap
@@ -10359,10 +11410,16 @@
   - name: clear
     type: bool
     description: If set we clear all accessors from the device manager
+  metadata:
+    File: vql/remapping/remapping.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/remapping.RemappingFunc.Info
+    Line: "115"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: repack
@@ -10402,12 +11459,14 @@
   metadata:
     File: vql/tools/repack.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.RepackFunction.Info
-    Line: "593"
+    Line: "594"
     permissions: COLLECT_SERVER,FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: reverse
@@ -10419,8 +11478,17 @@
     description: A list of items to reverse
     repeated: true
     required: true
+  metadata:
+    File: vql/functions/functional/reverse.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions/functional._ReverseFunction.Info
+    Line: "23"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: rm
   description: Remove a file from the filesystem using the API.
@@ -10439,6 +11507,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: rm_client_monitoring
@@ -10462,6 +11532,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: rm_server_monitoring
@@ -10482,6 +11554,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: rot13
@@ -10491,10 +11565,16 @@
   - name: string
     type: string
   category: encode
+  metadata:
+    File: vql/functions/rot13.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.Rot13.Info
+    Line: "78"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: rpm_create
@@ -10552,7 +11632,12 @@
     Line: "375"
     permissions: COLLECT_SERVER,FILESYSTEM_READ,FILESYSTEM_WRITE,SERVER_ADMIN
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: rsyslog
   description: Send an RFC5424 compliant remote syslog message.
@@ -10609,7 +11694,12 @@
     Line: "139"
     permissions: NETWORK
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: s3
   description: |
@@ -10683,10 +11773,16 @@
     type: int64
     description: Pick every n row from query.
     required: true
+  metadata:
+    File: vql/common/sampler.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common._SamplerPlugin.Info
+    Line: "61"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: scope
@@ -10720,10 +11816,16 @@
   description: return the scope.
   type: Function
   category: popular
+  metadata:
+    File: functions/scope.go
+    Fn: www.velocidex.com/golang/vfilter/functions._Scope.Info
+    Line: "27"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: scope
@@ -10740,10 +11842,16 @@
     ```
   type: Plugin
   category: popular
+  metadata:
+    File: plugins/builtins.go
+    Fn: www.velocidex.com/golang/vfilter/plugins.GetBuiltinPlugins
+    Line: "19"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: secret_add
@@ -10770,7 +11878,12 @@
     execution: master
     permissions: SERVER_ADMIN
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: secret_modify
   description: |
@@ -10852,7 +11965,12 @@
     execution: master
     permissions: SERVER_ADMIN
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: secrets
   description: Retrieve the list of secrets on the server.
@@ -10865,7 +11983,12 @@
     execution: master
     permissions: SERVER_ADMIN
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: semver
   description: Parse a semantic version string.
@@ -10876,10 +11999,16 @@
     type: string
     description: A string to convert to a semantic version
     required: true
+  metadata:
+    File: vql/functions/semver.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.SemverFunction.Info
+    Line: "163"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: send_event
@@ -10913,6 +12042,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sequence
@@ -10962,10 +12093,16 @@
     type: int64
     description: Maximum number of seconds to hold rows in the sequence.
   category: experimental
+  metadata:
+    File: vql/common/sequence.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common._SequencePlugin.Info
+    Line: "162"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: serialize
@@ -11002,10 +12139,16 @@
   - name: format
     type: string
     description: Encoding format (csv,json,yaml,hex,base64)
+  metadata:
+    File: vql/functions/encode.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.EncodeFunction.Info
+    Line: "139"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: server_frontend_cert
@@ -11021,6 +12164,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: server_metadata
@@ -11044,6 +12189,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -11077,6 +12224,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: set
@@ -11102,10 +12251,16 @@
     type: Any
     required: true
   category: popular
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._SetFunction.Info
+    Line: "470"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: set_client_monitoring
@@ -11126,6 +12281,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: set_server_monitoring
@@ -11146,6 +12303,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: shell_session
@@ -11177,7 +12336,12 @@
     Line: "383"
     permissions: EXECVE
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: shell_session_control
   description: Control a previously created shell session.
@@ -11203,7 +12367,12 @@
     Line: "68"
     permissions: EXECVE
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: sigma
   description: |
@@ -11271,6 +12440,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sigma_log_sources
@@ -11279,10 +12450,16 @@
     a * as a placeholder for any of these fields.
   type: Function
   version: 2
+  metadata:
+    File: vql/sigma/logsource.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/sigma.LogSourcesFunction.Info
+    Line: "123"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -11298,9 +12475,16 @@
     type: ordereddict.Dict
     description: The second set to compare.
     required: true
+  metadata:
+    File: vql/functions/similarity.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.SimilarityFunction.Info
+    Line: "84"
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sleep
@@ -11313,10 +12497,16 @@
   - name: ms
     type: int64
     description: The number of ms to sleep
+  metadata:
+    File: vql/functions/sleep.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.(*SleepFunction).Info
+    Line: "57"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: slice
@@ -11335,10 +12525,16 @@
     type: uint64
     description: End index (0 based)
     required: true
+  metadata:
+    File: vql/functions/lists.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.SliceFunction.Info
+    Line: "235"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: smb
@@ -11478,6 +12674,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sparse
@@ -11534,10 +12732,16 @@
     type: string
     description: The separator as string that will be used to split
   category: popular
+  metadata:
+    File: functions/functions.go
+    Fn: www.velocidex.com/golang/vfilter/functions._SplitFunction.Info
+    Line: "89"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: split_records
@@ -11583,6 +12787,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: splunk_upload
@@ -11661,6 +12867,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sql
@@ -11694,6 +12902,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sqlite
@@ -11712,10 +12922,16 @@
   - name: args
     type: Any
   category: parsers
+  metadata:
+    File: vql/parsers/sql/sqlite.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers/sql.SQLitePlugin.Info
+    Line: "61"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: srum_lookup_id
@@ -11732,10 +12948,16 @@
     type: int64
     required: true
   category: windows
+  metadata:
+    File: vql/parsers/ese/ese.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers/ese._SRUMLookupId.Info
+    Line: "60"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: ssh
@@ -11846,10 +13068,16 @@
     type: Any
     description: Dictionary of values to feed into Starlark environment
   category: parsers
+  metadata:
+    File: vql/tools/starlark.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.StarlarkCompileFunction.Info
+    Line: "460"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: stat
@@ -11873,6 +13101,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: stat
@@ -11896,6 +13126,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: str
@@ -11918,10 +13150,16 @@
     description: The string to normalize
     required: true
   category: popular
+  metadata:
+    File: vql/functions/ints.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.StrFunction.Info
+    Line: "126"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: strip
@@ -11953,10 +13191,16 @@
   - name: suffix
     type: string
     description: The suffix to strip
+  metadata:
+    File: vql/functions/strings.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.StripFunction.Info
+    Line: "72"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: substr
@@ -11978,10 +13222,16 @@
     type: int
     description: End index of substring
   category: popular
+  metadata:
+    File: vql/functions/strings.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.(*SubStrFunction).Info
+    Line: "130"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: sum
@@ -11991,10 +13241,16 @@
   - name: item
     type: int64
     required: true
+  metadata:
+    File: functions/aggregates.go
+    Fn: www.velocidex.com/golang/vfilter/functions._SumFunction.Info
+    Line: "166"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: switch
@@ -12014,10 +13270,16 @@
     ```
   type: Plugin
   category: popular
+  metadata:
+    File: vql/common/switch.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common._SwitchPlugin.Info
+    Line: "66"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -12032,6 +13294,8 @@
     permissions: MACHINE_STATE
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: tempdir
   description: Create a temporary directory. The directory will be removed when the
     query ends.
@@ -12050,6 +13314,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: tempfile
@@ -12082,6 +13348,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: template
@@ -12105,7 +13373,12 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.(*TemplateFunction).Info
     Line: "120"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: threads
   description: Enumerate threads in a process.
@@ -12158,6 +13431,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: timeline_add
@@ -12202,6 +13477,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: timeline_delete
@@ -12229,7 +13506,10 @@
     permissions: NOTEBOOK_EDITOR
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: timelines
@@ -12248,7 +13528,10 @@
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: timestamp
@@ -12387,10 +13670,16 @@
     type: string
     description: A format specifier as per the Golang time.Parse
   category: popular
+  metadata:
+    File: vql/functions/time.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._Timestamp.Info
+    Line: "154"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: timestamp_format
@@ -12425,9 +13714,16 @@
     type: string
     description: A format specifier as per the Golang time.Format. Additionally any
       constants specified in https://pkg.go.dev/time#pkg-constants can be used.
+  metadata:
+    File: vql/functions/time.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._TimestampFormat.Info
+    Line: "451"
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: tlsh_hash
@@ -12451,6 +13747,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: to_dict
@@ -12494,10 +13792,16 @@
   - name: item
     type: Any
   category: popular
+  metadata:
+    File: vql/functions/dict.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._ToDictFunc.Info
+    Line: "27"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: token
@@ -12521,10 +13825,16 @@
   type: Function
   version: 1
   category: developer
+  metadata:
+    File: vql/golang/trace.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/golang.TraceFunction.Info
+    Line: "234"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: typeof
@@ -12575,7 +13885,10 @@
     Line: "30"
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
@@ -12600,10 +13913,16 @@
     type: string
     description: Hex string to decode
   category: encode
+  metadata:
+    File: vql/functions/unhex.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.UnhexFunction.Info
+    Line: "44"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: unzip
@@ -12648,6 +13967,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upcase
@@ -12658,10 +13979,16 @@
     type: string
     description: The string to process
     required: true
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._ToUpper.Info
+    Line: "191"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload
@@ -12737,6 +14064,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_azure
@@ -12766,6 +14095,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_directory
@@ -12810,6 +14141,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_gcs
@@ -12844,13 +14177,12 @@
     type: string
     description: The credentials to use
   metadata:
-    permissions: FILESYSTEM_READ
+    File: vql/tools/gcs_upload.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/tools.GCSUploadFunction.Info
+    Line: "222"
+    permissions: FILESYSTEM_READ,NETWORK
   platforms:
-  - darwin_amd64_cgo
-  - darwin_arm64_cgo
-  - linux_amd64_cgo
-  - windows_386_cgo
-  - windows_amd64_cgo
+  - linux_amd64_cgo_sumo
 - name: upload_s3
   description: |
     Upload files to S3.
@@ -12917,14 +14249,16 @@
     description: Alternatively use a secret from the secrets service. Secret must
       be of type 'AWS S3 Creds'
   metadata:
-    File: vql/tools/s3_upload_minio.go
+    File: vql/tools/s3_upload.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.S3UploadFunction.Info
-    Line: "232"
+    Line: "235"
     permissions: NETWORK,FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_sftp
@@ -12971,6 +14305,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_smb
@@ -13009,6 +14345,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_transactions
@@ -13026,7 +14364,12 @@
     Line: "89"
     permissions: READ_RESULTS
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: upload_webdav
   description: Upload files to a WebDAV server.
@@ -13071,6 +14414,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: uploads
@@ -13100,6 +14445,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: url
@@ -13147,10 +14494,16 @@
   - name: parse
     type: string
     description: A url to parse
+  metadata:
+    File: vql/functions/url.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.UrlFunction.Info
+    Line: "125"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: user
@@ -13174,6 +14527,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: user_create
@@ -13213,6 +14568,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: user_delete
@@ -13243,6 +14600,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: user_grant
@@ -13278,6 +14637,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: user_message
@@ -13299,7 +14660,12 @@
     Line: "76"
     execution: master
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
   free_form_args: true
 - name: user_messages
@@ -13319,7 +14685,12 @@
     Line: "175"
     execution: master
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: user_options
   description: |
@@ -13376,7 +14747,10 @@
     execution: master
   platforms:
   - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: users
@@ -13384,9 +14758,6 @@
     through the NetUserEnum() API.
   type: Plugin
   category: windows
-  platforms:
-  - windows_386_cgo
-  - windows_amd64_cgo
 - name: utf16
   description: |
     Parse input from utf16.
@@ -13403,10 +14774,16 @@
     description: A string to decode
     required: true
   category: encode
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._UTF16.Info
+    Line: "348"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: utf16_encode
@@ -13425,19 +14802,31 @@
     description: A string to decode
     required: true
   category: encode
+  metadata:
+    File: vql/functions/functions.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._UTF16Encode.Info
+    Line: "383"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: uuid
   description: Generate a UUID.
   type: Function
+  metadata:
+    File: vql/functions/uuid.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions._UUIDFunc.Info
+    Line: "18"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: vad
@@ -13449,11 +14838,6 @@
     description: The PID to dump out.
     required: true
   category: windows
-  platforms:
-  - darwin_amd64_cgo
-  - darwin_arm64_cgo
-  - windows_386_cgo
-  - windows_amd64_cgo
 - name: verify
   description: |
     verify an artifact
@@ -13480,7 +14864,12 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/golang.VerifyFunction.Info
     Line: "131"
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: version
   description: |
@@ -13507,10 +14896,16 @@
     type: string
   - name: plugin
     type: string
+  metadata:
+    File: vql/common/version.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/common.GetVersion.Info
+    Line: "24"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: vfs
@@ -13578,6 +14973,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: vhdx
@@ -13667,6 +15064,8 @@
     permissions: MACHINE_STATE
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: watch_csv
   description: |
     Watch a CSV file and stream events from it. Note: This is an event
@@ -13708,6 +15107,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_ebpf
@@ -13799,6 +15200,8 @@
     permissions: MACHINE_STATE
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
 - name: watch_etw
   description: |
     Watch for events from an ETW provider.
@@ -13982,7 +15385,6 @@
     event: "true"
     permissions: MACHINE_STATE
   platforms:
-  - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_evtx
   description: |
@@ -14028,6 +15430,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_journald
@@ -14056,6 +15460,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_jsonl
@@ -14077,13 +15483,15 @@
   metadata:
     File: vql/parsers/json.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.WatchJsonlPlugin.Info
-    Line: "693"
+    Line: "696"
     event: "true"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_monitoring
@@ -14108,6 +15516,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_syslog
@@ -14178,6 +15588,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_usn
@@ -14199,16 +15611,24 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: whoami
   description: Returns the username that is running the query.
   type: Function
   category: server
+  metadata:
+    File: vql/server/users/whoami.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/users.WhoAmIFunction.Info
+    Line: "26"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: winobj
@@ -14342,7 +15762,6 @@
     event: "true"
     permissions: MACHINE_STATE
   platforms:
-  - windows_386_cgo
   - windows_amd64_cgo
 - name: write_crypto_file
   description: Write a query into an encrypted local storage file.
@@ -14374,6 +15793,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: write_csv
@@ -14400,6 +15821,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: write_file
@@ -14432,7 +15855,12 @@
     Line: "54"
     permissions: FILESYSTEM_WRITE,FILESYSTEM_READ
   platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
   - windows_amd64_cgo
 - name: write_jsonl
   description: Write a query into a JSONL file.
@@ -14462,12 +15890,14 @@
   metadata:
     File: vql/parsers/json.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.WriteJSONPlugin.Info
-    Line: "679"
+    Line: "682"
     permissions: FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: xattr
@@ -14513,10 +15943,16 @@
     description: Xor key.
     required: true
   category: encode
+  metadata:
+    File: vql/functions/xor.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.Xor.Info
+    Line: "71"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: xz_decompress
@@ -14537,10 +15973,16 @@
     type: int64
     description: Maximum length of bytes to read into memory
   category: encode
+  metadata:
+    File: vql/functions/decompress.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.XzDecompress.Info
+    Line: "143"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: yara
@@ -14684,6 +16126,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: yara_lint
@@ -14752,6 +16196,8 @@
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: yarax
@@ -14828,6 +16274,7 @@
     permissions: FILESYSTEM_READ,EXECVE
   platforms:
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
   - windows_amd64_cgo
 - name: zip
   description: |
@@ -14885,10 +16332,16 @@
     type: int64
     description: Maximum length of bytes to read into memory
   category: encode
+  metadata:
+    File: vql/functions/decompress.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/functions.ZstdDecompress.Info
+    Line: "119"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
   - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 

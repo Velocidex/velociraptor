@@ -83,8 +83,9 @@ func (self _AMSIFunction) Call(
 
 func (self _AMSIFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "amsi",
-		ArgType: type_map.AddType(scope, &_AMSIFunctionArgs{}),
+		Name:     "amsi",
+		ArgType:  type_map.AddType(scope, &_AMSIFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

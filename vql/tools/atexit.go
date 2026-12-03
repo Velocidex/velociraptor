@@ -73,10 +73,11 @@ func (self AtExitFunction) Call(
 
 func (self AtExitFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "atexit",
-		Doc:     "Install a query to run when the query is unwound.",
-		ArgType: type_map.AddType(scope, &AtExitFunctionArgs{}),
-		Version: 1,
+		Name:     "atexit",
+		Doc:      "Install a query to run when the query is unwound.",
+		ArgType:  type_map.AddType(scope, &AtExitFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  1,
 	}
 }
 

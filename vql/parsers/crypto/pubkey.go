@@ -143,9 +143,10 @@ func (self PKEncryptFunction) Info(
 func (self PKDecryptFunction) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "pk_decrypt",
-		Doc:     "Decrypt files using pubkey encryption",
-		ArgType: type_map.AddType(scope, &PKDecryptArgs{}),
+		Name:     "pk_decrypt",
+		Doc:      "Decrypt files using pubkey encryption",
+		ArgType:  type_map.AddType(scope, &PKDecryptArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

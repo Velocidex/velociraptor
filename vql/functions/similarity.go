@@ -78,9 +78,10 @@ func (self *SimilarityFunction) Call(
 
 func (self SimilarityFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "similarity",
-		Doc:     "Compare two Dicts for similarity.",
-		ArgType: type_map.AddType(scope, &similarityArgs{}),
+		Name:     "similarity",
+		Doc:      "Compare two Dicts for similarity.",
+		ArgType:  type_map.AddType(scope, &similarityArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

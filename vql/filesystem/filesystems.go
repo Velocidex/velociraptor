@@ -50,6 +50,7 @@ type PartitionsArgs struct{}
 func init() {
 	vql_subsystem.RegisterPlugin(
 		&vfilter.GenericListPlugin{
+			Metadata:   vql_subsystem.VQLMetadata().Build(),
 			PluginName: "partitions",
 			Function: func(
 				ctx context.Context,

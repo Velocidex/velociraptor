@@ -368,7 +368,7 @@ require (
 
 // replace github.com/Velocidex/yara-x-go => ../yara-x-go
 // replace github.com/Velocidex/grok => ../grok
-// replace www.velocidex.com/golang/vfilter => ../vfilter
+replace www.velocidex.com/golang/vfilter => ../vfilter
 // replace www.velocidex.com/golang/regparser => ../regparser
 // replace www.velocidex.com/golang/go-ntfs => ../go-ntfs
 // replace github.com/Velocidex/go-fat => ../go-fat

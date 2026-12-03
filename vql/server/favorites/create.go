@@ -94,9 +94,10 @@ func (self *AddFavorite) Call(ctx context.Context,
 func (self AddFavorite) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "favorites_save",
-		Doc:     "Save a collection into the favorites.",
-		ArgType: type_map.AddType(scope, &AddFavoriteArgs{}),
+		Name:     "favorites_save",
+		Doc:      "Save a collection into the favorites.",
+		ArgType:  type_map.AddType(scope, &AddFavoriteArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

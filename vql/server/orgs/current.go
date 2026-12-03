@@ -6,6 +6,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/vql"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 )
@@ -55,9 +56,10 @@ func (self *CurrentOrgFunction) Call(ctx context.Context,
 
 func (self CurrentOrgFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "org",
-		Doc:     "Return the details of the current org.",
-		ArgType: type_map.AddType(scope, &CurrentOrgFunction{}),
+		Name:     "org",
+		Doc:      "Return the details of the current org.",
+		ArgType:  type_map.AddType(scope, &CurrentOrgFunction{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 

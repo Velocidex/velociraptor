@@ -27,9 +27,10 @@ type _ReduceFunction struct {
 
 func (self _ReduceFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "reduce",
-		Doc:     "Apply a lambda function on each item and return the accumulator. The lambda is expected to receive the accumulator and the item. For example `(acc, x)=>acc + x`",
-		ArgType: type_map.AddType(scope, &_MapFunctionArgs{}),
+		Name:     "reduce",
+		Doc:      "Apply a lambda function on each item and return the accumulator. The lambda is expected to receive the accumulator and the item. For example `(acc, x)=>acc + x`",
+		ArgType:  type_map.AddType(scope, &_MapFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

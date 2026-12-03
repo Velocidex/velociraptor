@@ -21,9 +21,10 @@ type ParsePKCS7Function struct{}
 
 func (self ParsePKCS7Function) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "parse_pkcs7",
-		Doc:     "Parse a DER encoded pkcs7 string into an object.",
-		ArgType: type_map.AddType(scope, &ParsePKCS7FunctionArg{}),
+		Name:     "parse_pkcs7",
+		Doc:      "Parse a DER encoded pkcs7 string into an object.",
+		ArgType:  type_map.AddType(scope, &ParsePKCS7FunctionArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -57,9 +58,10 @@ type ParseX509Function struct{}
 
 func (self ParseX509Function) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "parse_x509",
-		Doc:     "Parse a DER encoded x509 string into an object.",
-		ArgType: type_map.AddType(scope, &ParseX509FunctionArg{}),
+		Name:     "parse_x509",
+		Doc:      "Parse a DER encoded x509 string into an object.",
+		ArgType:  type_map.AddType(scope, &ParseX509FunctionArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

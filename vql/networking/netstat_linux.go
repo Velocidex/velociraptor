@@ -217,8 +217,6 @@ func readProcNet(which string, si socketInfo) ([]*ConnectionStat, error) {
 	return rv, nil
 }
 
-type _NetstatPlugin struct{}
-
 func (self _NetstatPlugin) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) <-chan vfilter.Row {
@@ -254,20 +252,4 @@ func (self _NetstatPlugin) Call(ctx context.Context,
 	}()
 
 	return output_chan
-}
-
-func (self _NetstatPlugin) Info(
-	scope vfilter.Scope,
-	type_map *vfilter.TypeMap) *vfilter.PluginInfo {
-	return &vfilter.PluginInfo{
-		Name:    "netstat",
-		Doc:     "Collect network information.",
-		ArgType: type_map.AddType(scope, &NetstatArgs{}),
-		Metadata: vql_subsystem.VQLMetadata().Permissions(
-			acls.MACHINE_STATE).Build(),
-	}
-}
-
-func init() {
-	vql_subsystem.RegisterPlugin(&_NetstatPlugin{})
 }

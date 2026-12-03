@@ -13,8 +13,9 @@ type _ProcessTrackerPsList struct{}
 
 func (self _ProcessTrackerPsList) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: "process_tracker_pslist",
-		Doc:  "List all processes from the process tracker.",
+		Name:     "process_tracker_pslist",
+		Doc:      "List all processes from the process tracker.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

@@ -62,9 +62,10 @@ func (self *DirnameFunction) Call(ctx context.Context,
 
 func (self DirnameFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "dirname",
-		Doc:     "Return the directory path.",
-		ArgType: type_map.AddType(scope, &DirnameArgs{}),
+		Name:     "dirname",
+		Doc:      "Return the directory path.",
+		ArgType:  type_map.AddType(scope, &DirnameArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -94,9 +95,10 @@ func (self *BasenameFunction) Call(ctx context.Context,
 
 func (self BasenameFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "basename",
-		Doc:     "Return the basename of the path.",
-		ArgType: type_map.AddType(scope, &DirnameArgs{}),
+		Name:     "basename",
+		Doc:      "Return the basename of the path.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		ArgType:  type_map.AddType(scope, &DirnameArgs{}),
 	}
 }
 
@@ -131,9 +133,10 @@ func (self *RelnameFunction) Call(ctx context.Context,
 
 func (self RelnameFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "relpath",
-		Doc:     "Return the relative path of .",
-		ArgType: type_map.AddType(scope, &RelnameFunctionArgs{}),
+		Name:     "relpath",
+		Doc:      "Return the relative path of .",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		ArgType:  type_map.AddType(scope, &RelnameFunctionArgs{}),
 	}
 }
 
@@ -188,9 +191,10 @@ func (self *PathJoinFunction) Call(ctx context.Context,
 
 func (self PathJoinFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "path_join",
-		Doc:     "Build a path by joining all components.",
-		ArgType: type_map.AddType(scope, &PathJoinArgs{}),
+		Name:     "path_join",
+		Doc:      "Build a path by joining all components.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		ArgType:  type_map.AddType(scope, &PathJoinArgs{}),
 	}
 }
 
@@ -224,9 +228,10 @@ func (self *PathSplitFunction) Call(ctx context.Context,
 
 func (self PathSplitFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "path_split",
-		Doc:     "Split a path into components. Note this is more complex than just split() because it takes into account path escaping.",
-		ArgType: type_map.AddType(scope, &PathSplitArgs{}),
+		Name:     "path_split",
+		Doc:      "Split a path into components. Note this is more complex than just split() because it takes into account path escaping.",
+		ArgType:  type_map.AddType(scope, &PathSplitArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

@@ -21,9 +21,10 @@ type _ToDictFunc struct{}
 
 func (self _ToDictFunc) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "to_dict",
-		Doc:     "Construct a dict from another object. If items is a query use _key and _value columns to set the dict's keys and values.",
-		ArgType: type_map.AddType(scope, &_ToDictFunctionArgs{}),
+		Name:     "to_dict",
+		Doc:      "Construct a dict from another object. If items is a query use _key and _value columns to set the dict's keys and values.",
+		ArgType:  type_map.AddType(scope, &_ToDictFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -67,9 +68,10 @@ type _ItemsFunc struct{}
 
 func (self _ItemsFunc) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "items",
-		Doc:     "Iterate over dict members producing _key and _value columns",
-		ArgType: type_map.AddType(scope, &_ToDictFunctionArgs{}),
+		Name:     "items",
+		Doc:      "Iterate over dict members producing _key and _value columns",
+		ArgType:  type_map.AddType(scope, &_ToDictFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -106,6 +108,7 @@ func (self _DictFunc) Info(scope types.Scope, type_map *types.TypeMap) *types.Fu
 	return &types.FunctionInfo{
 		Name:         "dict",
 		Doc:          "Construct a dict from arbitrary keyword args.",
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 		FreeFormArgs: true,
 	}
 }
@@ -120,8 +123,9 @@ type _LazyDictFunc struct{}
 
 func (self *_LazyDictFunc) Info(scope types.Scope, type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name: "lazy_dict",
-		Doc:  "Construct a dict from arbitrary keyword args - does not materialize args so it is suitable for building args via `**` expansion.",
+		Name:     "lazy_dict",
+		Doc:      "Construct a dict from arbitrary keyword args - does not materialize args so it is suitable for building args via `**` expansion.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

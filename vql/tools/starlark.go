@@ -454,9 +454,10 @@ func (self StarlarkCompileFunction) Call(ctx context.Context,
 func (self StarlarkCompileFunction) Info(scope vfilter.Scope,
 	type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "starl",
-		Doc:     "Compile a starlark code block - returns a module usable in VQL",
-		ArgType: type_map.AddType(scope, &StarlarkCompileArgs{}),
+		Name:     "starl",
+		Doc:      "Compile a starlark code block - returns a module usable in VQL",
+		ArgType:  type_map.AddType(scope, &StarlarkCompileArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

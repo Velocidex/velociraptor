@@ -87,9 +87,10 @@ func (self *BrotliDecompress) Call(ctx context.Context,
 
 func (self BrotliDecompress) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "brotli_decompress",
-		Doc:     "Decompress a brotli-compressed block of data.",
-		ArgType: type_map.AddType(scope, &DecompressArgs{}),
+		Name:     "brotli_decompress",
+		Doc:      "Decompress a brotli-compressed block of data.",
+		ArgType:  type_map.AddType(scope, &DecompressArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -112,9 +113,10 @@ func (self *ZstdDecompress) Call(ctx context.Context,
 
 func (self ZstdDecompress) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "zstd_decompress",
-		Doc:     "Decompress a zstd-compressed block of data.",
-		ArgType: type_map.AddType(scope, &DecompressArgs{}),
+		Name:     "zstd_decompress",
+		Doc:      "Decompress a zstd-compressed block of data.",
+		ArgType:  type_map.AddType(scope, &DecompressArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -135,9 +137,10 @@ func (self *XzDecompress) Call(ctx context.Context,
 
 func (self XzDecompress) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "xz_decompress",
-		Doc:     "Decompress an xz-compressed block of data.",
-		ArgType: type_map.AddType(scope, &DecompressArgs{}),
+		Name:     "xz_decompress",
+		Doc:      "Decompress an xz-compressed block of data.",
+		ArgType:  type_map.AddType(scope, &DecompressArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

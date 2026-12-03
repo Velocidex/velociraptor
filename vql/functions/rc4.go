@@ -61,9 +61,10 @@ func (self *Crypto_rc4) Call(ctx context.Context,
 
 func (self Crypto_rc4) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "crypto_rc4",
-		Doc:     "Apply rc4 to the string and key.",
-		ArgType: type_map.AddType(scope, &Crypto_rc4Args{}),
+		Name:     "crypto_rc4",
+		Doc:      "Apply rc4 to the string and key.",
+		ArgType:  type_map.AddType(scope, &Crypto_rc4Args{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

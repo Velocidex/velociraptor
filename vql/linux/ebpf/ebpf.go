@@ -183,8 +183,9 @@ type EBPFEventListPlugin struct{}
 
 func (self EBPFEventListPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: "ebpf_events",
-		Doc:  "Dump information about potential ebpf_events that can be used by the watch_ebpf() plugin",
+		Name:     "ebpf_events",
+		Doc:      "Dump information about potential ebpf_events that can be used by the watch_ebpf() plugin",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

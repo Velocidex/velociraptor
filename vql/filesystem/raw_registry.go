@@ -115,7 +115,8 @@ func (self ReadKeyValues) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *
 		Doc: "This is a convenience function for reading the entire " +
 			"registry key matching the globs. Emits dicts with keys " +
 			"being the value names and the values being the value data.",
-		ArgType: type_map.AddType(scope, &ReadKeyValuesArgs{}),
+		ArgType:  type_map.AddType(scope, &ReadKeyValuesArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

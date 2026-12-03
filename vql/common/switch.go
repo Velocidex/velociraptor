@@ -63,6 +63,7 @@ func (self _SwitchPlugin) Info(
 		Name:         "switch",
 		Doc:          "Executes each query. The first query to return any rows will be emitted.",
 		FreeFormArgs: true,
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

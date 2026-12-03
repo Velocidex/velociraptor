@@ -69,9 +69,10 @@ func (self *RmFavorite) Call(ctx context.Context,
 func (self RmFavorite) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "favorites_delete",
-		Doc:     "Delete a favorite.",
-		ArgType: type_map.AddType(scope, &RmFavoriteArgs{}),
+		Name:     "favorites_delete",
+		Doc:      "Delete a favorite.",
+		ArgType:  type_map.AddType(scope, &RmFavoriteArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

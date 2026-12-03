@@ -19,7 +19,7 @@
    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-package linux
+package pslist
 
 import (
 	"context"
@@ -31,12 +31,6 @@ import (
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
 )
-
-type PslistArgs struct {
-	Pid int64 `vfilter:"optional,field=pid,doc=A process ID to list. If not provided list all processes."`
-}
-
-type PslistPlugin struct{}
 
 func (self PslistPlugin) Call(ctx context.Context,
 	scope vfilter.Scope,
@@ -91,19 +85,4 @@ func (self PslistPlugin) Call(ctx context.Context,
 	}()
 
 	return output_chan
-}
-
-func (self PslistPlugin) Info(
-	scope vfilter.Scope,
-	type_map *vfilter.TypeMap) *vfilter.PluginInfo {
-	return &vfilter.PluginInfo{
-		Name:     "pslist",
-		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.MACHINE_STATE).Build(),
-		ArgType:  type_map.AddType(scope, &PslistArgs{}),
-		Doc:      "List processes",
-	}
-}
-
-func init() {
-	vql_subsystem.RegisterPlugin(&PslistPlugin{})
 }
