@@ -1400,7 +1400,7 @@
   category: windows
   metadata:
     File: vql/windows/crypto.go
-    Fn: www.velocidex.com/golang/velociraptor/vql/windows.init.4
+    Fn: www.velocidex.com/golang/velociraptor/vql/windows.init.3
     Line: "193"
     permissions: MACHINE_STATE
   platforms:
@@ -6988,9 +6988,9 @@
     required: true
   category: windows
   metadata:
-    File: vql/linux/compatibility.go
-    Fn: www.velocidex.com/golang/velociraptor/vql/linux.LookupSidFunction.Info
-    Line: "45"
+    File: vql/pslist/lookup_sid.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/pslist.(*LookupSidFunction).Info
+    Line: "21"
     permissions: MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
@@ -6998,6 +6998,8 @@
   - linux_amd64_cgo
   - linux_amd64_cgo_sumo
   - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
 - name: lowcase
   description: Returns the lowercase version of a string.
   type: Function
@@ -14758,6 +14760,11 @@
     through the NetUserEnum() API.
   type: Plugin
   category: windows
+  metadata:
+    File: vql/pslist/lookup_sid.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/pslist.(*UsersPlugin).Info
+    Line: "32"
+    permissions: MACHINE_STATE
 - name: utf16
   description: |
     Parse input from utf16.
