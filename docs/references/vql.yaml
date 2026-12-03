@@ -4577,11 +4577,15 @@
     description: If specified, upload these files using multipart form upload. For
       example [dict(file="My filename.txt", path=OSPath, accessor="auto"),]
     repeated: true
+  - name: disable_redirects
+    type: bool
+    description: 'If set, do not follow redirects: return the first response (e.g.
+      a 302 with its Location header).'
   category: popular
   metadata:
     File: vql/networking/http_client.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking._HttpPlugin.Info
-    Line: "605"
+    Line: "637"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo

@@ -68,8 +68,14 @@ type HTTPClientCache struct {
 	cache map[string]HTTPClient
 }
 
-func (self *HTTPClientCache) getCacheKey(url *url.URL) string {
-	return url.Scheme + ":" + url.Hostname()
+func (self *HTTPClientCache) getCacheKey(
+	url *url.URL, arg *HttpPluginRequest) string {
+	key := url.Scheme + ":" + url.Hostname()
+	if arg.DisableRedirects {
+		// Clients that do not follow redirects are cached separately.
+		key += ":noredirect"
+	}
+	return key
 }
 
 type HttpPluginRequest struct {
@@ -97,6 +103,7 @@ type HttpPluginRequest struct {
 	UserAgent          string              `vfilter:"optional,field=user_agent,doc=If specified, set a HTTP User-Agent."`
 	Secret             string              `vfilter:"optional,field=secret,doc=If specified, use this managed secret. The secret should be of type 'HTTP Secrets'. Alternatively specify the Url as secret://name"`
 	Files              []*ordereddict.Dict `vfilter:"optional,field=files,doc=If specified, upload these files using multipart form upload. For example [dict(file=\"My filename.txt\", path=OSPath, accessor=\"auto\"),]"`
+	DisableRedirects   bool                `vfilter:"optional,field=disable_redirects,doc=If set, do not follow redirects: return the first response (e.g. a 302 with its Location header)."`
 }
 
 func (self *HttpPluginRequest) GetUrl(url_obj *url.URL) *url.URL {
@@ -149,7 +156,7 @@ func (self *HTTPClientCache) GetHttpClient(
 	}
 
 	// Check the cache for an existing http client.
-	key := self.getCacheKey(url_obj)
+	key := self.getCacheKey(url_obj, arg)
 	result, pres := self.cache[key]
 	if pres {
 		return result, arg, nil
@@ -174,6 +181,7 @@ func (self *HTTPClientCache) GetHttpClient(
 			ctx:   ctx,
 			scope: scope,
 		}
+		result = maybeDisableRedirects(result, arg)
 		self.cache[key] = result
 		return result, arg, nil
 	}
@@ -208,6 +216,7 @@ func (self *HTTPClientCache) GetHttpClient(
 			ctx:   ctx,
 			scope: scope,
 		}
+		result = maybeDisableRedirects(result, arg)
 		self.cache[key] = result
 		return result, arg, nil
 	}
@@ -218,8 +227,31 @@ func (self *HTTPClientCache) GetHttpClient(
 		return nil, nil, err
 	}
 
+	result = maybeDisableRedirects(result, arg)
 	self.cache[key] = result
 	return result, arg, nil
+}
+
+// When the caller asked not to follow redirects, return a copy of the
+// client that hands back the first response instead. The copy shares
+// the transport, so connection pooling is unaffected.
+func maybeDisableRedirects(
+	client HTTPClient, arg *HttpPluginRequest) HTTPClient {
+	if !arg.DisableRedirects {
+		return client
+	}
+
+	wrapper, ok := client.(*httpClientWrapper)
+	if !ok {
+		return client
+	}
+
+	no_redirect := *wrapper
+	no_redirect.Client.CheckRedirect = func(
+		req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return &no_redirect
 }
 
 func GetDefaultHTTPClient(
