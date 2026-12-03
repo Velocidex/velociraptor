@@ -80,9 +80,10 @@ func (self *IntFunction) Call(ctx context.Context,
 
 func (self IntFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "int",
-		Doc:     "Truncate to an integer.",
-		ArgType: type_map.AddType(scope, &IntArgs{}),
+		Name:     "int",
+		Doc:      "Truncate to an integer.",
+		ArgType:  type_map.AddType(scope, &IntArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -119,9 +120,10 @@ func (self *StrFunction) Call(ctx context.Context,
 
 func (self StrFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "str",
-		Doc:     "Normalize a String.",
-		ArgType: type_map.AddType(scope, &StrFunctionArgs{}),
+		Name:     "str",
+		Doc:      "Normalize a String.",
+		ArgType:  type_map.AddType(scope, &StrFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

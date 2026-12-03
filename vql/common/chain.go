@@ -22,6 +22,7 @@ func (self _ChainPlugin) Info(scope types.Scope, type_map *types.TypeMap) *types
 		Doc: "Chain the output of several queries into the same result set." +
 			"This plugin takes any args and chains them.",
 		ArgType:      type_map.AddType(scope, &_ChainPluginArgs{}),
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 		FreeFormArgs: true,
 	}
 }
@@ -104,6 +105,7 @@ func (self _CombinePlugin) Info(scope types.Scope, type_map *types.TypeMap) *typ
 		Doc: "Combine the output of several queries into the same result set." +
 			"A convenience plugin acting like chain(async=TRUE).",
 		ArgType:      type_map.AddType(scope, _CombinePlugin{}),
+		Metadata:     vql_subsystem.VQLMetadata().Build(),
 		FreeFormArgs: true,
 	}
 }

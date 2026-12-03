@@ -52,8 +52,9 @@ func (self _CIDRContains) Call(
 
 func (self _CIDRContains) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "cidr_contains",
-		ArgType: type_map.AddType(scope, &_CIDRContainsArgs{}),
+		Name:     "cidr_contains",
+		ArgType:  type_map.AddType(scope, &_CIDRContainsArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

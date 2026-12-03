@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Velocidex/ordereddict"
+	"www.velocidex.com/golang/velociraptor/vql"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -18,9 +19,10 @@ type _ShrFunction struct{}
 
 func (self _ShrFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "bit_shr",
-		Doc:     "Shifts the value to the right.",
-		ArgType: type_map.AddType(scope, &_ShrFunctionArgs{}),
+		Name:     "bit_shr",
+		Doc:      "Shifts the value to the right.",
+		ArgType:  type_map.AddType(scope, &_ShrFunctionArgs{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 
@@ -48,9 +50,10 @@ type _ShlFunction struct{}
 
 func (self _ShlFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "bit_shl",
-		Doc:     "Shifts the value to the left.",
-		ArgType: type_map.AddType(scope, &_ShlFunctionArgs{}),
+		Name:     "bit_shl",
+		Doc:      "Shifts the value to the left.",
+		ArgType:  type_map.AddType(scope, &_ShlFunctionArgs{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 

@@ -42,10 +42,11 @@ func (self getChain) Call(ctx context.Context,
 func (self getChain) Info(scope types.Scope,
 	type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name:    "process_tracker_callchain",
-		Doc:     "Get a call chain from the global process tracker.",
-		ArgType: type_map.AddType(scope, &getChainArgs{}),
-		Version: 2,
+		Name:     "process_tracker_callchain",
+		Doc:      "Get a call chain from the global process tracker.",
+		ArgType:  type_map.AddType(scope, &getChainArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

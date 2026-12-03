@@ -19,10 +19,11 @@ type EvalFunction struct{}
 
 func (self EvalFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "eval",
-		Doc:     "Evaluate a vql lambda function on the current scope.",
-		ArgType: type_map.AddType(scope, EvalFunctionArg{}),
-		Version: 2,
+		Name:     "eval",
+		Doc:      "Evaluate a vql lambda function on the current scope.",
+		ArgType:  type_map.AddType(scope, EvalFunctionArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

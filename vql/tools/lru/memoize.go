@@ -100,10 +100,11 @@ type _MemoizeFunction struct{}
 
 func (self _MemoizeFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "memoize",
-		Doc:     "Memoize a query into memory.",
-		ArgType: type_map.AddType(scope, &_MemoizeFunctionArgs{}),
-		Version: 3,
+		Name:     "memoize",
+		Doc:      "Memoize a query into memory.",
+		ArgType:  type_map.AddType(scope, &_MemoizeFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  3,
 	}
 }
 

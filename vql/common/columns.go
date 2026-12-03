@@ -132,9 +132,10 @@ func (self ColumnFilter) Call(
 
 func (self ColumnFilter) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "column_filter",
-		Doc:     "Select columns from another query using regex.",
-		ArgType: type_map.AddType(scope, &ColumnFilterArgs{}),
+		Name:     "column_filter",
+		Doc:      "Select columns from another query using regex.",
+		ArgType:  type_map.AddType(scope, &ColumnFilterArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

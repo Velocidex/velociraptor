@@ -15,6 +15,7 @@ func init() {
 	vql_subsystem.RegisterPlugin(
 		vfilter.GenericListPlugin{
 			PluginName: "help",
+			Metadata:   vql_subsystem.VQLMetadata().Build(),
 			Function: func(
 				ctx context.Context,
 				scope vfilter.Scope,

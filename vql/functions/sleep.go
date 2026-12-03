@@ -51,9 +51,10 @@ func (self *SleepFunction) Call(ctx context.Context,
 
 func (self *SleepFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "sleep",
-		Doc:     "Sleep for the specified number of seconds. Always returns true.",
-		ArgType: type_map.AddType(scope, &SleepArgs{}),
+		Name:     "sleep",
+		Doc:      "Sleep for the specified number of seconds. Always returns true.",
+		ArgType:  type_map.AddType(scope, &SleepArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -83,9 +84,10 @@ func (self *RandFunction) Call(ctx context.Context,
 
 func (self RandFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "rand",
-		Doc:     "Selects a random number.",
-		ArgType: type_map.AddType(scope, &RandArgs{}),
+		Name:     "rand",
+		Doc:      "Selects a random number.",
+		ArgType:  type_map.AddType(scope, &RandArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

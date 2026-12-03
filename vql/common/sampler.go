@@ -56,10 +56,10 @@ func (self _SamplerPlugin) Info(
 	scope vfilter.Scope,
 	type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: "sample",
-		Doc:  "Executes 'query' and samples every n'th row.",
-
-		ArgType: type_map.AddType(scope, &_SamplerPluginArgs{}),
+		Name:     "sample",
+		Doc:      "Executes 'query' and samples every n'th row.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		ArgType:  type_map.AddType(scope, &_SamplerPluginArgs{}),
 	}
 }
 

@@ -94,10 +94,11 @@ type NTFSFunction struct{}
 
 func (self NTFSFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "parse_ntfs",
-		Doc:     "Parse specific inodes from an NTFS image file or the raw device.",
-		ArgType: type_map.AddType(scope, &NTFSFunctionArgs{}),
-		Version: 2,
+		Name:     "parse_ntfs",
+		Doc:      "Parse specific inodes from an NTFS image file or the raw device.",
+		ArgType:  type_map.AddType(scope, &NTFSFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.FILESYSTEM_READ).Build(),
+		Version:  2,
 	}
 }
 
@@ -332,10 +333,11 @@ func (self NTFSI30ScanPlugin) Call(
 
 func (self NTFSI30ScanPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "parse_ntfs_i30",
-		Doc:     "Scan the $I30 stream from an NTFS MFT entry.",
-		ArgType: type_map.AddType(scope, &NTFSFunctionArgs{}),
-		Version: 2,
+		Name:     "parse_ntfs_i30",
+		Doc:      "Scan the $I30 stream from an NTFS MFT entry.",
+		ArgType:  type_map.AddType(scope, &NTFSFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.FILESYSTEM_READ).Build(),
+		Version:  2,
 	}
 }
 
@@ -411,10 +413,11 @@ func (self NTFSRangesPlugin) Call(
 
 func (self NTFSRangesPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "parse_ntfs_ranges",
-		Doc:     "Show the run ranges for an NTFS stream.",
-		ArgType: type_map.AddType(scope, &NTFSFunctionArgs{}),
-		Version: 2,
+		Name:     "parse_ntfs_ranges",
+		Doc:      "Show the run ranges for an NTFS stream.",
+		ArgType:  type_map.AddType(scope, &NTFSFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.FILESYSTEM_READ).Build(),
+		Version:  2,
 	}
 }
 

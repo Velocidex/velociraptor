@@ -19,6 +19,9 @@ package main
 
 import (
 	"fmt"
+	"go/build"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -294,7 +297,6 @@ func doVQLExport() error {
 
 	seen_plugins := make(map[string]bool)
 	seen_functions := make(map[string]bool)
-	platform := vql_subsystem.GetMyPlatform()
 	new_data := exportAccessors(old_data)
 
 	for _, item := range info.Plugins {
@@ -324,6 +326,8 @@ func doVQLExport() error {
 			}
 		}
 
+		new_item.Platforms = getPlatforms(new_item)
+
 		if new_item == nil {
 			new_item = &api_proto.Completion{
 				Name:         item.Name,
@@ -340,14 +344,6 @@ func doVQLExport() error {
 			new_item.Metadata = metadata
 			new_item.FreeFormArgs = item.FreeFormArgs
 		}
-
-		if !utils.InString(new_item.Platforms, platform) {
-			new_item.Platforms = append(new_item.Platforms, platform)
-			sort.Strings(new_item.Platforms)
-		}
-
-		new_item.Platforms = utils.DeduplicateStringSlice(new_item.Platforms)
-		sort.Strings(new_item.Platforms)
 
 		arg_desc, pres := type_map.Get(scope, item.ArgType)
 		if pres {
@@ -389,13 +385,7 @@ func doVQLExport() error {
 			new_item.FreeFormArgs = item.FreeFormArgs
 		}
 
-		if !utils.InString(new_item.Platforms, platform) {
-			new_item.Platforms = append(new_item.Platforms, platform)
-			sort.Strings(new_item.Platforms)
-		}
-
-		new_item.Platforms = utils.DeduplicateStringSlice(new_item.Platforms)
-		sort.Strings(new_item.Platforms)
+		new_item.Platforms = getPlatforms(new_item)
 
 		arg_desc, pres := type_map.Get(scope, item.ArgType)
 		if pres {
@@ -483,4 +473,61 @@ func addTypeDescription(new_item *api_proto.Completion, arg_desc *types.TypeDesc
 
 		new_item.Args = append(new_item.Args, arg)
 	}
+}
+
+func getPlatforms(item *api_proto.Completion) (res []string) {
+	target_file := item.Metadata["File"]
+	if target_file == "" {
+		if item.Metadata == nil {
+			item.Metadata = make(map[string]string)
+		}
+		item.Metadata["File"] = "Missing"
+		return nil
+	}
+
+	// Handle the vfilter package especially since some plugins are
+	// also defined there.
+	if strings.Contains(item.Metadata["Fn"], "vfilter") {
+		target_file = "../vfilter/" + target_file
+	}
+
+	dir, file := filepath.Split(target_file)
+
+	for _, pl := range []string{
+		"darwin_amd64_cgo",
+		"darwin_arm64_cgo",
+		"linux_amd64_cgo",
+		"linux_amd64_cgo_sumo",
+		"linux_arm64_cgo",
+		"windows_386_cgo",
+		"windows_amd64_cgo"} {
+		parts := strings.Split(pl, "_")
+
+		ctx := build.Default
+		ctx.GOOS = parts[0]
+		ctx.GOARCH = parts[1]
+		ctx.CgoEnabled = parts[2] == "cgo"
+		ctx.BuildTags = []string{"velomain", "aws", "server_vql", "yara", "extras", "release"}
+		if strings.Contains(pl, "sumo") {
+			ctx.BuildTags = append(ctx.BuildTags, "sumo")
+		}
+
+		matched, err := ctx.MatchFile(dir, file)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error reading file: %v\n", err)
+			continue
+		}
+
+		if matched {
+			res = append(res, pl)
+		}
+	}
+
+	// We were unable to resolve any of the files, just keep the old
+	// platforms.
+	if len(res) == 0 {
+		return item.Platforms
+	}
+
+	return res
 }

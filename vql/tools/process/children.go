@@ -40,10 +40,11 @@ func (self getChildren) Call(ctx context.Context,
 func (self getChildren) Info(scope types.Scope,
 	type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name:    "process_tracker_children",
-		Doc:     "Get all children of a process.",
-		ArgType: type_map.AddType(scope, &getChainArgs{}),
-		Version: 2,
+		Name:     "process_tracker_children",
+		Doc:      "Get all children of a process.",
+		ArgType:  type_map.AddType(scope, &getChainArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 
@@ -66,8 +67,9 @@ func (self getAll) Call(ctx context.Context,
 func (self getAll) Info(scope types.Scope,
 	type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name: "process_tracker_all",
-		Doc:  "Get all processes stored in the tracker.",
+		Name:     "process_tracker_all",
+		Doc:      "Get all processes stored in the tracker.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

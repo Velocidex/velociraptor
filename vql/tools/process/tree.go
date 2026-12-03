@@ -126,10 +126,11 @@ func getTreeChildren(
 func (self getProcessTree) Info(scope types.Scope,
 	type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name:    "process_tracker_tree",
-		Doc:     "Get the full process tree under the process id.",
-		ArgType: type_map.AddType(scope, &getProcessTreeArgs{}),
-		Version: 2,
+		Name:     "process_tracker_tree",
+		Doc:      "Get the full process tree under the process id.",
+		ArgType:  type_map.AddType(scope, &getProcessTreeArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

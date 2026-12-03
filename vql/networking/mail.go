@@ -83,10 +83,11 @@ func (self MailPlugin) Call(
 
 func (self MailPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "mail",
-		Doc:     "Send Email to a remote server.",
-		ArgType: type_map.AddType(scope, &MailPluginArgs{}),
-		Version: 2,
+		Name:     "mail",
+		Doc:      "Send Email to a remote server.",
+		ArgType:  type_map.AddType(scope, &MailPluginArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

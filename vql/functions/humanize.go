@@ -66,10 +66,11 @@ func (self *HumanizeFunction) Call(ctx context.Context,
 
 func (self HumanizeFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "humanize",
-		Doc:     "Format items in human readable way.",
-		ArgType: type_map.AddType(scope, &HumanizeArgs{}),
-		Version: 2,
+		Name:     "humanize",
+		Doc:      "Format items in human readable way.",
+		ArgType:  type_map.AddType(scope, &HumanizeArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

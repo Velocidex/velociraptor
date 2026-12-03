@@ -68,9 +68,10 @@ func shannon(value string) (bits float64) {
 
 func (self Entropy) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "entropy",
-		Doc:     "Perform shannon entropy calculation on the input",
-		ArgType: type_map.AddType(scope, &entropy_args{}),
+		Name:     "entropy",
+		Doc:      "Perform shannon entropy calculation on the input",
+		ArgType:  type_map.AddType(scope, &entropy_args{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

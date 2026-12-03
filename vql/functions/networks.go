@@ -77,10 +77,11 @@ func (self *IpFunction) Call(ctx context.Context,
 
 func (self IpFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "ip",
-		Doc:     "Format an IP address.",
-		ArgType: type_map.AddType(scope, &IpArgs{}),
-		Version: 2,
+		Name:     "ip",
+		Doc:      "Format an IP address.",
+		ArgType:  type_map.AddType(scope, &IpArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

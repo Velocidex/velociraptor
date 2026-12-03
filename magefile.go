@@ -207,6 +207,7 @@ func AutoDev() error {
 	return Builder{goos: runtime.GOOS,
 		arch:        runtime.GOARCH,
 		extra_tags:  " yara dev ",
+		sumo:        true,
 		filename:    "velociraptor",
 		extra_flags: []string{"-race"}}.Run()
 }

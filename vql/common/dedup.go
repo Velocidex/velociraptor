@@ -93,9 +93,10 @@ func (self DedupPlugin) Call(
 
 func (self DedupPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "dedup",
-		Doc:     "Dedups the query based on a column. This will suppress rows with identical values for the key column",
-		ArgType: type_map.AddType(scope, &DedupPluginArgs{}),
+		Name:     "dedup",
+		Doc:      "Dedups the query based on a column. This will suppress rows with identical values for the key column",
+		ArgType:  type_map.AddType(scope, &DedupPluginArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

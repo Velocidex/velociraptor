@@ -143,9 +143,10 @@ func (self *PipeFunction) Call(ctx context.Context,
 
 func (self PipeFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "pipe",
-		Doc:     "A pipe allows plugins that use files to read data from a vql query.",
-		ArgType: type_map.AddType(scope, &PipeFunctionArgs{}),
+		Name:     "pipe",
+		Doc:      "A pipe allows plugins that use files to read data from a vql query.",
+		ArgType:  type_map.AddType(scope, &PipeFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

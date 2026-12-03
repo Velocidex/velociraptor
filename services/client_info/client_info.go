@@ -192,7 +192,11 @@ func (self *ClientInfoManager) Start(
 
 			// When we teardown write the data to storage if needed.
 			defer func() {
-				err := self.storage.SaveSnapshot(ctx, config_obj, SYNC_UPDATE)
+				// Wait here until the snapshot is fully saved.
+				timed_ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+				defer cancel()
+
+				err := self.storage.SaveSnapshot(timed_ctx, config_obj, SYNC_UPDATE)
 				if err != nil {
 					logger.Error("<red>ClientInfo Manager</>: SaveSnapshot: %v", err)
 				}

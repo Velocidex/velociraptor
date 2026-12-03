@@ -20,9 +20,10 @@ func (self *WhoAmIFunction) Call(ctx context.Context,
 
 func (self WhoAmIFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "whoami",
-		Doc:     "Returns the username that is running the query.",
-		ArgType: type_map.AddType(scope, &WhoAmIFunctionArgs{}),
+		Name:     "whoami",
+		Doc:      "Returns the username that is running the query.",
+		ArgType:  type_map.AddType(scope, &WhoAmIFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
