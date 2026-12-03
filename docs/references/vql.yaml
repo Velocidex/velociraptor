@@ -4523,7 +4523,7 @@
     [hardening the http_client() plugin](/docs/deployment/security/#accessing-files-from-vql)
     for the security implications of the `file` and `unix` schemes.
   type: Plugin
-  version: 3
+  version: 4
   args:
   - name: url
     type: string

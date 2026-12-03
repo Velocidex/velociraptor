@@ -632,7 +632,7 @@ func (self _HttpPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vf
 		Name:    self.Name(),
 		Doc:     "Make a http request.",
 		ArgType: type_map.AddType(scope, &HttpPluginRequest{}),
-		Version: 3,
+		Version: 4,
 		Metadata: vql_subsystem.VQLMetadata().Permissions(
 			acls.NETWORK).Build(),
 	}
