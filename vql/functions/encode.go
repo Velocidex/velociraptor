@@ -133,9 +133,10 @@ func _encode(
 
 func (self EncodeFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "serialize",
-		Doc:     "Encode an object as a string (json, yaml, hex, base64, csv). This function is an alias to `encode`",
-		ArgType: type_map.AddType(scope, &EncodeFunctionArgs{}),
+		Name:     "serialize",
+		Doc:      "Encode an object as a string (json, yaml, hex, base64, csv). This function is an alias to `encode`",
+		ArgType:  type_map.AddType(scope, &EncodeFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -162,10 +163,11 @@ func (self EncodeOverride) Call(
 
 func (self EncodeOverride) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "encode",
-		Doc:     "Encode an object as a string (json, yaml, hex, base64, csv).",
-		ArgType: type_map.AddType(scope, &_EncodeOverrideArgs{}),
-		Version: 3,
+		Name:     "encode",
+		Doc:      "Encode an object as a string (json, yaml, hex, base64, csv).",
+		ArgType:  type_map.AddType(scope, &_EncodeOverrideArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  3,
 	}
 }
 

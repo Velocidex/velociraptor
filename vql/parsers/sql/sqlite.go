@@ -55,9 +55,10 @@ func (self SQLitePlugin) Call(
 
 func (self SQLitePlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "sqlite",
-		Doc:     "Opens an SQLite file and run a query against it (This is an alias to the sql() plugin which supports more database types).",
-		ArgType: type_map.AddType(scope, &SQLiteArgs{}),
+		Name:     "sqlite",
+		Doc:      "Opens an SQLite file and run a query against it (This is an alias to the sql() plugin which supports more database types).",
+		ArgType:  type_map.AddType(scope, &SQLiteArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

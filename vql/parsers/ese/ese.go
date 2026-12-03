@@ -54,9 +54,10 @@ type _SRUMLookupId struct{}
 
 func (self _SRUMLookupId) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "srum_lookup_id",
-		Doc:     "Lookup a SRUM id.",
-		ArgType: type_map.AddType(scope, &_SRUMLookupIdArgs{}),
+		Name:     "srum_lookup_id",
+		Doc:      "Lookup a SRUM id.",
+		ArgType:  type_map.AddType(scope, &_SRUMLookupIdArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

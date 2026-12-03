@@ -18,9 +18,10 @@ type _AndFunction struct{}
 
 func (self _AndFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "bit_and",
-		Doc:     "Returns a bitwise AND operation between two integers.",
-		ArgType: type_map.AddType(scope, &_AndFunctionArgs{}),
+		Name:     "bit_and",
+		Doc:      "Returns a bitwise AND operation between two integers.",
+		ArgType:  type_map.AddType(scope, &_AndFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -48,9 +49,10 @@ type _OrFunction struct{}
 
 func (self _OrFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "bit_or",
-		Doc:     "Returns a bitwise OR operation between two integers.",
-		ArgType: type_map.AddType(scope, &_OrFunctionArgs{}),
+		Name:     "bit_or",
+		Doc:      "Returns a bitwise OR operation between two integers.",
+		ArgType:  type_map.AddType(scope, &_OrFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -77,9 +79,10 @@ type _NotFunction struct{}
 
 func (self _NotFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "bit_not",
-		Doc:     "Returns a bitwise NOT operation on an integer.",
-		ArgType: type_map.AddType(scope, &_NotFunctionArgs{}),
+		Name:     "bit_not",
+		Doc:      "Returns a bitwise NOT operation on an integer.",
+		ArgType:  type_map.AddType(scope, &_NotFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -107,9 +110,10 @@ type _XORFunction struct{}
 
 func (self _XORFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "bit_xor",
-		Doc:     "Returns a bitwise XOR operation on an integer.",
-		ArgType: type_map.AddType(scope, &_XORFunctionArgs{}),
+		Name:     "bit_xor",
+		Doc:      "Returns a bitwise XOR operation on an integer.",
+		ArgType:  type_map.AddType(scope, &_XORFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

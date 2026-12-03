@@ -19,9 +19,10 @@ type _MapFunction struct{}
 
 func (self _MapFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "map",
-		Doc:     "Apply a map on a list of items.",
-		ArgType: type_map.AddType(scope, &_MapFunctionArgs{}),
+		Name:     "map",
+		Doc:      "Apply a map on a list of items.",
+		ArgType:  type_map.AddType(scope, &_MapFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

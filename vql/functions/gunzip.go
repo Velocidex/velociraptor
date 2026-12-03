@@ -76,10 +76,11 @@ func (self *Gunzip) Call(ctx context.Context,
 
 func (self Gunzip) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "gunzip",
-		Doc:     "Uncompress a gzip-compressed block of data.",
-		ArgType: type_map.AddType(scope, &GunzipArgs{}),
-		Version: 2,
+		Name:     "gunzip",
+		Doc:      "Uncompress a gzip-compressed block of data.",
+		ArgType:  type_map.AddType(scope, &GunzipArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

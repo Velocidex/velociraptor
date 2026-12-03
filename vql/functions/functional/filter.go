@@ -54,9 +54,10 @@ func (self *FilterFunction) Call(ctx context.Context,
 
 func (self FilterFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "filter",
-		Doc:     "Filters a strings array by regex.",
-		ArgType: type_map.AddType(scope, &FilterFunctionArgs{}),
+		Name:     "filter",
+		Doc:      "Filters a strings array by regex.",
+		ArgType:  type_map.AddType(scope, &FilterFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

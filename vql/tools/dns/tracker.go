@@ -122,9 +122,10 @@ func (self CacheDNS) Call(ctx context.Context,
 
 func (self *CacheDNS) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "cache_dns",
-		Doc:     "Add a DNS record to the cache..",
-		ArgType: type_map.AddType(scope, &CacheDNSArgs{}),
+		Name:     "cache_dns",
+		Doc:      "Add a DNS record to the cache..",
+		ArgType:  type_map.AddType(scope, &CacheDNSArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

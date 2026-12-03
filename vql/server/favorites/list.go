@@ -75,8 +75,9 @@ func (self ListFavoritesPlugin) Call(
 func (self ListFavoritesPlugin) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: "favorites_list",
-		Doc:  "List all user's favorites.",
+		Name:     "favorites_list",
+		Doc:      "List all user's favorites.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

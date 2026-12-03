@@ -72,9 +72,10 @@ func rot13(in []byte) []byte {
 
 func (self Rot13) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "rot13",
-		Doc:     "Apply rot13 deobfuscation to the string.",
-		ArgType: type_map.AddType(scope, &Rot13Args{}),
+		Name:     "rot13",
+		Doc:      "Apply rot13 deobfuscation to the string.",
+		ArgType:  type_map.AddType(scope, &Rot13Args{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

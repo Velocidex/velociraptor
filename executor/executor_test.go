@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -294,8 +295,11 @@ func (self *ExecutorTestSuite) TestRowLimitCancellation() {
 		stats.FlowStats.QueryStatus[0].Status)
 	assert.Contains(self.T(), stats.FlowStats.QueryStatus[0].ErrorMessage,
 		"Rows 11 exceeded limit 10 for flow")
-	assert.Contains(self.T(), getLogMessages(received_messages),
-		"Cancelled all in-flight queries")
+
+	vtesting.WaitUntil(time.Second*5, self.T(), func() bool {
+		return strings.Contains(getLogMessages(received_messages),
+			"Cancelled all in-flight queries")
+	})
 }
 
 // Test the total result row count is accurate

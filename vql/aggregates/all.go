@@ -21,9 +21,10 @@ type _AllFunction struct{}
 
 func (self _AllFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "all",
-		Doc:     "Returns TRUE if all items are true.",
-		ArgType: type_map.AddType(scope, _AllFunctionArgs{}),
+		Name:     "all",
+		Doc:      "Returns TRUE if all items are true.",
+		ArgType:  type_map.AddType(scope, _AllFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

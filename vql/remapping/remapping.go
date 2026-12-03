@@ -109,9 +109,10 @@ func (self RemappingFunc) Call(ctx context.Context,
 
 func (self RemappingFunc) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "remap",
-		Doc:     "Apply a remapping configuration to the root scope.",
-		ArgType: type_map.AddType(scope, &RemappingArgs{}),
+		Name:     "remap",
+		Doc:      "Apply a remapping configuration to the root scope.",
+		ArgType:  type_map.AddType(scope, &RemappingArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

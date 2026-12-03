@@ -92,9 +92,10 @@ func (self LRUFunction) GetMembers(
 
 func (self LRUFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "lru",
-		Doc:     "Creates an LRU object",
-		ArgType: type_map.AddType(scope, &LRUFunctionArgs{}),
+		Name:     "lru",
+		Doc:      "Creates an LRU object",
+		ArgType:  type_map.AddType(scope, &LRUFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

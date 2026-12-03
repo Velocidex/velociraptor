@@ -16,9 +16,10 @@ type _AnyFunction struct{}
 func (self _AnyFunction) Info(scope vfilter.Scope,
 	type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "any",
-		Doc:     "Returns TRUE if any items are true.",
-		ArgType: type_map.AddType(scope, _AllFunctionArgs{}),
+		Name:     "any",
+		Doc:      "Returns TRUE if any items are true.",
+		ArgType:  type_map.AddType(scope, _AllFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

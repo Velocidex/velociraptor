@@ -221,9 +221,10 @@ func (self *FileStore) Call(ctx context.Context,
 
 func (self FileStore) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "file_store",
-		Doc:     "Resolves file store paths into full filesystem paths. ",
-		ArgType: type_map.AddType(scope, &FileStoreArgs{}),
+		Name:     "file_store",
+		Doc:      "Resolves file store paths into full filesystem paths. ",
+		ArgType:  type_map.AddType(scope, &FileStoreArgs{}),
+		Metadata: vql.VQLMetadata().Build(),
 	}
 }
 

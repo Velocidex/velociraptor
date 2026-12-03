@@ -96,9 +96,10 @@ func (self ItemsPlugin) Call(
 
 func (self ItemsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "items",
-		Doc:     "Enumerate all members of the item (similar to Pythons items() method.",
-		ArgType: type_map.AddType(scope, &ItemsPluginArgs{}),
+		Name:     "items",
+		Doc:      "Enumerate all members of the item (similar to Pythons items() method.",
+		ArgType:  type_map.AddType(scope, &ItemsPluginArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

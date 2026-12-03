@@ -157,10 +157,11 @@ func (self *SemverFunction) Call(ctx context.Context, scope vfilter.Scope,
 
 func (self SemverFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "semver",
-		Doc:     "Parse a semantic version string.",
-		ArgType: type_map.AddType(scope, &SemverArgs{}),
-		Version: 1,
+		Name:     "semver",
+		Doc:      "Parse a semantic version string.",
+		ArgType:  type_map.AddType(scope, &SemverArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  1,
 	}
 }
 

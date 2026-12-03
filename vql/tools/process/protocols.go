@@ -17,8 +17,9 @@ type ProcessTrackerUpdater struct{}
 
 func (self ProcessTrackerUpdater) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: "process_tracker_updates",
-		Doc:  "Get the process tracker update events from the global process tracker.",
+		Name:     "process_tracker_updates",
+		Doc:      "Get the process tracker update events from the global process tracker.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

@@ -143,10 +143,11 @@ func (self PathSpecFunction) Call(ctx context.Context,
 
 func (self PathSpecFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "pathspec",
-		Doc:     "Create a structured path spec to pass to certain accessors.",
-		ArgType: type_map.AddType(scope, &PathSpecArgs{}),
-		Version: 2,
+		Name:     "pathspec",
+		Doc:      "Create a structured path spec to pass to certain accessors.",
+		ArgType:  type_map.AddType(scope, &PathSpecArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

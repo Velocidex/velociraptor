@@ -658,10 +658,11 @@ func (self _InstallProcessTracker) Call(ctx context.Context,
 
 func (self *_InstallProcessTracker) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "process_tracker",
-		Doc:     "Install a global process tracker.",
-		ArgType: type_map.AddType(scope, &_InstallProcessTrackerArgs{}),
-		Version: 2,
+		Name:     "process_tracker",
+		Doc:      "Install a global process tracker.",
+		ArgType:  type_map.AddType(scope, &_InstallProcessTrackerArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 

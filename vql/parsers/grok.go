@@ -22,9 +22,10 @@ type GrokParseFunction struct{}
 
 func (self GrokParseFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "grok",
-		Doc:     "Parse a string using a Grok expression.",
-		ArgType: type_map.AddType(scope, &GrokParseFunctionArgs{}),
+		Name:     "grok",
+		Doc:      "Parse a string using a Grok expression.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		ArgType:  type_map.AddType(scope, &GrokParseFunctionArgs{}),
 	}
 }
 

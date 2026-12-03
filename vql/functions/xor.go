@@ -65,9 +65,10 @@ func xorbytes(data, key []byte) (output []byte) {
 
 func (self Xor) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "xor",
-		Doc:     "Apply xor to the string and key.",
-		ArgType: type_map.AddType(scope, &XorArgs{}),
+		Name:     "xor",
+		Doc:      "Apply xor to the string and key.",
+		ArgType:  type_map.AddType(scope, &XorArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

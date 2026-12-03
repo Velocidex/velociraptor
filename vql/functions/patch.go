@@ -22,9 +22,10 @@ type PatchFunction struct{}
 
 func (self PatchFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:    "patch",
-		Doc:     "Patch a JSON object with a JSON patch.",
-		ArgType: type_map.AddType(scope, PatchFunctionArgs{}),
+		Name:     "patch",
+		Doc:      "Patch a JSON object with a JSON patch.",
+		ArgType:  type_map.AddType(scope, PatchFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

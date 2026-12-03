@@ -254,7 +254,8 @@ func (self _ParseStringWithRegexFunction) Info(scope vfilter.Scope, type_map *vf
 		Name: "parse_string_with_regex",
 		Doc: "Parse a string with a set of regex and extract fields. Returns " +
 			"a dict with fields populated from all regex capture variables.",
-		ArgType: type_map.AddType(scope, &_ParseStringWithRegexFunctionArgs{}),
+		ArgType:  type_map.AddType(scope, &_ParseStringWithRegexFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
@@ -320,8 +321,9 @@ func (self _RegexReplace) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *
 		Name: "regex_replace",
 		Doc: "Search and replace a string with a regexp. " +
 			"Note you can use $1 to replace the capture string.",
-		ArgType: type_map.AddType(scope, &_RegexReplaceArg{}),
-		Version: 2,
+		ArgType:  type_map.AddType(scope, &_RegexReplaceArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Version:  2,
 	}
 }
 
@@ -397,7 +399,8 @@ func (self _RegexMap) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfil
 		Name: "regex_transform",
 		Doc: "Search and replace a string with multiple regex. " +
 			"Note you can use $1 to replace the capture string.",
-		ArgType: type_map.AddType(scope, &_RegexMapArg{}),
+		ArgType:  type_map.AddType(scope, &_RegexMapArg{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

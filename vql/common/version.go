@@ -18,9 +18,10 @@ type GetVersion struct{}
 
 func (self GetVersion) Info(scope types.Scope, type_map *types.TypeMap) *types.FunctionInfo {
 	return &types.FunctionInfo{
-		Name:    "version",
-		Doc:     "Gets the version of a VQL plugin or function.",
-		ArgType: type_map.AddType(scope, &GetVersionArgs{}),
+		Name:     "version",
+		Doc:      "Gets the version of a VQL plugin or function.",
+		ArgType:  type_map.AddType(scope, &GetVersionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

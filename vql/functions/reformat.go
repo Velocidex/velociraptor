@@ -73,7 +73,8 @@ func (self ReformatFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap
 		Doc: `Reformat VQL
 
 This function will reformat the artifact provided and return the reformatted content.`,
-		ArgType: type_map.AddType(scope, &ReformatFunctionArgs{}),
+		ArgType:  type_map.AddType(scope, &ReformatFunctionArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 
