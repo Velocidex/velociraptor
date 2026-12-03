@@ -7,6 +7,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/acls"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -14,16 +15,6 @@ import (
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
 )
-
-func canEditNotebook(
-	scope vfilter.Scope,
-	notebook_manager services.NotebookManager,
-	notebook *api_proto.NotebookMetadata,
-	principal string,
-) bool {
-	return notebook_manager.CheckNotebookAccess(notebook, principal) ||
-		vql_subsystem.CheckAccess(scope, acls.SERVER_ADMIN) == nil
-}
 
 type UpdateNotebookCellFunctionArgs struct {
 	NotebookId string `vfilter:"required,field=notebook_id,doc=The id of the notebook to update"`
@@ -65,32 +56,19 @@ func (self UpdateNotebookCellFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
-	notebook_manager, err := services.GetNotebookManager(config_obj)
-	if err != nil {
-		scope.Log("notebook_update_cell: %v", err)
-		return vfilter.Null{}
-	}
-
-	notebook, err := notebook_manager.GetNotebook(
-		ctx, arg.NotebookId, services.DO_NOT_INCLUDE_UPLOADS)
-	if err != nil {
-		scope.Log("notebook_update_cell: %v", err)
-		return vfilter.Null{}
-	}
-
-	principal := vql_subsystem.GetPrincipal(scope)
-	if !canEditNotebook(scope, notebook_manager, notebook, principal) {
-		scope.Log("notebook_update_cell: Notebook is not shared with user.")
-		return vfilter.Null{}
-	}
-
 	if arg.Delete {
-		res, err := self.deleteCell(ctx, notebook_manager, notebook, arg.CellId)
+		res, err := self.deleteCell(ctx, config_obj, scope, arg.NotebookId, arg.CellId)
 		if err != nil {
 			scope.Log("notebook_update_cell: %v", err)
 			return vfilter.Null{}
 		}
 		return res
+	}
+
+	notebook_manager, err := services.GetNotebookManager(config_obj)
+	if err != nil {
+		scope.Log("notebook_update_cell: %v", err)
+		return vfilter.Null{}
 	}
 
 	request := &api_proto.NotebookCellRequest{
@@ -101,6 +79,8 @@ func (self UpdateNotebookCellFunction) Call(ctx context.Context,
 		Type:       arg.Type,
 	}
 
+	principal := vql_subsystem.GetPrincipal(scope)
+	var notebook *api_proto.NotebookMetadata
 	// Create a new cell
 	if arg.CellId == "" {
 		notebook, err = notebook_manager.NewNotebookCell(ctx,
@@ -114,6 +94,13 @@ func (self UpdateNotebookCellFunction) Call(ctx context.Context,
 
 		// Update an existing cell
 	} else {
+		notebook, err = notebook_manager.GetNotebook(
+			ctx, arg.NotebookId, services.DO_NOT_INCLUDE_UPLOADS)
+		if err != nil {
+			scope.Log("notebook_update_cell: %v", err)
+			return vfilter.Null{}
+		}
+
 		_, err = notebook_manager.UpdateNotebookCell(
 			ctx, notebook, principal, request)
 		if err != nil {
@@ -155,10 +142,22 @@ func (self UpdateNotebookCellFunction) Call(ctx context.Context,
 
 func (self UpdateNotebookCellFunction) deleteCell(
 	ctx context.Context,
-	notebook_manager services.NotebookManager,
-	notebook *api_proto.NotebookMetadata,
-	cell_id string,
+	config_obj *config_proto.Config,
+	scope vfilter.Scope,
+	notebook_id, cell_id string,
 ) (*api_proto.NotebookMetadata, error) {
+
+	notebook_manager, err := services.GetNotebookManager(config_obj)
+	if err != nil {
+		return nil, err
+	}
+
+	notebook, err := notebook_manager.GetNotebook(
+		ctx, notebook_id, services.DO_NOT_INCLUDE_UPLOADS)
+	if err != nil {
+		return nil, err
+	}
+
 	var new_cells []*api_proto.NotebookCell
 	for _, c := range notebook.CellMetadata {
 		if c.CellId != cell_id {
@@ -168,6 +167,7 @@ func (self UpdateNotebookCellFunction) deleteCell(
 
 	notebook.CellMetadata = new_cells
 	return notebook, notebook_manager.UpdateNotebook(ctx, notebook)
+
 }
 
 func (self UpdateNotebookCellFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
@@ -236,12 +236,6 @@ func (self UpdateNotebookFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
-	principal := vql_subsystem.GetPrincipal(scope)
-	if !canEditNotebook(scope, notebook_manager, notebook, principal) {
-		scope.Log("notebook_update: Notebook is not shared with user.")
-		return vfilter.Null{}
-	}
-
 	_, pres = args.Get("description")
 	if pres {
 		notebook.Description = arg.Description
@@ -281,6 +275,7 @@ func (self UpdateNotebookFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
+	principal := vql_subsystem.GetPrincipal(scope)
 	err = services.LogAudit(ctx,
 		config_obj, principal, "UpdateNotebookCell",
 		ordereddict.NewDict().
