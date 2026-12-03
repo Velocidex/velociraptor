@@ -1,0 +1,17 @@
+{
+ "Follows redirects by default": {
+  "Response": 200,
+  "Location": "",
+  "Content": "redirect target"
+ },
+ "disable_redirects returns the first response": {
+  "Response": 302,
+  "Location": "/target",
+  "Content": "\u003ca href=\"/target\"\u003eFound\u003c/a\u003e.\n\n"
+ },
+ "Default after disable_redirects still follows": {
+  "Response": 200,
+  "Location": "",
+  "Content": "redirect target"
+ }
+}
