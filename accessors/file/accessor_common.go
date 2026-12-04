@@ -193,6 +193,7 @@ func (self OSFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 		Name:        "file",
 		Description: `Access files using the operating system's API. Does not allow access to raw devices.`,
 		Permissions: []acls.ACL_PERMISSION{acls.FILESYSTEM_READ},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

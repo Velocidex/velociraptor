@@ -178,6 +178,7 @@ func (self ProcessAccessor) Describe() *accessors.AccessorDescriptor {
 		Name:        "process",
 		Description: `Access process memory like a file. The Path is taken in the form "/<pid>", i.e. the pid appears as the top level file.`,
 		Permissions: []acls.ACL_PERMISSION{acls.MACHINE_STATE},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

@@ -389,6 +389,7 @@ func (self RegFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "registry",
 		Description: `Access the registery like a filesystem using the OS APIs.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

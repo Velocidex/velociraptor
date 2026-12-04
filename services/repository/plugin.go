@@ -51,8 +51,9 @@ func (self *ArtifactRepositoryPlugin) Name() string {
 func (self *ArtifactRepositoryPlugin) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name: self.Name(),
-		Doc:  "A pseudo plugin for accessing the artifacts repository from VQL.",
+		Name:     self.Name(),
+		Doc:      "A pseudo plugin for accessing the artifacts repository from VQL.",
+		Metadata: vql_subsystem.VQLMetadata().Build(),
 	}
 }
 

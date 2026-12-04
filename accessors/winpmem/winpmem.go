@@ -140,6 +140,7 @@ func (self WinpmemAccessor) Describe() *accessors.AccessorDescriptor {
 		Name:        "winpmem",
 		Description: `Access physical memory like a file. Any filename will result in a sparse view of physical memory.`,
 		Permissions: []acls.ACL_PERMISSION{acls.MACHINE_STATE},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

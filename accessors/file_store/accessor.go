@@ -59,6 +59,7 @@ This accessor expands sparse files. Reading from a sparse region will result in 
 		// All users can read anything from the file_store via the GUI
 		// anyway. See api.vfsFileDownloadHandler
 		Permissions: []acls.ACL_PERMISSION{acls.READ_RESULTS},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 
@@ -82,6 +83,7 @@ Many VQL plugins produce references to files stored on the server. This accessor
 		// All users can read anything from the file_store via the GUI
 		// anyway. See api.vfsFileDownloadHandler
 		Permissions: []acls.ACL_PERMISSION{acls.READ_RESULTS},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

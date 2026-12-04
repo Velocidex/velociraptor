@@ -231,7 +231,7 @@ func (self TraceFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *
 	return &vfilter.FunctionInfo{
 		Name:     "trace",
 		Doc:      "Upload a trace file.",
-		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.ORG_ADMIN).Build(),
 		Version:  1,
 	}
 }
