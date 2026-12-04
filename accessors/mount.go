@@ -212,7 +212,9 @@ func (self *MountFileSystemAccessor) getDelegateNode(os_path *OSPath) (
 }
 
 func (self MountFileSystemAccessor) Describe() *AccessorDescriptor {
-	return &AccessorDescriptor{}
+	return &AccessorDescriptor{
+		CallSite: NewCallSite(),
+	}
 }
 
 func (self *MountFileSystemAccessor) New(scope vfilter.Scope) (FileSystemAccessor, error) {

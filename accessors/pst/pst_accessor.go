@@ -53,6 +53,7 @@ The OSPath used is structured in the form:
 }
 `,
 		Permissions: []acls.ACL_PERMISSION{acls.FILESYSTEM_READ},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

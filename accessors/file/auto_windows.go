@@ -151,6 +151,7 @@ func (self AutoFilesystemAccessor) Describe() *accessors.AccessorDescriptor {
 On Windows, we fallback to ntfs accessor if the file is not readable or locked.
 `,
 		Permissions: []acls.ACL_PERMISSION{acls.FILESYSTEM_READ},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

@@ -59,6 +59,7 @@ func (self RawS3SystemAccessor) Describe() *accessors.AccessorDescriptor {
 		Permissions: []acls.ACL_PERMISSION{acls.NETWORK},
 		ScopeVar:    constants.S3_CREDENTIALS,
 		ArgType:     S3AcccessorArgs{},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

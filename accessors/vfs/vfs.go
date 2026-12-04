@@ -72,6 +72,7 @@ func (self VFSFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 		Name:        "vfs",
 		Description: `Access client's VFS filesystem on the server.`,
 		Permissions: []acls.ACL_PERMISSION{acls.READ_RESULTS},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

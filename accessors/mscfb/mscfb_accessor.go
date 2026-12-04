@@ -98,6 +98,7 @@ func (self MscfbFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "mscfb",
 		Description: `Parse a MSCFB file as an archive.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

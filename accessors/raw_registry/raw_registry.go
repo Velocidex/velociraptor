@@ -351,6 +351,7 @@ func (self RawRegFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "raw_reg",
 		Description: `Access keys and values by parsing the raw registry hive. Path is a pathspec having delegate opening the raw registry hive.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 
