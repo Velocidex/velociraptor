@@ -74,6 +74,17 @@ func (self *Indexer) SearchClientsChan(
 		custom_verbs = config_obj.Defaults.IndexedClientMetadata
 	}
 
+	// Compound queries combine several terms with AND, OR and NOT.
+	compound_query, err := parseCompoundQuery(search_term, custom_verbs)
+	if err != nil {
+		return nil, err
+	}
+
+	if compound_query != nil {
+		return self.searchCompoundChan(
+			ctx, scope, config_obj, compound_query, principal)
+	}
+
 	operator, term := splitIntoOperatorAndTerms(search_term)
 	switch operator {
 	case "label":
