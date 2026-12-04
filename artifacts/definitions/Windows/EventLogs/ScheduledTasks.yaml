@@ -176,7 +176,7 @@ sources:
                         else= False)
                     AND TaskAction =~ TaskActionRegex
                     AND NOT if(condition= TaskActionWhitelist,
-                        then= TaskName =~ TaskActionWhitelist,
+                        then= TaskAction =~ TaskActionWhitelist,
                         else= False)
                     AND UserName =~ UserNameRegex
                     AND format(format='%v %v %v %v', args=[
