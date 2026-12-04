@@ -29,6 +29,8 @@ import (
 	"www.velocidex.com/golang/velociraptor/actions"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/json"
@@ -1458,6 +1460,88 @@ sources:
 
 	// Specifying MaxRows in the request overrides the setting.
 	assert.Equal(self.T(), request.MaxRows, uint64(100))
+}
+
+func (self *LauncherTestSuite) TestDefaultCollectionLimits() {
+	t := self.T()
+
+	artifact_definitions := []string{`
+name: Test.Artifact.Timeout
+resources:
+  timeout: 5
+sources:
+- query: |
+    SELECT * FROM scope()
+`, `
+name: Test.Artifact.NoResources
+sources:
+- query: |
+    SELECT * FROM scope()
+`}
+
+	manager, _ := services.GetRepositoryManager(self.ConfigObj)
+	repository := manager.NewRepository()
+	for _, definition := range artifact_definitions {
+		_, err := repository.LoadYaml(definition,
+			services.ArtifactOptions{
+				ValidateArtifact:  true,
+				ArtifactIsBuiltIn: true})
+		assert.NoError(t, err)
+	}
+
+	self.ConfigObj.Frontend.Resources = &config_proto.FrontendResourceControl{
+		DefaultMaxUploadBytes:    32 * 1024 * 1024 * 1024,
+		DefaultCollectionTimeout: 21600,
+	}
+
+	launcher, err := services.GetLauncher(self.ConfigObj)
+	assert.NoError(t, err)
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(t, err)
+
+	client_id := fmt.Sprintf("C.%d", utils.GetId())
+	self.CreateClient(client_id)
+
+	schedule := func(
+		request *flows_proto.ArtifactCollectorArgs) *crypto_proto.FlowRequest {
+		request.ClientId = client_id
+		request.Creator = "admin"
+		request.Artifacts = []string{
+			"Test.Artifact.Timeout", "Test.Artifact.NoResources"}
+
+		_, err := launcher.ScheduleArtifactCollection(
+			self.Ctx, self.ConfigObj, acl_managers.NullACLManager{},
+			repository, request, utils.SyncCompleter)
+		assert.NoError(t, err)
+
+		tasks, err := client_info_manager.GetClientTasks(self.Ctx, client_id)
+		assert.NoError(t, err)
+		for _, task := range tasks {
+			if task.FlowRequest != nil {
+				return task.FlowRequest
+			}
+		}
+		t.Fatalf("No flow request was queued for %v", client_id)
+		return nil
+	}
+
+	// Nothing set on the request: the configured defaults apply, but
+	// an artifact's own timeout still wins.
+	flow_request := schedule(&flows_proto.ArtifactCollectorArgs{})
+	assert.Equal(t, uint64(32*1024*1024*1024), flow_request.MaxUploadBytes)
+	assert.Equal(t, 2, len(flow_request.VQLClientActions))
+	assert.Equal(t, uint64(5), flow_request.VQLClientActions[0].Timeout)
+	assert.Equal(t, uint64(21600), flow_request.VQLClientActions[1].Timeout)
+
+	// Limits set on the request override the defaults.
+	flow_request = schedule(&flows_proto.ArtifactCollectorArgs{
+		MaxUploadBytes: 1000,
+		Timeout:        20,
+	})
+	assert.Equal(t, uint64(1000), flow_request.MaxUploadBytes)
+	assert.Equal(t, uint64(20), flow_request.VQLClientActions[0].Timeout)
+	assert.Equal(t, uint64(20), flow_request.VQLClientActions[1].Timeout)
 }
 
 func (self *LauncherTestSuite) TestMaxWait() {
