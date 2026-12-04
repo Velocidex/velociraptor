@@ -14,6 +14,12 @@ import { HotKeys, ObserveKeys } from "react-hotkeys";
 import DateTimePicker from '../widgets/datetime.jsx';
 import EstimateHunt from './estimate.jsx';
 import LabelForm from '../utils/labels.jsx';
+import RegEx from '../forms/regex.jsx';
+import {
+    makeHuntCondition,
+    setParametersFromCondition,
+    MetadataConditionForm,
+} from './conditions.jsx';
 import api from '../core/api-service.jsx';
 import NewCollectionConfigParameters from '../flows/new-collections-parameters.jsx';
 import { OrgSelectorForm } from './orgs.jsx';
@@ -94,6 +100,9 @@ class NewHuntConfigureHunt extends React.Component {
         let tag_defaults = _.map(this.props.parameters.tags,
                              x=>{return {value: x, label: x};});
 
+        // Show every include condition so they can be used together.
+        let combined = this.props.parameters.include_condition === "combined";
+
         return (
             <>
               <Modal.Header closeButton>
@@ -159,10 +168,11 @@ class NewHuntConfigureHunt extends React.Component {
                           <option label={T("Run everywhere")} value="">{T("Run everywhere")}</option>
                           <option label={T("Match by label")} value="labels">{T("Match by label")}</option>
                           <option label={T("Operating System")} value="os">{T("Operating System")}</option>
+                          <option label={T("Match all conditions")} value="combined">{T("Match all conditions")}</option>
                         </Form.Control>
                     </Col>
                   </Form.Group>
-                  { this.props.parameters.include_condition === "os" &&
+                  { (this.props.parameters.include_condition === "os" || combined) &&
                     <Form.Group as={Row}>
                       <Form.Label column sm="3">{T("Operating System Included")}</Form.Label>
                       <Col sm="8">
@@ -181,13 +191,37 @@ class NewHuntConfigureHunt extends React.Component {
                     </Form.Group>
                   }
 
-                  { this.props.parameters.include_condition === "labels" &&
+                  { (this.props.parameters.include_condition === "labels" || combined) &&
                     <Form.Group as={Row}>
                       <Form.Label column sm="3">{T("Include Labels")}</Form.Label>
                       <Col sm="8">
                         <LabelForm
                           value={this.props.parameters.include_labels}
                           onChange={(value) => this.setParam("include_labels", value)}
+                        />
+                      </Col>
+                    </Form.Group>
+                  }
+
+                  { combined &&
+                    <Form.Group as={Row}>
+                      <Form.Label column sm="3">{T("Include Hostname")}</Form.Label>
+                      <Col sm="8">
+                        <RegEx
+                          value={this.props.parameters.include_hostname}
+                          setValue={(value) => this.setParam("include_hostname", value)}
+                        />
+                      </Col>
+                    </Form.Group>
+                  }
+
+                  { combined &&
+                    <Form.Group as={Row}>
+                      <Form.Label column sm="3">{T("Include Metadata")}</Form.Label>
+                      <Col sm="8">
+                        <MetadataConditionForm
+                          value={this.props.parameters.include_metadata}
+                          onChange={(value) => this.setParam("include_metadata", value)}
                         />
                       </Col>
                     </Form.Group>
@@ -277,6 +311,8 @@ export default class NewHuntWizard extends React.Component {
             include_condition: "",
             include_labels: [],
             include_os: "ALL", // Default selector
+            include_hostname: "",
+            include_metadata: [],
             exclude_condition: "",
             excluded_labels: [],
         },
@@ -342,25 +378,8 @@ export default class NewHuntWizard extends React.Component {
                 hunt_parameters: this.state.hunt_parameters,
             };
 
-            let labels = hunt.condition && hunt.condition.labels &&
-                hunt.condition.labels.label;
-            if (!_.isEmpty(labels)) {
-                state.hunt_parameters.include_labels = labels;
-                state.hunt_parameters.include_condition = "labels";
-            }
-
-            let os = hunt.condition && hunt.condition.os &&
-                hunt.condition.os.os;
-            if (!_.isEmpty(os)) {
-                state.hunt_parameters.include_os = os;
-                state.hunt_parameters.include_condition = "os";
-            }
-
-            let excluded = hunt.condition && hunt.condition.excluded_labels &&
-                hunt.condition.excluded_labels.labels;
-            if (!_.isEmpty(excluded)) {
-                state.hunt_parameters.excluded_labels = excluded;
-            }
+            setParametersFromCondition(
+                state.hunt_parameters, hunt.condition);
             state.hunt_parameters.description = hunt.hunt_description;
             state.hunt_parameters.tags = hunt.tags || [];
             state.hunt_parameters.expires = FormatRFC3339(expiry, timezone);
@@ -466,12 +485,12 @@ export default class NewHuntWizard extends React.Component {
             request.max_upload_bytes = this.state.resources.max_mbytes * 1024 * 1024;
         }
 
+        let hunt_parameters = this.state.hunt_parameters;
         let result = {
             start_request: request,
-            condition: {},
+            condition: makeHuntCondition(hunt_parameters),
         };
 
-        let hunt_parameters = this.state.hunt_parameters;
         if (hunt_parameters.expires) {
             // hunt_parameters.expires is an RFC3339 string but we
             // expect microseconds here.
@@ -479,18 +498,6 @@ export default class NewHuntWizard extends React.Component {
             if (_.isDate(ts)) {
                 result.expires = ts.getTime() * 1000;
             }
-        }
-
-        if (hunt_parameters.include_condition === "labels") {
-            result.condition.labels = {"label": hunt_parameters.include_labels};
-        }
-        if (hunt_parameters.include_condition === "os" &&
-            hunt_parameters.include_os !== "ALL") {
-            result.condition.os = {"os": hunt_parameters.include_os};
-        }
-
-        if (hunt_parameters.exclude_condition === "labels") {
-            result.condition.excluded_labels = {label: hunt_parameters.excluded_labels};
         }
 
         if (hunt_parameters.description) {

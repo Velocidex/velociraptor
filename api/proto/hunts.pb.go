@@ -128,7 +128,7 @@ func (x Hunt_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Hunt_State.Descriptor instead.
 func (Hunt_State) EnumDescriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{4, 0}
+	return file_hunts_proto_rawDescGZIP(), []int{5, 0}
 }
 
 type HuntLabelCondition struct {
@@ -219,21 +219,79 @@ func (x *HuntOsCondition) GetOs() HuntOsCondition_OS {
 	return HuntOsCondition_ALL
 }
 
+type HuntMetadataCondition struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// A case insensitive regular expression. A client that does not
+	// have the key is matched as if the value was empty.
+	Regex         string `protobuf:"bytes,2,opt,name=regex,proto3" json:"regex,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HuntMetadataCondition) Reset() {
+	*x = HuntMetadataCondition{}
+	mi := &file_hunts_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HuntMetadataCondition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HuntMetadataCondition) ProtoMessage() {}
+
+func (x *HuntMetadataCondition) ProtoReflect() protoreflect.Message {
+	mi := &file_hunts_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HuntMetadataCondition.ProtoReflect.Descriptor instead.
+func (*HuntMetadataCondition) Descriptor() ([]byte, []int) {
+	return file_hunts_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *HuntMetadataCondition) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *HuntMetadataCondition) GetRegex() string {
+	if x != nil {
+		return x.Regex
+	}
+	return ""
+}
+
+// A client must satisfy every condition that is set.
 type HuntCondition struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ExcludedLabels *HuntLabelCondition    `protobuf:"bytes,4,opt,name=excluded_labels,json=excludedLabels,proto3" json:"excluded_labels,omitempty"`
-	// Types that are valid to be assigned to UnionField:
-	//
-	//	*HuntCondition_Labels
-	//	*HuntCondition_Os
-	UnionField    isHuntCondition_UnionField `protobuf_oneof:"union_field"`
+	// The client must have at least one of these labels.
+	Labels *HuntLabelCondition `protobuf:"bytes,2,opt,name=labels,proto3" json:"labels,omitempty"`
+	Os     *HuntOsCondition    `protobuf:"bytes,3,opt,name=os,proto3" json:"os,omitempty"`
+	// A case insensitive regular expression matched against the
+	// hostname and the FQDN of the client.
+	HostnameRegex string `protobuf:"bytes,5,opt,name=hostname_regex,json=hostnameRegex,proto3" json:"hostname_regex,omitempty"`
+	// Each entry must match the client's metadata.
+	Metadata      []*HuntMetadataCondition `protobuf:"bytes,6,rep,name=metadata,proto3" json:"metadata,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HuntCondition) Reset() {
 	*x = HuntCondition{}
-	mi := &file_hunts_proto_msgTypes[2]
+	mi := &file_hunts_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -245,7 +303,7 @@ func (x *HuntCondition) String() string {
 func (*HuntCondition) ProtoMessage() {}
 
 func (x *HuntCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[2]
+	mi := &file_hunts_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -258,7 +316,7 @@ func (x *HuntCondition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HuntCondition.ProtoReflect.Descriptor instead.
 func (*HuntCondition) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{2}
+	return file_hunts_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *HuntCondition) GetExcludedLabels() *HuntLabelCondition {
@@ -268,46 +326,33 @@ func (x *HuntCondition) GetExcludedLabels() *HuntLabelCondition {
 	return nil
 }
 
-func (x *HuntCondition) GetUnionField() isHuntCondition_UnionField {
-	if x != nil {
-		return x.UnionField
-	}
-	return nil
-}
-
 func (x *HuntCondition) GetLabels() *HuntLabelCondition {
 	if x != nil {
-		if x, ok := x.UnionField.(*HuntCondition_Labels); ok {
-			return x.Labels
-		}
+		return x.Labels
 	}
 	return nil
 }
 
 func (x *HuntCondition) GetOs() *HuntOsCondition {
 	if x != nil {
-		if x, ok := x.UnionField.(*HuntCondition_Os); ok {
-			return x.Os
-		}
+		return x.Os
 	}
 	return nil
 }
 
-type isHuntCondition_UnionField interface {
-	isHuntCondition_UnionField()
+func (x *HuntCondition) GetHostnameRegex() string {
+	if x != nil {
+		return x.HostnameRegex
+	}
+	return ""
 }
 
-type HuntCondition_Labels struct {
-	Labels *HuntLabelCondition `protobuf:"bytes,2,opt,name=labels,proto3,oneof"`
+func (x *HuntCondition) GetMetadata() []*HuntMetadataCondition {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
 }
-
-type HuntCondition_Os struct {
-	Os *HuntOsCondition `protobuf:"bytes,3,opt,name=os,proto3,oneof"`
-}
-
-func (*HuntCondition_Labels) isHuntCondition_UnionField() {}
-
-func (*HuntCondition_Os) isHuntCondition_UnionField() {}
 
 type HuntStats struct {
 	state                      protoimpl.MessageState `protogen:"open.v1"`
@@ -330,7 +375,7 @@ type HuntStats struct {
 
 func (x *HuntStats) Reset() {
 	*x = HuntStats{}
-	mi := &file_hunts_proto_msgTypes[3]
+	mi := &file_hunts_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -342,7 +387,7 @@ func (x *HuntStats) String() string {
 func (*HuntStats) ProtoMessage() {}
 
 func (x *HuntStats) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[3]
+	mi := &file_hunts_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -355,7 +400,7 @@ func (x *HuntStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HuntStats.ProtoReflect.Descriptor instead.
 func (*HuntStats) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{3}
+	return file_hunts_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *HuntStats) GetTotalClientsScheduled() uint64 {
@@ -454,7 +499,7 @@ type Hunt struct {
 
 func (x *Hunt) Reset() {
 	*x = Hunt{}
-	mi := &file_hunts_proto_msgTypes[4]
+	mi := &file_hunts_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +511,7 @@ func (x *Hunt) String() string {
 func (*Hunt) ProtoMessage() {}
 
 func (x *Hunt) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[4]
+	mi := &file_hunts_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +524,7 @@ func (x *Hunt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hunt.ProtoReflect.Descriptor instead.
 func (*Hunt) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{4}
+	return file_hunts_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Hunt) GetHuntId() string {
@@ -605,7 +650,7 @@ type HuntEstimateRequest struct {
 
 func (x *HuntEstimateRequest) Reset() {
 	*x = HuntEstimateRequest{}
-	mi := &file_hunts_proto_msgTypes[5]
+	mi := &file_hunts_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -617,7 +662,7 @@ func (x *HuntEstimateRequest) String() string {
 func (*HuntEstimateRequest) ProtoMessage() {}
 
 func (x *HuntEstimateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[5]
+	mi := &file_hunts_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -630,7 +675,7 @@ func (x *HuntEstimateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HuntEstimateRequest.ProtoReflect.Descriptor instead.
 func (*HuntEstimateRequest) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{5}
+	return file_hunts_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *HuntEstimateRequest) GetLastActive() uint64 {
@@ -661,7 +706,7 @@ type ListHuntsRequest struct {
 
 func (x *ListHuntsRequest) Reset() {
 	*x = ListHuntsRequest{}
-	mi := &file_hunts_proto_msgTypes[6]
+	mi := &file_hunts_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -673,7 +718,7 @@ func (x *ListHuntsRequest) String() string {
 func (*ListHuntsRequest) ProtoMessage() {}
 
 func (x *ListHuntsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[6]
+	mi := &file_hunts_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -686,7 +731,7 @@ func (x *ListHuntsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHuntsRequest.ProtoReflect.Descriptor instead.
 func (*ListHuntsRequest) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{6}
+	return file_hunts_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListHuntsRequest) GetOffset() uint64 {
@@ -734,7 +779,7 @@ type ListHuntsResponse struct {
 
 func (x *ListHuntsResponse) Reset() {
 	*x = ListHuntsResponse{}
-	mi := &file_hunts_proto_msgTypes[7]
+	mi := &file_hunts_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +791,7 @@ func (x *ListHuntsResponse) String() string {
 func (*ListHuntsResponse) ProtoMessage() {}
 
 func (x *ListHuntsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[7]
+	mi := &file_hunts_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +804,7 @@ func (x *ListHuntsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHuntsResponse.ProtoReflect.Descriptor instead.
 func (*ListHuntsResponse) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{7}
+	return file_hunts_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListHuntsResponse) GetTotal() int64 {
@@ -787,7 +832,7 @@ type GetHuntRequest struct {
 
 func (x *GetHuntRequest) Reset() {
 	*x = GetHuntRequest{}
-	mi := &file_hunts_proto_msgTypes[8]
+	mi := &file_hunts_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +844,7 @@ func (x *GetHuntRequest) String() string {
 func (*GetHuntRequest) ProtoMessage() {}
 
 func (x *GetHuntRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[8]
+	mi := &file_hunts_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +857,7 @@ func (x *GetHuntRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHuntRequest.ProtoReflect.Descriptor instead.
 func (*GetHuntRequest) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{8}
+	return file_hunts_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetHuntRequest) GetHuntId() string {
@@ -848,7 +893,7 @@ type GetHuntResultsRequest struct {
 
 func (x *GetHuntResultsRequest) Reset() {
 	*x = GetHuntResultsRequest{}
-	mi := &file_hunts_proto_msgTypes[9]
+	mi := &file_hunts_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +905,7 @@ func (x *GetHuntResultsRequest) String() string {
 func (*GetHuntResultsRequest) ProtoMessage() {}
 
 func (x *GetHuntResultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[9]
+	mi := &file_hunts_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +918,7 @@ func (x *GetHuntResultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHuntResultsRequest.ProtoReflect.Descriptor instead.
 func (*GetHuntResultsRequest) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{9}
+	return file_hunts_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetHuntResultsRequest) GetOffset() uint64 {
@@ -914,7 +959,7 @@ type FlowAssignment struct {
 
 func (x *FlowAssignment) Reset() {
 	*x = FlowAssignment{}
-	mi := &file_hunts_proto_msgTypes[10]
+	mi := &file_hunts_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +971,7 @@ func (x *FlowAssignment) String() string {
 func (*FlowAssignment) ProtoMessage() {}
 
 func (x *FlowAssignment) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[10]
+	mi := &file_hunts_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +984,7 @@ func (x *FlowAssignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowAssignment.ProtoReflect.Descriptor instead.
 func (*FlowAssignment) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{10}
+	return file_hunts_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FlowAssignment) GetClientId() string {
@@ -979,7 +1024,7 @@ type HuntMutation struct {
 
 func (x *HuntMutation) Reset() {
 	*x = HuntMutation{}
-	mi := &file_hunts_proto_msgTypes[11]
+	mi := &file_hunts_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1036,7 @@ func (x *HuntMutation) String() string {
 func (*HuntMutation) ProtoMessage() {}
 
 func (x *HuntMutation) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[11]
+	mi := &file_hunts_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1049,7 @@ func (x *HuntMutation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HuntMutation.ProtoReflect.Descriptor instead.
 func (*HuntMutation) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{11}
+	return file_hunts_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *HuntMutation) GetHuntId() string {
@@ -1086,7 +1131,7 @@ type HuntTags struct {
 
 func (x *HuntTags) Reset() {
 	*x = HuntTags{}
-	mi := &file_hunts_proto_msgTypes[12]
+	mi := &file_hunts_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +1143,7 @@ func (x *HuntTags) String() string {
 func (*HuntTags) ProtoMessage() {}
 
 func (x *HuntTags) ProtoReflect() protoreflect.Message {
-	mi := &file_hunts_proto_msgTypes[12]
+	mi := &file_hunts_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +1156,7 @@ func (x *HuntTags) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HuntTags.ProtoReflect.Descriptor instead.
 func (*HuntTags) Descriptor() ([]byte, []int) {
-	return file_hunts_proto_rawDescGZIP(), []int{12}
+	return file_hunts_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *HuntTags) GetTags() []string {
@@ -1134,13 +1179,18 @@ const file_hunts_proto_rawDesc = "" +
 	"\x03ALL\x10\x00\x12\v\n" +
 	"\aWINDOWS\x10\x01\x12\t\n" +
 	"\x05LINUX\x10\x02\x12\a\n" +
-	"\x03OSX\x10\x03\"\xa8\x02\n" +
+	"\x03OSX\x10\x03\"?\n" +
+	"\x15HuntMetadataCondition\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05regex\x18\x02 \x01(\tR\x05regex\"\xa1\x03\n" +
 	"\rHuntCondition\x12B\n" +
-	"\x0fexcluded_labels\x18\x04 \x01(\v2\x19.proto.HuntLabelConditionR\x0eexcludedLabels\x12K\n" +
-	"\x06labels\x18\x02 \x01(\v2\x19.proto.HuntLabelConditionB\x16\xe2\xfc\xe3\xc4\x01\x10\"\x0eMatch by labelH\x00R\x06labels\x12B\n" +
-	"\x02os\x18\x03 \x01(\v2\x16.proto.HuntOsConditionB\x18\xe2\xfc\xe3\xc4\x01\x12\"\x10Operating SystemH\x00R\x02os:3\xda\xfc\xe3\xc4\x01-\n" +
-	"+The condition to match hosts for this hunt.B\r\n" +
-	"\vunion_field\"\xd7\a\n" +
+	"\x0fexcluded_labels\x18\x04 \x01(\v2\x19.proto.HuntLabelConditionR\x0eexcludedLabels\x12I\n" +
+	"\x06labels\x18\x02 \x01(\v2\x19.proto.HuntLabelConditionB\x16\xe2\xfc\xe3\xc4\x01\x10\"\x0eMatch by labelR\x06labels\x12@\n" +
+	"\x02os\x18\x03 \x01(\v2\x16.proto.HuntOsConditionB\x18\xe2\xfc\xe3\xc4\x01\x12\"\x10Operating SystemR\x02os\x127\n" +
+	"\x0ehostname_regex\x18\x05 \x01(\tB\x10\xe2\xfc\xe3\xc4\x01\n" +
+	"\"\bHostnameR\rhostnameRegex\x12Q\n" +
+	"\bmetadata\x18\x06 \x03(\v2\x1c.proto.HuntMetadataConditionB\x17\xe2\xfc\xe3\xc4\x01\x11\"\x0fClient MetadataR\bmetadata:3\xda\xfc\xe3\xc4\x01-\n" +
+	"+The condition to match hosts for this hunt.\"\xd7\a\n" +
 	"\tHuntStats\x12\x8f\x01\n" +
 	"\x17total_clients_scheduled\x18\t \x01(\x04BW\xe2\xfc\xe3\xc4\x01Q\x12>The total number of clients currently scheduled for this hunt.\"\x0fTotal ScheduledR\x15totalClientsScheduled\x12\x86\x01\n" +
 	"\x1atotal_clients_with_results\x18\x0e \x01(\x04BI\xe2\xfc\xe3\xc4\x01C\x12%Total number of clients with results.\"\x1aTotal Clients with ResultsR\x17totalClientsWithResults\x12\x93\x01\n" +
@@ -1240,46 +1290,48 @@ func file_hunts_proto_rawDescGZIP() []byte {
 }
 
 var file_hunts_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_hunts_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_hunts_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_hunts_proto_goTypes = []any{
 	(HuntOsCondition_OS)(0),             // 0: proto.HuntOsCondition.OS
 	(Hunt_State)(0),                     // 1: proto.Hunt.State
 	(*HuntLabelCondition)(nil),          // 2: proto.HuntLabelCondition
 	(*HuntOsCondition)(nil),             // 3: proto.HuntOsCondition
-	(*HuntCondition)(nil),               // 4: proto.HuntCondition
-	(*HuntStats)(nil),                   // 5: proto.HuntStats
-	(*Hunt)(nil),                        // 6: proto.Hunt
-	(*HuntEstimateRequest)(nil),         // 7: proto.HuntEstimateRequest
-	(*ListHuntsRequest)(nil),            // 8: proto.ListHuntsRequest
-	(*ListHuntsResponse)(nil),           // 9: proto.ListHuntsResponse
-	(*GetHuntRequest)(nil),              // 10: proto.GetHuntRequest
-	(*GetHuntResultsRequest)(nil),       // 11: proto.GetHuntResultsRequest
-	(*FlowAssignment)(nil),              // 12: proto.FlowAssignment
-	(*HuntMutation)(nil),                // 13: proto.HuntMutation
-	(*HuntTags)(nil),                    // 14: proto.HuntTags
-	(*AvailableDownloads)(nil),          // 15: proto.AvailableDownloads
-	(*proto.ArtifactCollectorArgs)(nil), // 16: proto.ArtifactCollectorArgs
+	(*HuntMetadataCondition)(nil),       // 4: proto.HuntMetadataCondition
+	(*HuntCondition)(nil),               // 5: proto.HuntCondition
+	(*HuntStats)(nil),                   // 6: proto.HuntStats
+	(*Hunt)(nil),                        // 7: proto.Hunt
+	(*HuntEstimateRequest)(nil),         // 8: proto.HuntEstimateRequest
+	(*ListHuntsRequest)(nil),            // 9: proto.ListHuntsRequest
+	(*ListHuntsResponse)(nil),           // 10: proto.ListHuntsResponse
+	(*GetHuntRequest)(nil),              // 11: proto.GetHuntRequest
+	(*GetHuntResultsRequest)(nil),       // 12: proto.GetHuntResultsRequest
+	(*FlowAssignment)(nil),              // 13: proto.FlowAssignment
+	(*HuntMutation)(nil),                // 14: proto.HuntMutation
+	(*HuntTags)(nil),                    // 15: proto.HuntTags
+	(*AvailableDownloads)(nil),          // 16: proto.AvailableDownloads
+	(*proto.ArtifactCollectorArgs)(nil), // 17: proto.ArtifactCollectorArgs
 }
 var file_hunts_proto_depIdxs = []int32{
 	0,  // 0: proto.HuntOsCondition.os:type_name -> proto.HuntOsCondition.OS
 	2,  // 1: proto.HuntCondition.excluded_labels:type_name -> proto.HuntLabelCondition
 	2,  // 2: proto.HuntCondition.labels:type_name -> proto.HuntLabelCondition
 	3,  // 3: proto.HuntCondition.os:type_name -> proto.HuntOsCondition
-	15, // 4: proto.HuntStats.available_downloads:type_name -> proto.AvailableDownloads
-	16, // 5: proto.Hunt.start_request:type_name -> proto.ArtifactCollectorArgs
-	4,  // 6: proto.Hunt.condition:type_name -> proto.HuntCondition
-	5,  // 7: proto.Hunt.stats:type_name -> proto.HuntStats
-	1,  // 8: proto.Hunt.state:type_name -> proto.Hunt.State
-	4,  // 9: proto.HuntEstimateRequest.condition:type_name -> proto.HuntCondition
-	6,  // 10: proto.ListHuntsResponse.items:type_name -> proto.Hunt
-	5,  // 11: proto.HuntMutation.stats:type_name -> proto.HuntStats
-	1,  // 12: proto.HuntMutation.state:type_name -> proto.Hunt.State
-	12, // 13: proto.HuntMutation.assignment:type_name -> proto.FlowAssignment
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	4,  // 4: proto.HuntCondition.metadata:type_name -> proto.HuntMetadataCondition
+	16, // 5: proto.HuntStats.available_downloads:type_name -> proto.AvailableDownloads
+	17, // 6: proto.Hunt.start_request:type_name -> proto.ArtifactCollectorArgs
+	5,  // 7: proto.Hunt.condition:type_name -> proto.HuntCondition
+	6,  // 8: proto.Hunt.stats:type_name -> proto.HuntStats
+	1,  // 9: proto.Hunt.state:type_name -> proto.Hunt.State
+	5,  // 10: proto.HuntEstimateRequest.condition:type_name -> proto.HuntCondition
+	7,  // 11: proto.ListHuntsResponse.items:type_name -> proto.Hunt
+	6,  // 12: proto.HuntMutation.stats:type_name -> proto.HuntStats
+	1,  // 13: proto.HuntMutation.state:type_name -> proto.Hunt.State
+	13, // 14: proto.HuntMutation.assignment:type_name -> proto.FlowAssignment
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_hunts_proto_init() }
@@ -1288,17 +1340,13 @@ func file_hunts_proto_init() {
 		return
 	}
 	file_flows_proto_init()
-	file_hunts_proto_msgTypes[2].OneofWrappers = []any{
-		(*HuntCondition_Labels)(nil),
-		(*HuntCondition_Os)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hunts_proto_rawDesc), len(file_hunts_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

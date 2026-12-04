@@ -94,6 +94,41 @@ var testCases = []struct {
 			Set("include_labels", "IncludeLabel").
 			Set("artifacts", "Test.Artifact"),
 	},
+	{
+		description: "hostname hunt",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("hostname_regex", "^dc[0-9]+").
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "metadata hunt",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("metadata", ordereddict.NewDict().
+				Set("department", "^finance$").
+				Set("site", "london|paris")).
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "hunt with all the conditions",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("os", "linux").
+			Set("include_labels", "IncludeLabel").
+			Set("exclude_labels", "ExcludeLabel").
+			Set("hostname_regex", "^web").
+			Set("metadata", ordereddict.NewDict().
+				Set("department", "finance")).
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "invalid hostname regex is rejected",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("hostname_regex", "dc[").
+			Set("artifacts", "Test.Artifact"),
+	},
 }
 
 func (self *TestSuite) TestCreateHunt() {
