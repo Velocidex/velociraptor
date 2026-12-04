@@ -79,12 +79,10 @@ Query: SELECT hunt(description='Test Hunt1', artifacts='Generic.Client.Info', in
 Output: [
  {
   "hunt(description='Test Hunt1', artifacts='Generic.Client.Info', include_labels=\"Foo\").Request.condition": {
-   "UnionField": {
-    "Labels": {
-     "label": [
-      "Foo"
-     ]
-    }
+   "labels": {
+    "label": [
+     "Foo"
+    ]
    }
   },
   "hunt(description='Test Hunt1', artifacts='Generic.Client.Info', include_labels=\"Foo\", exclude_labels=\"Bar\").Request.condition": {
@@ -93,19 +91,15 @@ Output: [
      "Bar"
     ]
    },
-   "UnionField": {
-    "Labels": {
-     "label": [
-      "Foo"
-     ]
-    }
+   "labels": {
+    "label": [
+     "Foo"
+    ]
    }
   },
   "hunt(description='Test Hunt1', artifacts='Generic.Client.Info', os=\"linux\").Request.condition": {
-   "UnionField": {
-    "Os": {
-     "os": 2
-    }
+   "os": {
+    "os": 2
    }
   }
  }

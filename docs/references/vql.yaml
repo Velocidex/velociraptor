@@ -5120,8 +5120,23 @@
     FROM scope()
     ```
 
-    3. Hunt conditions are not additive! A hunt can only be targeted
-       to an operating system, or label but not both.
+    3. Hunt conditions are combined. A client must match every
+       condition that is set: the `os`, one of the `include_labels`,
+       the `hostname_regex` and each key in `metadata`. It must also
+       have none of the `exclude_labels`. The regular expressions are
+       case insensitive and are not anchored. A client that does not
+       have a metadata key is matched as if the value was empty.
+
+    ```vql
+    SELECT hunt(
+        description="Finance domain controllers",
+        artifacts='Generic.Client.Info',
+        os='windows',
+        include_labels='Servers',
+        hostname_regex='^dc[0-9]+',
+        metadata=dict(department='^finance$'))
+    FROM scope()
+    ```
   type: Function
   version: 3
   args:
@@ -5175,6 +5190,14 @@
   - name: os
     type: string
     description: If specified target this OS
+  - name: hostname_regex
+    type: string
+    description: If specified only include clients with a hostname or FQDN that
+      matches this regex
+  - name: metadata
+    type: ordereddict.Dict
+    description: If specified only include clients with matching metadata. A dict
+      of metadata key to a regex for the value.
   - name: org_id
     type: string
     description: If set the collection will be started in the specified orgs.
@@ -5183,7 +5206,7 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.ScheduleHuntFunction.Info
-    Line: "319"
+    Line: "311"
     permissions: START_HUNT,ORG_ADMIN
   platforms:
   - darwin_amd64_cgo
@@ -5243,7 +5266,7 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.AddToHuntFunction.Info
-    Line: "481"
+    Line: "473"
     permissions: START_HUNT
   platforms:
   - darwin_amd64_cgo

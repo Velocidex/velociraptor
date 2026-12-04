@@ -135,10 +135,8 @@ func (self *HuntTestSuite) TestHuntWithLabelClientNoLabel() {
 		Stats:        &api_proto.HuntStats{},
 		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
 		Condition: &api_proto.HuntCondition{
-			UnionField: &api_proto.HuntCondition_Labels{
-				Labels: &api_proto.HuntLabelCondition{
-					Label: []string{"MyLabel"},
-				},
+			Labels: &api_proto.HuntLabelCondition{
+				Label: []string{"MyLabel"},
 			},
 		},
 	}
@@ -211,10 +209,8 @@ func (self *HuntTestSuite) TestHuntWithLabelClientHasLabelDifferentCase() {
 		Stats:        &api_proto.HuntStats{},
 		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
 		Condition: &api_proto.HuntCondition{
-			UnionField: &api_proto.HuntCondition_Labels{
-				Labels: &api_proto.HuntLabelCondition{
-					Label: []string{"LABEL"}, // Upper case condition
-				},
+			Labels: &api_proto.HuntLabelCondition{
+				Label: []string{"LABEL"}, // Upper case condition
 			},
 		},
 	}
@@ -343,10 +339,8 @@ func (self *HuntTestSuite) TestHuntWithLabelClientHasLabel() {
 		Stats:        &api_proto.HuntStats{},
 		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
 		Condition: &api_proto.HuntCondition{
-			UnionField: &api_proto.HuntCondition_Labels{
-				Labels: &api_proto.HuntLabelCondition{
-					Label: []string{"MyLabel"},
-				},
+			Labels: &api_proto.HuntLabelCondition{
+				Label: []string{"MyLabel"},
 			},
 		},
 	}
@@ -415,10 +409,8 @@ func (self *HuntTestSuite) TestHuntWithLabelClientHasExcludedLabel() {
 		Stats:        &api_proto.HuntStats{},
 		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
 		Condition: &api_proto.HuntCondition{
-			UnionField: &api_proto.HuntCondition_Labels{
-				Labels: &api_proto.HuntLabelCondition{
-					Label: []string{"MyLabel"},
-				},
+			Labels: &api_proto.HuntLabelCondition{
+				Label: []string{"MyLabel"},
 			},
 			// Exclude all clients belonging to this label.
 			ExcludedLabels: &api_proto.HuntLabelCondition{
@@ -543,10 +535,8 @@ func (self *HuntTestSuite) TestHuntClientOSCondition() {
 		Stats:        &api_proto.HuntStats{},
 		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
 		Condition: &api_proto.HuntCondition{
-			UnionField: &api_proto.HuntCondition_Os{
-				Os: &api_proto.HuntOsCondition{
-					Os: api_proto.HuntOsCondition_WINDOWS,
-				},
+			Os: &api_proto.HuntOsCondition{
+				Os: api_proto.HuntOsCondition_WINDOWS,
 			},
 		},
 	}
@@ -646,10 +636,8 @@ func (self *HuntTestSuite) TestHuntClientOSConditionInterrogation() {
 		Stats:        &api_proto.HuntStats{},
 		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
 		Condition: &api_proto.HuntCondition{
-			UnionField: &api_proto.HuntCondition_Os{
-				Os: &api_proto.HuntOsCondition{
-					Os: api_proto.HuntOsCondition_WINDOWS,
-				},
+			Os: &api_proto.HuntOsCondition{
+				Os: api_proto.HuntOsCondition_WINDOWS,
 			},
 		},
 	}
@@ -702,6 +690,271 @@ func (self *HuntTestSuite) TestHuntClientOSConditionInterrogation() {
 			path_manager.Task(), task)
 		return err != nil
 	})
+}
+
+// Sends a participation row straight to the hunt manager and returns
+// the reason the client was rejected, if it was.
+func (self *HuntTestSuite) participate(client_id string) error {
+	return hunt_manager.HuntManagerForTests.ProcessParticipationWithError(
+		self.Ctx, self.ConfigObj,
+		ordereddict.NewDict().
+			Set("HuntId", self.hunt_id).
+			Set("ClientId", client_id))
+}
+
+func (self *HuntTestSuite) waitForFlow(client_id, flow_id string) {
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		_, err := self.storage_manager.LoadCollectionContext(
+			self.Ctx, self.ConfigObj, client_id, flow_id,
+			services.GetFlowOptions{})
+		return err == nil
+	})
+}
+
+// A hunt with an OS and a label condition only runs on clients that
+// match both.
+func (self *HuntTestSuite) TestHuntOSAndLabelCondition() {
+	t := self.T()
+
+	hunt_obj := &api_proto.Hunt{
+		HuntId:       self.hunt_id,
+		StartRequest: self.expected,
+		Creator:      "User",
+		State:        api_proto.Hunt_RUNNING,
+		Stats:        &api_proto.HuntStats{},
+		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
+		Condition: &api_proto.HuntCondition{
+			Labels: &api_proto.HuntLabelCondition{
+				Label: []string{"MyLabel"},
+			},
+			Os: &api_proto.HuntOsCondition{
+				Os: api_proto.HuntOsCondition_WINDOWS,
+			},
+		},
+	}
+	flow_id := hunt_obj.StartRequest.FlowId
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(t, err)
+
+	windows_with_label := "C.12331"
+	linux_with_label := "C.12332"
+	windows_no_label := "C.12333"
+
+	for client_id, system := range map[string]string{
+		windows_with_label: "windows",
+		linux_with_label:   "linux",
+		windows_no_label:   "windows",
+	} {
+		err = client_info_manager.Set(self.Ctx, &services.ClientInfo{
+			ClientInfo: &actions_proto.ClientInfo{
+				ClientId: client_id,
+				System:   system,
+			},
+		})
+		assert.NoError(t, err)
+	}
+
+	labeler := services.GetLabeler(self.ConfigObj)
+	for _, client_id := range []string{windows_with_label, linux_with_label} {
+		err = labeler.SetClientLabel(
+			self.Ctx, self.ConfigObj, client_id, "MyLabel")
+		assert.NoError(t, err)
+	}
+
+	hunt_dispatcher, err := services.GetHuntDispatcher(self.ConfigObj)
+	assert.NoError(t, err)
+
+	_, err = hunt_dispatcher.CreateHunt(
+		self.Ctx, self.ConfigObj, acl_managers.NullACLManager{}, hunt_obj)
+	assert.NoError(t, err)
+
+	err = self.participate(linux_with_label)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "does not match OS condition")
+
+	err = self.participate(windows_no_label)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "hunt label does not match")
+
+	// The label events above can also schedule this client, so only
+	// check that the flow is there in the end.
+	_ = self.participate(windows_with_label)
+	self.waitForFlow(windows_with_label, flow_id)
+
+	for _, client_id := range []string{linux_with_label, windows_no_label} {
+		_, err = self.storage_manager.LoadCollectionContext(
+			self.Ctx, self.ConfigObj, client_id, flow_id,
+			services.GetFlowOptions{})
+		assert.Error(t, err)
+	}
+}
+
+func (self *HuntTestSuite) TestHuntHostnameCondition() {
+	t := self.T()
+
+	hunt_obj := &api_proto.Hunt{
+		HuntId:       self.hunt_id,
+		StartRequest: self.expected,
+		Creator:      "User",
+		State:        api_proto.Hunt_RUNNING,
+		Stats:        &api_proto.HuntStats{},
+		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
+		Condition: &api_proto.HuntCondition{
+			HostnameRegex: "^dc[0-9]+",
+		},
+	}
+	flow_id := hunt_obj.StartRequest.FlowId
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(t, err)
+
+	domain_controller := "C.12341"
+	web_server := "C.12342"
+	not_interrogated := "C.12343"
+
+	for client_id, hostname := range map[string]string{
+		domain_controller: "DC01",
+		web_server:        "web01",
+		not_interrogated:  "",
+	} {
+		err = client_info_manager.Set(self.Ctx, &services.ClientInfo{
+			ClientInfo: &actions_proto.ClientInfo{
+				ClientId: client_id,
+				Hostname: hostname,
+			},
+		})
+		assert.NoError(t, err)
+	}
+
+	hunt_dispatcher, err := services.GetHuntDispatcher(self.ConfigObj)
+	assert.NoError(t, err)
+
+	_, err = hunt_dispatcher.CreateHunt(
+		self.Ctx, self.ConfigObj, acl_managers.NullACLManager{}, hunt_obj)
+	assert.NoError(t, err)
+
+	for _, client_id := range []string{web_server, not_interrogated} {
+		err = self.participate(client_id)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "does not match hostname condition")
+	}
+
+	// The hostname is matched without regard to case.
+	err = self.participate(domain_controller)
+	assert.NoError(t, err)
+	self.waitForFlow(domain_controller, flow_id)
+
+	// The hunt manager checks the hunt again when the interrogation
+	// reports a hostname.
+	err = client_info_manager.Set(self.Ctx, &services.ClientInfo{
+		ClientInfo: &actions_proto.ClientInfo{
+			ClientId: not_interrogated,
+			Hostname: "dc02",
+			Fqdn:     "dc02.example.com",
+		},
+	})
+	assert.NoError(t, err)
+
+	journal, err := services.GetJournal(self.ConfigObj)
+	assert.NoError(t, err)
+
+	assert.NoError(t, journal.PushRowsToArtifact(self.Ctx, self.ConfigObj,
+		[]*ordereddict.Dict{ordereddict.NewDict().
+			Set("ClientId", not_interrogated),
+		},
+		artifacts.INTERROGATION_QUEUE.
+			WithSuperUser().WithFrom(not_interrogated)))
+
+	self.waitForFlow(not_interrogated, flow_id)
+
+	_, err = self.storage_manager.LoadCollectionContext(
+		self.Ctx, self.ConfigObj, web_server, flow_id,
+		services.GetFlowOptions{})
+	assert.Error(t, err)
+}
+
+func (self *HuntTestSuite) TestHuntMetadataCondition() {
+	t := self.T()
+
+	hunt_obj := &api_proto.Hunt{
+		HuntId:       self.hunt_id,
+		StartRequest: self.expected,
+		Creator:      "User",
+		State:        api_proto.Hunt_RUNNING,
+		Stats:        &api_proto.HuntStats{},
+		Expires:      uint64(time.Now().Add(7*24*time.Hour).UTC().UnixNano() / 1000),
+		Condition: &api_proto.HuntCondition{
+			Metadata: []*api_proto.HuntMetadataCondition{{
+				Key:   "department",
+				Regex: "^finance$",
+			}},
+		},
+	}
+	flow_id := hunt_obj.StartRequest.FlowId
+
+	hunt_dispatcher, err := services.GetHuntDispatcher(self.ConfigObj)
+	assert.NoError(t, err)
+
+	_, err = hunt_dispatcher.CreateHunt(
+		self.Ctx, self.ConfigObj, acl_managers.NullACLManager{}, hunt_obj)
+	assert.NoError(t, err)
+
+	// The client has no metadata yet.
+	err = self.participate(self.client_id)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "does not match metadata condition")
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(t, err)
+
+	err = client_info_manager.SetMetadata(self.Ctx, self.client_id,
+		ordereddict.NewDict().Set("department", "Sales"), "admin")
+	assert.NoError(t, err)
+
+	err = self.participate(self.client_id)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "does not match metadata condition")
+
+	// Changing the metadata makes the hunt manager check the hunt
+	// again without a new participation row.
+	err = client_info_manager.SetMetadata(self.Ctx, self.client_id,
+		ordereddict.NewDict().Set("department", "Finance"), "admin")
+	assert.NoError(t, err)
+
+	self.waitForFlow(self.client_id, flow_id)
+}
+
+func (self *HuntTestSuite) TestHuntInvalidCondition() {
+	t := self.T()
+
+	hunt_dispatcher, err := services.GetHuntDispatcher(self.ConfigObj)
+	assert.NoError(t, err)
+
+	for _, condition := range []*api_proto.HuntCondition{{
+		HostnameRegex: "dc[",
+	}, {
+		Metadata: []*api_proto.HuntMetadataCondition{{
+			Key:   "department",
+			Regex: "(",
+		}},
+	}, {
+		Metadata: []*api_proto.HuntMetadataCondition{{
+			Regex: "finance",
+		}},
+	}} {
+		_, err = hunt_dispatcher.CreateHunt(
+			self.Ctx, self.ConfigObj, acl_managers.NullACLManager{},
+			&api_proto.Hunt{
+				HuntId:       self.hunt_id,
+				StartRequest: self.expected,
+				Creator:      "User",
+				State:        api_proto.Hunt_RUNNING,
+				Condition:    condition,
+			})
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "condition")
+	}
 }
 
 // Hunt stats are only updated by the hunt manager by sending the

@@ -262,6 +262,11 @@
     ]
    },
    "condition": {
+    "labels": {
+     "label": [
+      "IncludeLabel"
+     ]
+    },
     "os": {
      "os": "WINDOWS"
     }
@@ -275,5 +280,160 @@
     "root"
    ]
   }
- }
+ },
+ "hostname hunt": {
+  "HuntId": "H.1234",
+  "Request": {
+   "hunt_id": "H.1234",
+   "create_time": "100000000",
+   "creator": "admin",
+   "start_time": "100000000",
+   "expires": "604900000000",
+   "hunt_description": "foo",
+   "start_request": {
+    "creator": "admin",
+    "flow_id": "F.1234.H",
+    "artifacts": [
+     "Test.Artifact"
+    ],
+    "specs": [
+     {
+      "artifact": "Test.Artifact"
+     }
+    ],
+    "max_upload_bytes": "1073741824",
+    "compiled_collector_args": [
+     {
+      "query_id": "1",
+      "total_queries": "1",
+      "max_row": "1000"
+     }
+    ]
+   },
+   "condition": {
+    "hostname_regex": "^dc[0-9]+"
+   },
+   "stats": {},
+   "artifacts": [
+    "Test.Artifact"
+   ],
+   "state": "RUNNING",
+   "org_ids": [
+    "root"
+   ]
+  }
+ },
+ "metadata hunt": {
+  "HuntId": "H.1234",
+  "Request": {
+   "hunt_id": "H.1234",
+   "create_time": "100000000",
+   "creator": "admin",
+   "start_time": "100000000",
+   "expires": "604900000000",
+   "hunt_description": "foo",
+   "start_request": {
+    "creator": "admin",
+    "flow_id": "F.1234.H",
+    "artifacts": [
+     "Test.Artifact"
+    ],
+    "specs": [
+     {
+      "artifact": "Test.Artifact"
+     }
+    ],
+    "max_upload_bytes": "1073741824",
+    "compiled_collector_args": [
+     {
+      "query_id": "1",
+      "total_queries": "1",
+      "max_row": "1000"
+     }
+    ]
+   },
+   "condition": {
+    "metadata": [
+     {
+      "key": "department",
+      "regex": "^finance$"
+     },
+     {
+      "key": "site",
+      "regex": "london|paris"
+     }
+    ]
+   },
+   "stats": {},
+   "artifacts": [
+    "Test.Artifact"
+   ],
+   "state": "RUNNING",
+   "org_ids": [
+    "root"
+   ]
+  }
+ },
+ "hunt with all the conditions": {
+  "HuntId": "H.1234",
+  "Request": {
+   "hunt_id": "H.1234",
+   "create_time": "100000000",
+   "creator": "admin",
+   "start_time": "100000000",
+   "expires": "604900000000",
+   "hunt_description": "foo",
+   "start_request": {
+    "creator": "admin",
+    "flow_id": "F.1234.H",
+    "artifacts": [
+     "Test.Artifact"
+    ],
+    "specs": [
+     {
+      "artifact": "Test.Artifact"
+     }
+    ],
+    "max_upload_bytes": "1073741824",
+    "compiled_collector_args": [
+     {
+      "query_id": "1",
+      "total_queries": "1",
+      "max_row": "1000"
+     }
+    ]
+   },
+   "condition": {
+    "excluded_labels": {
+     "label": [
+      "ExcludeLabel"
+     ]
+    },
+    "labels": {
+     "label": [
+      "IncludeLabel"
+     ]
+    },
+    "os": {
+     "os": "LINUX"
+    },
+    "hostname_regex": "^web",
+    "metadata": [
+     {
+      "key": "department",
+      "regex": "finance"
+     }
+    ]
+   },
+   "stats": {},
+   "artifacts": [
+    "Test.Artifact"
+   ],
+   "state": "RUNNING",
+   "org_ids": [
+    "root"
+   ]
+  }
+ },
+ "invalid hostname regex is rejected": null
 }

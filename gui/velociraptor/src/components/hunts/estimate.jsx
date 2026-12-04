@@ -10,6 +10,7 @@ import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
 import './estimate.css';
 import T from '../i8n/i8n.jsx';
+import { makeHuntCondition, isValidCondition } from './conditions.jsx';
 
 export default class EstimateHunt extends Component {
     static propTypes = {
@@ -60,28 +61,20 @@ export default class EstimateHunt extends Component {
     }
 
     makeHuntRequest = (hunt_parameters)=>{
-        let result = {
+        return {
             last_active: this.getLastActive(),
-            condition: {},
+            condition: makeHuntCondition(hunt_parameters),
         };
-        if (hunt_parameters.include_condition === "labels") {
-            result.condition.labels = {"label": hunt_parameters.include_labels};
-        }
-        if (hunt_parameters.include_condition === "os" &&
-            hunt_parameters.include_os !== "ALL") {
-            result.condition.os = {"os": hunt_parameters.include_os};
-        }
-
-        if (hunt_parameters.exclude_condition === "labels") {
-            result.condition.excluded_labels = {label: hunt_parameters.excluded_labels};
-        }
-
-        return result;
     }
 
     fetchEstimate = () => {
         let hunt_request = this.makeHuntRequest(this.props.params);
         this.setState({prev: hunt_request});
+
+        // Keep the last estimate until the expression is complete.
+        if (!isValidCondition(hunt_request.condition)) {
+            return;
+        }
 
         api.post("v1/EstimateHunt",
                  hunt_request,

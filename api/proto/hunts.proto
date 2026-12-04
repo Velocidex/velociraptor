@@ -25,6 +25,15 @@ message HuntOsCondition {
     OS os = 1;
 }
 
+message HuntMetadataCondition {
+    string key = 1;
+
+    // A case insensitive regular expression. A client that does not
+    // have the key is matched as if the value was empty.
+    string regex = 2;
+}
+
+// A client must satisfy every condition that is set.
 message HuntCondition {
     option (semantic) = {
         description: "The condition to match hosts for this hunt.",
@@ -32,15 +41,25 @@ message HuntCondition {
 
     HuntLabelCondition excluded_labels = 4;
 
-    oneof union_field {
-        HuntLabelCondition labels = 2 [(sem_type) = {
-                friendly_name: "Match by label",
-            }];
+    // The client must have at least one of these labels.
+    HuntLabelCondition labels = 2 [(sem_type) = {
+            friendly_name: "Match by label",
+        }];
 
-        HuntOsCondition os = 3 [(sem_type) = {
-                friendly_name: "Operating System",
-            }];
-    }
+    HuntOsCondition os = 3 [(sem_type) = {
+            friendly_name: "Operating System",
+        }];
+
+    // A case insensitive regular expression matched against the
+    // hostname and the FQDN of the client.
+    string hostname_regex = 5 [(sem_type) = {
+            friendly_name: "Hostname",
+        }];
+
+    // Each entry must match the client's metadata.
+    repeated HuntMetadataCondition metadata = 6 [(sem_type) = {
+            friendly_name: "Client Metadata",
+        }];
 }
 
 
