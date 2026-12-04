@@ -10,6 +10,12 @@ description: |
   to cancel the collection manually since it will continue to run
   until the collection timeout is reached.
 
+# The trace() function requires ORG_ADMIN because it can leak inter
+# org information on the server, but on the client, we want to see
+# everything anyway.
+implied_permissions:
+  - ORG_ADMIN
+
 parameters:
 - name: FrequencySec
   type: int
