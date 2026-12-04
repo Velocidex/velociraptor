@@ -43,6 +43,7 @@ func (self SMBFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 		Permissions: []acls.ACL_PERMISSION{acls.NETWORK},
 		ScopeVar:    constants.SMB_CREDENTIALS,
 		ArgType:     &SMBAccessorArgs{},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

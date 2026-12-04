@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"github.com/Velocidex/ordereddict"
+	"www.velocidex.com/golang/velociraptor/acls"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -68,7 +69,13 @@ func (self VADPlugin) Call(
 		defer vql_subsystem.CheckForPanic(scope, "vad")
 		defer vql_subsystem.RegisterMonitor(ctx, "vad", args)()
 
-		err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+		err := vql_subsystem.CheckAccess(scope, acls.MACHINE_STATE)
+		if err != nil {
+			scope.Log("hunts: %s", err)
+			return
+		}
+
+		err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 		if err != nil {
 			scope.Log("vad: %s", err.Error())
 			return
@@ -94,9 +101,10 @@ func (self VADPlugin) Call(
 
 func (self VADPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "vad",
-		Doc:     "Enumerate process memory regions.",
-		ArgType: type_map.AddType(scope, &PidArgs{}),
+		Name:     "vad",
+		Doc:      "Enumerate process memory regions.",
+		ArgType:  type_map.AddType(scope, &PidArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.MACHINE_STATE).Build(),
 	}
 }
 

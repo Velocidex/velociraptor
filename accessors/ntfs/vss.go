@@ -230,6 +230,7 @@ func (self WindowsVSSFileSystemAccessor) Describe() *accessors.AccessorDescripto
 	return &accessors.AccessorDescriptor{
 		Name:        "ntfs_vss",
 		Description: `Access the NTFS filesystem by considering all VSS.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

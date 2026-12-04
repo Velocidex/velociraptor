@@ -47,6 +47,7 @@ func (self MFTFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "mft",
 		Description: `Access arbitrary MFT streams as files.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

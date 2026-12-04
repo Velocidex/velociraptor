@@ -23,6 +23,10 @@
     This allows artifacts to be nested and call other artifacts.
   type: Plugin
   category: popular
+  metadata:
+    File: vql/services/repository/plugin.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/services/repository/plugin.ArtifactRepositoryPlugin.Info
+    Line: "51"
 - name: add_client_monitoring
   description: Adds a new artifact to the client monitoring table.
   type: Function
@@ -2033,6 +2037,10 @@
     padding them (when possible - if zero padding is unreasonable
     large for this file, we do not expand it).
   type: Accessor
+  metadata:
+    File: accessors/collector/collector.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/collector.CollectorAccessor.Describe
+    Line: "468"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -2044,6 +2052,10 @@
 
     Same as the `collector` accessor but does not expand sparse files.
   type: Accessor
+  metadata:
+    File: accessors/collector/collector.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/collector.init.0
+    Line: "483"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -2480,6 +2492,10 @@
 
     `Path` is taken as a literal string to use as the file's data.
   type: Accessor
+  metadata:
+    File: accessors/data/data.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/data.DataFilesystemAccessor.Describe
+    Line: "36"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -3419,6 +3435,10 @@
     FROM glob(globs='/boot/*', accessor="ext4")
     ```
   type: Accessor
+  metadata:
+    File: accessors/ext4/ext4_accessor_linux.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/ext4.LinuxExt4FileSystemAccessor.Describe
+    Line: "97"
   platforms:
   - linux_amd64_cgo
 - name: fat
@@ -3444,6 +3464,10 @@
         DelegatePath='fat.dd'))
     ```
   type: Accessor
+  metadata:
+    File: accessors/fat/fat_accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/fat.FATFileSystemAccessor.Describe
+    Line: "118"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -3628,6 +3652,9 @@
     `/bin/ls` since `/bin` is a symlink to `/usr/bin/`
   type: Accessor
   metadata:
+    File: accessors/file/accessor_common.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/file.OSFileSystemAccessor.Describe
+    Line: "196"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -3907,26 +3934,6 @@
   - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
-- name: for
-  description: |
-    Iterate over a list.
-
-    DEPRECATED - use foreach() instead.
-  type: Plugin
-  args:
-  - name: var
-    type: string
-    description: The variable to assign.
-    required: true
-  - name: foreach
-    type: StoredQuery
-    description: The variable to iterate over.
-    required: true
-  - name: query
-    type: StoredQuery
-    description: Run this query over the item.
-  platforms:
-  - linux_amd64_cgo
 - name: foreach
   description: |
     Executes 'query' once for each row in the 'row' query.
@@ -4079,6 +4086,9 @@
     the "fs:" or "ds:" prefix.
   type: Accessor
   metadata:
+    File: accessors/file_store/accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/file_store.FileStoreFileSystemAccessor.Describe
+    Line: "86"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
@@ -4093,6 +4103,9 @@
     will result in zeros being returned.
   type: Accessor
   metadata:
+    File: accessors/file_store/accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/file_store.SparseFileStoreFileSystemAccessor.Describe
+    Line: "62"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
@@ -4673,6 +4686,10 @@
     entire file into a temporary file so it can seek within it. This means
     that performance can be extremely bad in some cases.
   type: Accessor
+  metadata:
+    File: accessors/zip/gzip.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/zip.GzipFileSystemAccessor.Describe
+    Line: "183"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -5368,6 +5385,19 @@
   - name: hunt_id
     type: string
     description: The hunt to reindex. If not specified we index all hunts
+  metadata:
+    File: vql/server/debuggig/hunt_dispatcher.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/debuggig.HuntReindex.Info
+    Line: "88"
+    permissions: SERVER_ADMIN
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
 - name: hunt_results
   description: |
     Retrieve the results of a hunt.
@@ -7396,6 +7426,10 @@
     This is used for unpacking extra files delivered by the Offline
     Collector and is probably not generally useful.
   type: Accessor
+  metadata:
+    File: accessors/zip/me.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/zip.MEFileSystemAccessor.Describe
+    Line: "182"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -7505,6 +7539,10 @@
     FROM scope()
     ```
   type: Accessor
+  metadata:
+    File: accessors/ntfs/mft.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/ntfs.MFTFileSystemAccessor.Describe
+    Line: "50"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -7740,6 +7778,10 @@
   description: |
     Parse a MSCFB file as an archive.
   type: Accessor
+  metadata:
+    File: accessors/mscfb/mscfb_accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/mscfb.MscfbFileSystemAccessor.Describe
+    Line: "101"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -8294,6 +8336,9 @@
     type: string
     description: File accessor
   metadata:
+    File: accessors/overlay/overlay.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/overlay.OverlayFileSystemAccessor.Describe
+    Line: "50"
     ScopeVar: OVERLAY_ACCESSOR_DELEGATES
   platforms:
   - linux_amd64_cgo
@@ -9872,6 +9917,10 @@
     another without using temp files. You probably do not want to use
     it!
   type: Accessor
+  metadata:
+    File: accessors/pipe/pipe.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/pipe.PipeFilesystemAccessor.Describe
+    Line: "165"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -10177,6 +10226,9 @@
     return nulls.
   type: Accessor
   metadata:
+    File: accessors/process/process_address_space.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/process.ProcessAccessor.Describe
+    Line: "181"
     permissions: MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
@@ -10539,6 +10591,9 @@
 
   type: Accessor
   metadata:
+    File: accessors/pst/pst_accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/pst.PSTFileSystemAccessor.Describe
+    Line: "56"
     permissions: FILESYSTEM_READ
   platforms:
   - linux_amd64_cgo
@@ -10846,6 +10901,10 @@
     ```
 
   type: Accessor
+  metadata:
+    File: accessors/ext4/ext4_accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/ext4.Ext4FileSystemAccessor.Describe
+    Line: "89"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -10869,6 +10928,9 @@
     devices.
   type: Accessor
   metadata:
+    File: accessors/raw_file/raw_file.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/raw_file.RawFileSystemAccessor.Describe
+    Line: "58"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -10924,6 +10986,10 @@
     `remap()` function to analyze raw NTFS volumes on any supported
     platform.
   type: Accessor
+  metadata:
+    File: accessors/ntfs/ntfs_accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/ntfs.NTFSFileSystemAccessor.Describe
+    Line: "156"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -10950,6 +11016,10 @@
     This accessor is available on all supported platforms and uses the
     internal raw registry parser.
   type: Accessor
+  metadata:
+    File: accessors/raw_registry/raw_registry.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/raw_registry.RawRegFileSystemAccessor.Describe
+    Line: "354"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -11756,6 +11826,9 @@
   - name: skip_verify
     type: bool
   metadata:
+    File: accessors/s3/s3.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/s3.RawS3SystemAccessor.Describe
+    Line: "64"
     ScopeVar: S3_CREDENTIALS
     permissions: NETWORK
   platforms:
@@ -11813,6 +11886,10 @@
     SELECT read_file(accessor="scope", filename="MyData") FROM scope()
     ```
   type: Accessor
+  metadata:
+    File: accessors/data/scope.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/data.ScopeFilesystemAccessor.Describe
+    Line: "23"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
@@ -12582,6 +12659,9 @@
       consists of username and password joined by colon (e.g. fred:hunter2 ).
     required: true
   metadata:
+    File: accessors/smb/smb.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/smb.SMBFileSystemAccessor.Describe
+    Line: "46"
     ScopeVar: SMB_CREDENTIALS
     permissions: NETWORK
   platforms:
@@ -13027,6 +13107,9 @@
     description: A base64 encoded host key. If specified we reject connections that
       do not present this host key.
   metadata:
+    File: accessors/ssh/ssh.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/ssh.SSHFileSystemAccessor.Describe
+    Line: "61"
     ScopeVar: SSH_CONFIG
     permissions: NETWORK
   platforms:
@@ -13835,6 +13918,7 @@
     File: vql/golang/trace.go
     Fn: www.velocidex.com/golang/velociraptor/vql/golang.TraceFunction.Info
     Line: "234"
+    permissions: ORG_ADMIN
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -14954,6 +15038,9 @@
     to facilitate snapshotting of the VFS view in the GUI.
   type: Accessor
   metadata:
+    File: accessors/vfs/vfs.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/vfs.VFSFileSystemAccessor.Describe
+    Line: "75"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
@@ -15945,6 +16032,9 @@
     description: File accessor
   category: experimental
   metadata:
+    File: vql/darwin/xattr.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/darwin/xattr.XAttrFunction.Info
+    Line: "77"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -16313,6 +16403,10 @@
        accessor='zip')
     ```
   type: Accessor
+  metadata:
+    File: accessors/zip/accessor.go
+    Fn: www.velocidex.com/golang/velociraptor/accessors/zip.ZipFileSystemAccessor.Describe
+    Line: "350"
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo

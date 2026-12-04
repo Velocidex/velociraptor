@@ -55,6 +55,7 @@ The accessor may be used on other files but:
 2. The last page will be zero padded past the end of file.
 `,
 		Permissions: []acls.ACL_PERMISSION{acls.FILESYSTEM_READ},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

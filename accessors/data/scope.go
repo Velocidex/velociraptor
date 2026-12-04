@@ -20,6 +20,7 @@ func (self ScopeFilesystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "scope",
 		Description: `Present the content of a scope variable as a file.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

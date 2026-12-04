@@ -162,6 +162,7 @@ func (self PipeFilesystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "pipe",
 		Description: `Read from a VQL pipe.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

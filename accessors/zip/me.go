@@ -179,6 +179,7 @@ func (self MEFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "me",
 		Description: `Access files bundled inside the Velociraptor binary itself. This is used for unpacking extra files delivered by the Offline Collector`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

@@ -180,6 +180,7 @@ func (self GzipFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "gzip",
 		Description: `Access the content of gzip files. The filename is a pathspec with a delegate accessor opening the actual gzip file.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

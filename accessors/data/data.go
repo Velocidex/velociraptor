@@ -33,6 +33,7 @@ func (self DataFilesystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "data",
 		Description: `Makes a string appears as an in memory file. Path is taken as a literal string to use as the file's data`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

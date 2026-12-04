@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Velocidex/ordereddict"
+	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
@@ -27,8 +28,14 @@ func (self HuntReindex) Call(
 		defer close(output_chan)
 		defer vql_subsystem.RegisterMonitor(ctx, "hunt_reindex", args)()
 
+		err := vql_subsystem.CheckAccess(scope, acls.SERVER_ADMIN)
+		if err != nil {
+			scope.Log("hunt_reindex: %s", err)
+			return
+		}
+
 		arg := &HuntReindexArgs{}
-		err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+		err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 		if err != nil {
 			scope.Log("hunt_reindex: %s", err.Error())
 			return
@@ -75,9 +82,10 @@ func (self HuntReindex) Call(
 
 func (self HuntReindex) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:    "hunt_reindex",
-		Doc:     "Reindex a hunt. This is mostly useful for debugging and to force an index operation out of band. Hunts will normally be reindexed periodically automatically.",
-		ArgType: type_map.AddType(scope, &HuntReindexArgs{}),
+		Name:     "hunt_reindex",
+		Doc:      "Reindex a hunt. This is mostly useful for debugging and to force an index operation out of band. Hunts will normally be reindexed periodically automatically.",
+		ArgType:  type_map.AddType(scope, &HuntReindexArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.SERVER_ADMIN).Build(),
 	}
 }
 

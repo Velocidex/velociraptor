@@ -178,6 +178,7 @@ func (self VirtualFilesystemAccessor) Describe() *AccessorDescriptor {
 	return &AccessorDescriptor{
 		Name:        "virtual",
 		Description: "An accessor for virtual mapped filesystems",
+		CallSite:    NewCallSite(),
 	}
 }
 

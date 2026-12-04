@@ -116,7 +116,8 @@ func (self *DefaultDeviceManager) DescribeAccessors() (res []*AccessorDescriptor
 	defer self.mu.Unlock()
 
 	for _, h := range self.handlers {
-		res = append(res, h.Describe())
+		desc := h.Describe()
+		res = append(res, desc)
 	}
 	return res
 }

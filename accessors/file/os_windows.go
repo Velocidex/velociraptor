@@ -151,6 +151,7 @@ func (self OSFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 		Name:        "file",
 		Description: `Access the filesystem using the OS API.`,
 		Permissions: []acls.ACL_PERMISSION{acls.FILESYSTEM_READ},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 
