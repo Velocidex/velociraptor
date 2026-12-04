@@ -59,6 +59,7 @@ func (self UnimplementedAccessor) Describe() *AccessorDescriptor {
 	return &AccessorDescriptor{
 		Name:        self.Name,
 		Description: "Blocked accessor",
+		CallSite:    NewCallSite(),
 	}
 }
 

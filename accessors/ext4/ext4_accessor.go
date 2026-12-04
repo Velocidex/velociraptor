@@ -86,6 +86,7 @@ func (self Ext4FileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "raw_ext4",
 		Description: `Access the Ext4 filesystem inside an image by parsing the image.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

@@ -465,6 +465,7 @@ func (self CollectorAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "collector",
 		Description: `Open a collector zip file as if it was a directory - automatically expand sparse files.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 
@@ -479,5 +480,6 @@ func init() {
 		}, accessors.AccessorDescriptor{
 			Name:        "collector_sparse",
 			Description: `Open a collector zip file as if it was a directory - does not expand sparse files.`,
+			CallSite:    accessors.NewCallSite(),
 		}))
 }

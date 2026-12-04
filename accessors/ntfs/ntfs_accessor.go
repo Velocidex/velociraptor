@@ -153,6 +153,7 @@ func (self NTFSFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "raw_ntfs",
 		Description: `Access the NTFS filesystem inside an image by parsing NTFS.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

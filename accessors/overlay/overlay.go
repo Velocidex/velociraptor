@@ -47,6 +47,7 @@ func (self OverlayFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 		Permissions: []acls.ACL_PERMISSION{},
 		ScopeVar:    constants.OVERLAY_ACCESSOR_DELEGATES,
 		ArgType:     &OverlayFileSystemAccessorArgs{},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

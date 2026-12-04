@@ -115,6 +115,7 @@ func (self FATFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 	return &accessors.AccessorDescriptor{
 		Name:        "fat",
 		Description: `Access the FAT filesystem inside an image by parsing FAT.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

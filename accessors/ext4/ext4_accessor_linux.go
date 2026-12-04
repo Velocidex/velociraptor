@@ -94,6 +94,7 @@ func (self LinuxExt4FileSystemAccessor) Describe() *accessors.AccessorDescriptor
 	return &accessors.AccessorDescriptor{
 		Name:        "ext4",
 		Description: `Access files by parsing the raw ext4 filesystems.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

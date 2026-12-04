@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -444,6 +445,11 @@ func GetCanonicalFilename(accessor string,
 	return raw_accessor.GetCanonicalFilename(path)
 }
 
+type CallSite struct {
+	File, Fn string
+	Line     int
+}
+
 type AccessorDescriptor struct {
 	Name        string
 	Description string
@@ -460,6 +466,23 @@ type AccessorDescriptor struct {
 
 	// The version of the description.
 	Version int
+
+	CallSite CallSite
+}
+
+func NewCallSite() (res CallSite) {
+	// Report the location of our caller - this is usually the Describe()
+	// function of the accessor definition.
+	pc, _, _, ok := runtime.Caller(1)
+	if ok {
+		fn := runtime.FuncForPC(pc)
+		file, line := fn.FileLine(pc)
+		res.Line = line
+		res.File = strings.TrimPrefix(file, utils.ProjectRoot)
+		res.Fn = fn.Name()
+	}
+	return res
+
 }
 
 func (self AccessorDescriptor) Metadata() *ordereddict.Dict {
@@ -475,6 +498,12 @@ func (self AccessorDescriptor) Metadata() *ordereddict.Dict {
 
 	if self.ScopeVar != "" {
 		res.Set("ScopeVar", self.ScopeVar)
+	}
+
+	if self.CallSite.File != "" {
+		res.Set("File", self.CallSite.File).
+			Set("Fn", self.CallSite.Fn).
+			Set("Line", self.CallSite.Line)
 	}
 
 	return res

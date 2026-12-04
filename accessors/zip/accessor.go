@@ -347,6 +347,7 @@ func (self ZipFileSystemAccessor) Describe() *accessors.AccessorDescriptor {
 
 		// Doesn't need special permissions as we open the delegate
 		Permissions: []acls.ACL_PERMISSION{},
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

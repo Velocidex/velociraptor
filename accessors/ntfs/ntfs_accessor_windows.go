@@ -130,6 +130,7 @@ func (self WindowsNTFSFileSystemAccessor) Describe() *accessors.AccessorDescript
 	return &accessors.AccessorDescriptor{
 		Name:        "ntfs",
 		Description: `Access the NTFS filesystem by parsing NTFS structures.`,
+		CallSite:    accessors.NewCallSite(),
 	}
 }
 

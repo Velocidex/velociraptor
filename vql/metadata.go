@@ -1,12 +1,12 @@
 package vql
 
 import (
-	"path/filepath"
 	"runtime"
 	"strings"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 // Where is the plugin allowed to run on.
@@ -41,7 +41,7 @@ func (self *MetadataBuilder) Build() *ordereddict.Dict {
 		file, line := fn.FileLine(pc)
 		self.Dict.
 			Set("Line", line).
-			Set("File", strings.TrimPrefix(file, ProjectRoot)).
+			Set("File", strings.TrimPrefix(file, utils.ProjectRoot)).
 			Set("Fn", fn.Name())
 	}
 	return self.Dict
@@ -66,15 +66,4 @@ func (self *MetadataBuilder) ExecutionContext(
 
 func VQLMetadata() *MetadataBuilder {
 	return &MetadataBuilder{ordereddict.NewDict()}
-}
-
-var (
-	ProjectRoot = projectRoot()
-)
-
-func projectRoot() string {
-	_, file, _, _ := runtime.Caller(0)
-	res := filepath.Dir(filepath.Dir(file)) + string(filepath.Separator)
-	res = strings.ReplaceAll(res, "\\", "/")
-	return res
 }
