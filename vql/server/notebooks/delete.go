@@ -30,6 +30,9 @@ func (self *DeleteNotebookPlugin) Call(ctx context.Context,
 
 		arg := &DeleteNotebookArgs{}
 
+		// Deleting a whole notebook via automation is destructive, so
+		// keep SERVER_ADMIN here even though the interactive API uses
+		// NOTEBOOK_EDITOR.
 		err := vql_subsystem.CheckAccess(scope, acls.SERVER_ADMIN)
 		if err != nil {
 			scope.Log("notebook_delete: %s", err)

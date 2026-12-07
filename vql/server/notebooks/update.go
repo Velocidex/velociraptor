@@ -31,7 +31,7 @@ func (self UpdateNotebookCellFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.COLLECT_SERVER)
+	err := vql_subsystem.CheckAccess(scope, acls.NOTEBOOK_EDITOR)
 	if err != nil {
 		scope.Log("notebook_update_cell: %v", err)
 		return vfilter.Null{}
@@ -177,7 +177,7 @@ func (self UpdateNotebookCellFunction) Info(scope vfilter.Scope, type_map *vfilt
 		ArgType: type_map.AddType(scope, &UpdateNotebookCellFunctionArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
-			Permissions(acls.COLLECT_SERVER).Build(),
+			Permissions(acls.NOTEBOOK_EDITOR).Build(),
 		Version: 2,
 	}
 }
@@ -198,7 +198,7 @@ func (self UpdateNotebookFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.COLLECT_SERVER)
+	err := vql_subsystem.CheckAccess(scope, acls.NOTEBOOK_EDITOR)
 	if err != nil {
 		scope.Log("notebook_update: %v", err)
 		return vfilter.Null{}
@@ -296,7 +296,7 @@ func (self UpdateNotebookFunction) Info(scope vfilter.Scope, type_map *vfilter.T
 		ArgType: type_map.AddType(scope, &UpdateNotebookFunctionArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
-			Permissions(acls.COLLECT_SERVER).Build(),
+			Permissions(acls.NOTEBOOK_EDITOR).Build(),
 	}
 }
 
