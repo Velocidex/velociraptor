@@ -132,6 +132,13 @@ func (self *HuntManager) Start(
 	}
 
 	err = journal.WatchQueueWithCB(ctx, config_obj, wg,
+		artifacts.CLIENT_METADATA_MODIFICATION, "HuntManager",
+		self.ProcessMetadataChange)
+	if err != nil {
+		return err
+	}
+
+	err = journal.WatchQueueWithCB(ctx, config_obj, wg,
 		artifacts.INTERROGATION_QUEUE, "HuntManager",
 		self.ProcessInterrogation)
 	if err != nil {
@@ -175,10 +182,11 @@ func (self *HuntManager) ProcessInterrogation(
 
 	return self.participateInRunningHunts(ctx, config_obj, client_id,
 		// When a new client is interrogated, it can only really
-		// affect hunts with OS conditions.
+		// affect hunts with OS or hostname conditions.
 		func(hunt *api_proto.Hunt) bool {
 			return hunt.Condition != nil &&
-				hunt.Condition.GetOs() != nil
+				(hunt.Condition.GetOs() != nil ||
+					hunt.Condition.HostnameRegex != "")
 		})
 }
 
@@ -290,6 +298,37 @@ func (self *HuntManager) ProcessLabelChange(
 		})
 }
 
+// When the metadata of a client changes, the client may now match
+// hunts with metadata conditions.
+func (self *HuntManager) ProcessMetadataChange(
+	ctx context.Context,
+	config_obj *config_proto.Config,
+	row *ordereddict.Dict) error {
+
+	client_id, pres := row.GetString("client_id")
+	if !pres {
+		return nil
+	}
+
+	client_info_manager, err := services.GetClientInfoManager(config_obj)
+	if err != nil {
+		return err
+	}
+
+	// The server has metadata too, but hunts only run on clients.
+	err = client_info_manager.ValidateClientId(
+		client_id, !services.SERVER_OK)
+	if err != nil {
+		return nil
+	}
+
+	return self.participateInRunningHunts(ctx, config_obj, client_id,
+		func(hunt *api_proto.Hunt) bool {
+			return hunt.Condition != nil &&
+				len(hunt.Condition.Metadata) > 0
+		})
+}
+
 func (self *HuntManager) participateInRunningHunts(ctx context.Context,
 	config_obj *config_proto.Config, client_id string,
 	should_participate_cb func(hunt *api_proto.Hunt) bool) error {
@@ -362,10 +401,19 @@ func (self *HuntManager) ProcessParticipationWithError(
 		return err
 	}
 
-	// Get some info about the client
-	host_os, err := services.GetClientInfoItemString(ctx, config_obj, participation_row.ClientId,
-		func(record *actions_proto.ClientInfo) (string, error) {
-			return record.System, nil
+	// Get some info about the client. The record only holds the
+	// indexed metadata keys, which are the ones a hunt can match.
+	var host_os, hostname, fqdn string
+	metadata := make(map[string]string)
+	_, err = services.GetClientInfoItem(ctx, config_obj, participation_row.ClientId,
+		func(record *actions_proto.ClientInfo) (interface{}, error) {
+			host_os = record.System
+			hostname = record.Hostname
+			fqdn = record.Fqdn
+			for k, v := range record.Metadata {
+				metadata[k] = v
+			}
+			return nil, nil
 		})
 	if err != nil {
 		return fmt.Errorf("hunt_manager: failed to get client %v: %w",
@@ -412,10 +460,25 @@ func (self *HuntManager) ProcessParticipationWithError(
 		hunt_obj.State != api_proto.Hunt_RUNNING {
 		// Hunt is stopped.
 		return fmt.Errorf("Hunt %v is stopped", participation_row.HuntId)
+	}
 
-	} else if !huntMatchesOS(hunt_obj, services.NewClientOS(host_os)) {
+	// The client has to pass every condition of the hunt.
+	matcher, err := NewConditionMatcher(hunt_obj.Condition)
+	if err != nil {
+		return fmt.Errorf("Hunt %v: %w", participation_row.HuntId, err)
+	}
+
+	if !matcher.MatchOS(host_os) {
 		// Hunt does not match OS condition
 		return fmt.Errorf("Hunt %v: %v does not match OS condition",
+			participation_row.HuntId, participation_row.ClientId)
+
+	} else if !matcher.MatchHostname(hostname, fqdn) {
+		return fmt.Errorf("Hunt %v: %v does not match hostname condition",
+			participation_row.HuntId, participation_row.ClientId)
+
+	} else if !matcher.MatchMetadata(metadata) {
+		return fmt.Errorf("Hunt %v: %v does not match metadata condition",
 			participation_row.HuntId, participation_row.ClientId)
 
 		// Ignore hunts with label conditions which
@@ -529,27 +592,6 @@ func huntHasExcludeLabel(
 	}
 
 	// Not excluded - schedule the client.
-	return true
-}
-
-func huntMatchesOS(hunt_obj *api_proto.Hunt, os services.ClientOS) bool {
-	if hunt_obj.Condition == nil {
-		return true
-	}
-	os_condition := hunt_obj.Condition.GetOs()
-	if os_condition == nil {
-		return true
-	}
-
-	switch os_condition.Os {
-	case api_proto.HuntOsCondition_WINDOWS:
-		return os == services.Windows
-	case api_proto.HuntOsCondition_LINUX:
-		return os == services.Linux
-	case api_proto.HuntOsCondition_OSX:
-		return os == services.MacOS
-	}
-
 	return true
 }
 

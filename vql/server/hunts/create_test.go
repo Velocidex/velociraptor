@@ -35,6 +35,8 @@ type TestSuite struct {
 func (self *TestSuite) SetupTest() {
 	self.ConfigObj = self.LoadConfig()
 	self.ConfigObj.Services.HuntDispatcher = true
+	self.ConfigObj.Defaults.IndexedClientMetadata = []string{
+		"department", "site"}
 
 	self.TestSuite.SetupTest()
 
@@ -92,6 +94,49 @@ var testCases = []struct {
 			Set("description", "foo").
 			Set("os", "windows").
 			Set("include_labels", "IncludeLabel").
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "hostname hunt",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("hostname_regex", "^dc[0-9]+").
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "metadata hunt",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("metadata", ordereddict.NewDict().
+				Set("department", "^finance$").
+				Set("site", "london|paris")).
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "hunt with all the conditions",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("os", "linux").
+			Set("include_labels", "IncludeLabel").
+			Set("exclude_labels", "ExcludeLabel").
+			Set("hostname_regex", "^web").
+			Set("metadata", ordereddict.NewDict().
+				Set("department", "finance")).
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "metadata key that is not indexed is rejected",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("metadata", ordereddict.NewDict().
+				Set("owner", "bob")).
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "invalid hostname regex is rejected",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("hostname_regex", "dc[").
 			Set("artifacts", "Test.Artifact"),
 	},
 }
