@@ -21,6 +21,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
+	"www.velocidex.com/golang/velociraptor/services/hunt_manager"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
@@ -598,101 +599,53 @@ func (self *ApiServer) EstimateHunt(
 		}
 	}
 
-	if in.Condition != nil {
-		labels := in.Condition.GetLabels()
-		if labels != nil && len(labels.Label) > 0 {
-			// Multiple labels imply an OR relationship - if a client
-			// has any of the labels set, it will be scheduled.
-			seen := make(map[string]bool)
-			for _, label := range labels.Label {
-				for entity := range indexer.SearchIndexWithPrefix(
-					ctx, org_config_obj, "label:"+label) {
-					is_client_recent(entity.Entity, seen)
-				}
-			}
-
-			// Remove any excluded labels.
-			if in.Condition.ExcludedLabels != nil {
-				for _, label := range in.Condition.ExcludedLabels.Label {
-					for entity := range indexer.SearchIndexWithPrefix(
-						ctx, org_config_obj, "label:"+label) {
-						delete(seen, entity.Entity)
-					}
-				}
-			}
-
-			return &api_proto.HuntStats{
-				TotalClientsScheduled: uint64(len(seen)),
-			}, nil
-		}
-
-		os_condition := in.Condition.GetOs()
-		if os_condition != nil &&
-			os_condition.Os != api_proto.HuntOsCondition_ALL {
-			seen := make(map[string]bool)
-			os_name := ""
-			switch os_condition.Os {
-			case api_proto.HuntOsCondition_WINDOWS:
-				os_name = "windows"
-			case api_proto.HuntOsCondition_LINUX:
-				os_name = "linux"
-			case api_proto.HuntOsCondition_OSX:
-				os_name = "darwin"
-			}
-
-			for hit := range indexer.SearchIndexWithPrefix(ctx, org_config_obj, "all") {
-				client_id := hit.Entity
-				system, err := services.GetClientInfoItem(ctx, org_config_obj, client_id,
-					func(record *actions_proto.ClientInfo) (interface{}, error) {
-						return record.System, nil
-					})
-				if err == nil {
-					if os_name == system {
-						is_client_recent(hit.Entity, seen)
-					}
-				}
-			}
-
-			// Remove any excluded labels.
-			if in.Condition.ExcludedLabels != nil {
-				for _, label := range in.Condition.ExcludedLabels.Label {
-					for entity := range indexer.SearchIndexWithPrefix(
-						ctx, org_config_obj, "label:"+label) {
-						delete(seen, entity.Entity)
-					}
-				}
-			}
-
-			return &api_proto.HuntStats{
-				TotalClientsScheduled: uint64(len(seen)),
-			}, nil
-		}
-
-		// No condition, just count all the clients.
-		seen := make(map[string]bool)
-		for hit := range indexer.SearchIndexWithPrefix(ctx, org_config_obj, "all") {
-			is_client_recent(hit.Entity, seen)
-		}
-
-		// Remove any excluded labels.
-		if in.Condition.ExcludedLabels != nil {
-			for _, label := range in.Condition.ExcludedLabels.Label {
-				for entity := range indexer.SearchIndexWithPrefix(
-					ctx, org_config_obj, "label:"+label) {
-					delete(seen, entity.Entity)
-				}
-			}
-		}
-
-		return &api_proto.HuntStats{
-			TotalClientsScheduled: uint64(len(seen)),
-		}, nil
+	matcher, err := hunt_manager.ValidateHuntCondition(
+		org_config_obj, in.Condition)
+	if err != nil {
+		return nil, InvalidStatus(err.Error())
 	}
 
-	// No condition, just count all the clients.
+	matches_client_info := func(client_id string) bool {
+		if !matcher.NeedsClientInfo() {
+			return true
+		}
+
+		matched := false
+		_, err := services.GetClientInfoItem(ctx, org_config_obj, client_id,
+			func(record *actions_proto.ClientInfo) (interface{}, error) {
+				matched = matcher.MatchClientInfo(record)
+				return nil, nil
+			})
+		return err == nil && matched
+	}
+
+	// Start from the clients that have any one of the included
+	// labels, or from all the clients when there are none.
+	terms := []string{"all"}
+	labels := in.Condition.GetLabels().GetLabel()
+	if len(labels) > 0 {
+		terms = nil
+		for _, label := range labels {
+			terms = append(terms, "label:"+label)
+		}
+	}
+
 	seen := make(map[string]bool)
-	for hit := range indexer.SearchIndexWithPrefix(ctx, org_config_obj, "all") {
-		is_client_recent(hit.Entity, seen)
+	for _, term := range terms {
+		for hit := range indexer.SearchIndexWithPrefix(
+			ctx, org_config_obj, term) {
+			if !seen[hit.Entity] && matches_client_info(hit.Entity) {
+				is_client_recent(hit.Entity, seen)
+			}
+		}
+	}
+
+	// Remove any excluded labels.
+	for _, label := range in.Condition.GetExcludedLabels().GetLabel() {
+		for entity := range indexer.SearchIndexWithPrefix(
+			ctx, org_config_obj, "label:"+label) {
+			delete(seen, entity.Entity)
+		}
 	}
 
 	return &api_proto.HuntStats{

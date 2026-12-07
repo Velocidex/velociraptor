@@ -1,0 +1,13 @@
+.hunt-metadata-condition {
+    display: flex;
+    margin-top: 4px;
+}
+
+.hunt-metadata-condition .hunt-metadata-key {
+    flex: 0 0 35%;
+    margin-right: 4px;
+}
+
+.hunt-metadata-condition .regex-form {
+    width: 100%;
+}
