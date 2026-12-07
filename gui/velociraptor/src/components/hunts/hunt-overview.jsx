@@ -271,6 +271,20 @@ export default class HuntOverview extends React.Component {
                         <dt className="col-4">{T("Include OS")}</dt>
                         <dd className="col-8">{hunt.condition.os.os}</dd>
                       </>}
+                    { hunt.condition && hunt.condition.hostname_regex &&
+                      <>
+                        <dt className="col-4">{T("Include Hostname")}</dt>
+                        <dd className="col-8">{hunt.condition.hostname_regex}</dd>
+                      </>}
+                    { hunt.condition && !_.isEmpty(hunt.condition.metadata) &&
+                      <>
+                        <dt className="col-4">{T("Include Metadata")}</dt>
+                        <dd className="col-8">
+                          {_.map(hunt.condition.metadata, (v, idx) => {
+                              return <div key={idx}>{v.key} =~ {v.regex}</div>;
+                          })}
+                        </dd>
+                      </>}
                     { hunt.condition && hunt.condition.excluded_labels &&
                       <>
                         <dt className="col-4">{T("Excluded Labels")}</dt>
