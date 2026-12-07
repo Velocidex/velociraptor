@@ -599,7 +599,8 @@ func (self *ApiServer) EstimateHunt(
 		}
 	}
 
-	matcher, err := hunt_manager.NewConditionMatcher(in.Condition)
+	matcher, err := hunt_manager.ValidateHuntCondition(
+		org_config_obj, in.Condition)
 	if err != nil {
 		return nil, InvalidStatus(err.Error())
 	}
@@ -612,8 +613,7 @@ func (self *ApiServer) EstimateHunt(
 		matched := false
 		_, err := services.GetClientInfoItem(ctx, org_config_obj, client_id,
 			func(record *actions_proto.ClientInfo) (interface{}, error) {
-				matched = matcher.MatchOS(record.System) &&
-					matcher.MatchHostname(record.Hostname, record.Fqdn)
+				matched = matcher.MatchClientInfo(record)
 				return nil, nil
 			})
 		return err == nil && matched
@@ -645,17 +645,6 @@ func (self *ApiServer) EstimateHunt(
 		for entity := range indexer.SearchIndexWithPrefix(
 			ctx, org_config_obj, "label:"+label) {
 			delete(seen, entity.Entity)
-		}
-	}
-
-	// The metadata is not in the index and each client costs a
-	// datastore read, so only check the clients that are left.
-	if matcher.HasMetadata() {
-		for client_id := range seen {
-			metadata, err := client_info_manager.GetMetadata(ctx, client_id)
-			if err != nil || !matcher.MatchMetadata(metadata) {
-				delete(seen, client_id)
-			}
 		}
 	}
 

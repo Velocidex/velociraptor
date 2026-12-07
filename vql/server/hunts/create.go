@@ -65,7 +65,7 @@ type ScheduleHuntFunctionArg struct {
 	ExcludeLabels []string          `vfilter:"optional,field=exclude_labels,doc=If specified exclude these labels"`
 	OS            string            `vfilter:"optional,field=os,doc=If specified target this OS"`
 	HostnameRegex string            `vfilter:"optional,field=hostname_regex,doc=If specified only include clients with a hostname or FQDN that matches this regex"`
-	Metadata      *ordereddict.Dict `vfilter:"optional,field=metadata,doc=If specified only include clients with matching metadata. A dict of metadata key to a regex for the value."`
+	Metadata      *ordereddict.Dict `vfilter:"optional,field=metadata,doc=If specified only include clients with matching metadata. A dict of metadata key to a regex for the value. The keys must be listed in Defaults.indexed_client_metadata."`
 	OrgIds        []string          `vfilter:"optional,field=org_id,doc=If set the collection will be started in the specified orgs."`
 }
 

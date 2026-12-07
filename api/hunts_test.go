@@ -28,6 +28,7 @@ func (self *HuntsAPITest) SetupTest() {
 	self.ConfigObj.Services.HuntManager = true
 	// Disable periodic background refresh so index flush behavior is deterministic.
 	self.ConfigObj.Defaults.HuntDispatcherRefreshSec = -1
+	self.ConfigObj.Defaults.IndexedClientMetadata = []string{"department"}
 
 	self.LoadArtifactsIntoConfig([]string{
 		"name: Server.Audit.Logs\ntype: SERVER_EVENT\n",
@@ -214,11 +215,18 @@ func (self *HuntsAPITest) TestEstimateHunt() {
 			stats.TotalClientsScheduled, test_case.name)
 	}
 
-	_, err = server.EstimateHunt(self.Ctx,
-		&api_proto.HuntEstimateRequest{
-			Condition: &api_proto.HuntCondition{HostnameRegex: "dc["},
-		})
-	assert.Error(t, err)
+	for _, condition := range []*api_proto.HuntCondition{
+		{HostnameRegex: "dc["},
+
+		// The key is not in Defaults.IndexedClientMetadata.
+		{Metadata: []*api_proto.HuntMetadataCondition{{
+			Key: "site", Regex: "london",
+		}}},
+	} {
+		_, err = server.EstimateHunt(self.Ctx,
+			&api_proto.HuntEstimateRequest{Condition: condition})
+		assert.Error(t, err)
+	}
 }
 
 func TestHuntsAPI(t *testing.T) {

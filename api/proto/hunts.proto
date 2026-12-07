@@ -56,7 +56,9 @@ message HuntCondition {
             friendly_name: "Hostname",
         }];
 
-    // Each entry must match the client's metadata.
+    // Each entry must match the client's metadata. Only the keys in
+    // Defaults.indexed_client_metadata can be used because the
+    // others are not in the client record.
     repeated HuntMetadataCondition metadata = 6 [(sem_type) = {
             friendly_name: "Client Metadata",
         }];

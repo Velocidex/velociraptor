@@ -8,6 +8,7 @@ import Form from 'react-bootstrap/Form';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import RegEx from '../forms/regex.jsx';
 import T from '../i8n/i8n.jsx';
+import UserConfig from '../core/user.jsx';
 
 import './conditions.css';
 
@@ -116,18 +117,27 @@ export function isValidCondition(condition) {
 }
 
 // Edits the list of client metadata conditions. Each row is a
-// metadata key and a regex for its value.
+// metadata key and a regex for its value. The server only accepts the
+// keys listed in Defaults.indexed_client_metadata, so those are the
+// only keys offered.
 export class MetadataConditionForm extends React.Component {
+    static contextType = UserConfig;
+
     static propTypes = {
         // An array of {key, regex} objects.
         value: PropTypes.array,
         onChange: PropTypes.func.isRequired,
     };
 
+    indexedKeys = ()=>(this.context && this.context.traits &&
+                       this.context.traits.customizations &&
+                       this.context.traits.customizations.indexed_client_metadata) || [];
+
     rows = ()=>this.props.value || [];
 
     addRow = ()=>{
-        this.props.onChange([...this.rows(), {key: "", regex: ""}]);
+        let key = this.indexedKeys()[0] || "";
+        this.props.onChange([...this.rows(), {key: key, regex: ""}]);
     }
 
     removeRow = idx=>{
@@ -143,10 +153,18 @@ export class MetadataConditionForm extends React.Component {
     }
 
     render() {
+        let indexed = this.indexedKeys();
+        if (_.isEmpty(indexed) && _.isEmpty(this.rows())) {
+            return <Form.Text className="text-muted">
+                     {T("No client metadata keys are indexed. Add keys to Defaults.indexed_client_metadata in the server config to target them.")}
+                   </Form.Text>;
+        }
+
         return (
             <div>
               <ButtonGroup>
                 <Button variant="default-outline" size="sm"
+                        disabled={_.isEmpty(indexed)}
                         onClick={e=>{
                             this.addRow();
                             e.preventDefault();
@@ -157,6 +175,12 @@ export class MetadataConditionForm extends React.Component {
               </ButtonGroup>
 
               {_.map(this.rows(), (x, idx)=>{
+                  // A copied hunt can hold a key that is no longer
+                  // indexed. Show it so the user can see why the
+                  // server rejects the hunt.
+                  let keys = _.includes(indexed, x.key) ? indexed :
+                      [x.key, ...indexed];
+
                   return <div key={idx} className="hunt-metadata-condition">
                            <Button variant="default-outline" size="sm"
                                    className="left-joined-btn"
@@ -168,13 +192,16 @@ export class MetadataConditionForm extends React.Component {
                              <FontAwesomeIcon icon="trash"/>
                            </Button>
                            <Form.Control
+                             as="select"
                              className="hunt-metadata-key"
-                             placeholder={T("Key")}
-                             spellCheck="false"
                              value={x.key}
                              onChange={e=>this.setRow(
                                  idx, "key", e.currentTarget.value)}
-                           />
+                           >
+                             {_.map(keys, k=>{
+                                 return <option key={k} value={k}>{k}</option>;
+                             })}
+                           </Form.Control>
                            <RegEx
                              value={x.regex}
                              setValue={v=>this.setRow(idx, "regex", v)}

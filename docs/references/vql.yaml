@@ -5127,6 +5127,11 @@
        case insensitive and are not anchored. A client that does not
        have a metadata key is matched as if the value was empty.
 
+    4. Only the metadata keys listed in `Defaults.indexed_client_metadata`
+       in the server config can be used in `metadata`. These are kept in
+       memory with the client record, so checking them does not read the
+       datastore.
+
     ```vql
     SELECT hunt(
         description="Finance domain controllers",
@@ -5197,7 +5202,8 @@
   - name: metadata
     type: ordereddict.Dict
     description: If specified only include clients with matching metadata. A dict
-      of metadata key to a regex for the value.
+      of metadata key to a regex for the value. The keys must be listed in
+      Defaults.indexed_client_metadata.
   - name: org_id
     type: string
     description: If set the collection will be started in the specified orgs.
@@ -5206,7 +5212,7 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.ScheduleHuntFunction.Info
-    Line: "311"
+    Line: "316"
     permissions: START_HUNT,ORG_ADMIN
   platforms:
   - darwin_amd64_cgo
@@ -5266,7 +5272,7 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.AddToHuntFunction.Info
-    Line: "473"
+    Line: "478"
     permissions: START_HUNT
   platforms:
   - darwin_amd64_cgo

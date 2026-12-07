@@ -35,6 +35,8 @@ type TestSuite struct {
 func (self *TestSuite) SetupTest() {
 	self.ConfigObj = self.LoadConfig()
 	self.ConfigObj.Services.HuntDispatcher = true
+	self.ConfigObj.Defaults.IndexedClientMetadata = []string{
+		"department", "site"}
 
 	self.TestSuite.SetupTest()
 
@@ -120,6 +122,14 @@ var testCases = []struct {
 			Set("hostname_regex", "^web").
 			Set("metadata", ordereddict.NewDict().
 				Set("department", "finance")).
+			Set("artifacts", "Test.Artifact"),
+	},
+	{
+		description: "metadata key that is not indexed is rejected",
+		args: ordereddict.NewDict().
+			Set("description", "foo").
+			Set("metadata", ordereddict.NewDict().
+				Set("owner", "bob")).
 			Set("artifacts", "Test.Artifact"),
 	},
 	{

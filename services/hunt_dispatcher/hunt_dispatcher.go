@@ -326,9 +326,10 @@ func (self *HuntDispatcher) CreateHunt(
 		return nil, errors.New("Hunt expiry is in the past!")
 	}
 
-	// Reject a condition the hunt manager will not be able to
-	// evaluate, such as an invalid regular expression.
-	_, err := hunt_manager.NewConditionMatcher(hunt.Condition)
+	// Reject a condition the hunt manager can not evaluate cheaply
+	// or at all, such as an invalid regular expression or a metadata
+	// key that is not indexed.
+	_, err := hunt_manager.ValidateHuntCondition(config_obj, hunt.Condition)
 	if err != nil {
 		return nil, err
 	}

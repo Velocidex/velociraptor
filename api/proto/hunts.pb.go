@@ -283,7 +283,9 @@ type HuntCondition struct {
 	// A case insensitive regular expression matched against the
 	// hostname and the FQDN of the client.
 	HostnameRegex string `protobuf:"bytes,5,opt,name=hostname_regex,json=hostnameRegex,proto3" json:"hostname_regex,omitempty"`
-	// Each entry must match the client's metadata.
+	// Each entry must match the client's metadata. Only the keys in
+	// Defaults.indexed_client_metadata can be used because the
+	// others are not in the client record.
 	Metadata      []*HuntMetadataCondition `protobuf:"bytes,6,rep,name=metadata,proto3" json:"metadata,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -45,6 +45,7 @@ func (self *HuntTestSuite) SetupTest() {
 	self.ConfigObj.Services.FrontendServer = true
 	self.ConfigObj.Services.HuntDispatcher = true
 	self.ConfigObj.Services.HuntManager = true
+	self.ConfigObj.Defaults.IndexedClientMetadata = []string{"department"}
 
 	//hunt_dispatcher.DEBUG = true
 
@@ -941,6 +942,12 @@ func (self *HuntTestSuite) TestHuntInvalidCondition() {
 	}, {
 		Metadata: []*api_proto.HuntMetadataCondition{{
 			Regex: "finance",
+		}},
+	}, {
+		// Only indexed keys are allowed.
+		Metadata: []*api_proto.HuntMetadataCondition{{
+			Key:   "site",
+			Regex: "london",
 		}},
 	}} {
 		_, err = hunt_dispatcher.CreateHunt(

@@ -401,13 +401,18 @@ func (self *HuntManager) ProcessParticipationWithError(
 		return err
 	}
 
-	// Get some info about the client
+	// Get some info about the client. The record only holds the
+	// indexed metadata keys, which are the ones a hunt can match.
 	var host_os, hostname, fqdn string
+	metadata := make(map[string]string)
 	_, err = services.GetClientInfoItem(ctx, config_obj, participation_row.ClientId,
 		func(record *actions_proto.ClientInfo) (interface{}, error) {
 			host_os = record.System
 			hostname = record.Hostname
 			fqdn = record.Fqdn
+			for k, v := range record.Metadata {
+				metadata[k] = v
+			}
 			return nil, nil
 		})
 	if err != nil {
@@ -472,19 +477,16 @@ func (self *HuntManager) ProcessParticipationWithError(
 		return fmt.Errorf("Hunt %v: %v does not match hostname condition",
 			participation_row.HuntId, participation_row.ClientId)
 
+	} else if !matcher.MatchMetadata(metadata) {
+		return fmt.Errorf("Hunt %v: %v does not match metadata condition",
+			participation_row.HuntId, participation_row.ClientId)
+
 		// Ignore hunts with label conditions which
 		// exclude this client.
 
 	} else if !huntHasLabel(ctx, config_obj, hunt_obj,
 		participation_row.ClientId) {
 		return fmt.Errorf("Hunt %v: hunt label does not match with %v",
-			participation_row.HuntId, participation_row.ClientId)
-
-		// The metadata is read from the datastore so check it last.
-
-	} else if !huntMatchesMetadata(ctx, config_obj, matcher,
-		participation_row.ClientId) {
-		return fmt.Errorf("Hunt %v: %v does not match metadata condition",
 			participation_row.HuntId, participation_row.ClientId)
 	}
 
@@ -591,29 +593,6 @@ func huntHasExcludeLabel(
 
 	// Not excluded - schedule the client.
 	return true
-}
-
-// Check if the client should be scheduled based on its metadata.
-func huntMatchesMetadata(
-	ctx context.Context,
-	config_obj *config_proto.Config,
-	matcher *ConditionMatcher, client_id string) bool {
-
-	if !matcher.HasMetadata() {
-		return true
-	}
-
-	client_info_manager, err := services.GetClientInfoManager(config_obj)
-	if err != nil {
-		return false
-	}
-
-	metadata, err := client_info_manager.GetMetadata(ctx, client_id)
-	if err != nil {
-		return false
-	}
-
-	return matcher.MatchMetadata(metadata)
 }
 
 // Check if we already launched it on this client. We maintain

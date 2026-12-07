@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/Velocidex/ordereddict"
+	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/services"
-	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 type metadataMatcher struct {
@@ -17,9 +17,10 @@ type metadataMatcher struct {
 }
 
 // ConditionMatcher checks a client against the OS, hostname and
-// metadata parts of a hunt condition. It does not check labels: the
-// hunt manager asks the labeler and the hunt estimate reads the
-// label index.
+// metadata parts of a hunt condition. All three come from the client
+// record, which is held in memory. It does not check labels: the hunt
+// manager asks the labeler and the hunt estimate reads the label
+// index.
 type ConditionMatcher struct {
 	os       api_proto.HuntOsCondition_OS
 	hostname *regexp.Regexp
@@ -27,8 +28,7 @@ type ConditionMatcher struct {
 }
 
 // NewConditionMatcher compiles the expressions in the condition. It
-// fails when one of them is not a valid regular expression, so it
-// also validates a condition before the hunt is stored.
+// fails when one of them is not a valid regular expression.
 func NewConditionMatcher(
 	condition *api_proto.HuntCondition) (*ConditionMatcher, error) {
 	result := &ConditionMatcher{}
@@ -66,6 +66,34 @@ func NewConditionMatcher(
 	return result, nil
 }
 
+// ValidateHuntCondition is NewConditionMatcher for a new hunt or an
+// estimate. It also rejects metadata keys that are not listed in
+// Defaults.indexed_client_metadata. Only those keys are kept in the
+// client record, and reading any other key would cost a datastore
+// read for every client the hunt manager checks.
+func ValidateHuntCondition(
+	config_obj *config_proto.Config,
+	condition *api_proto.HuntCondition) (*ConditionMatcher, error) {
+
+	indexed := make(map[string]bool)
+	if config_obj.Defaults != nil {
+		for _, key := range config_obj.Defaults.IndexedClientMetadata {
+			indexed[key] = true
+		}
+	}
+
+	for _, item := range condition.GetMetadata() {
+		if item.Key != "" && !indexed[item.Key] {
+			return nil, fmt.Errorf(
+				"Metadata condition on %q: only the keys in "+
+					"Defaults.indexed_client_metadata can be used in "+
+					"a hunt condition", item.Key)
+		}
+	}
+
+	return NewConditionMatcher(condition)
+}
+
 // Hunt conditions match like the VQL =~ operator: case insensitive
 // and not anchored.
 func compileConditionRegex(expression string) (*regexp.Regexp, error) {
@@ -85,11 +113,12 @@ func (self *ConditionMatcher) MatchOS(system string) bool {
 	return true
 }
 
-// NeedsClientInfo reports whether MatchOS or MatchHostname can
-// reject a client, so callers can skip reading the client record.
+// NeedsClientInfo reports whether the matcher can reject a client, so
+// callers can skip reading the client record.
 func (self *ConditionMatcher) NeedsClientInfo() bool {
 	return self.hostname != nil ||
-		self.os != api_proto.HuntOsCondition_ALL
+		self.os != api_proto.HuntOsCondition_ALL ||
+		len(self.metadata) > 0
 }
 
 // MatchHostname passes if the expression matches either name. Both
@@ -107,26 +136,24 @@ func (self *ConditionMatcher) MatchHostname(hostname, fqdn string) bool {
 		self.hostname.MatchString(fqdn)
 }
 
-func (self *ConditionMatcher) HasMetadata() bool {
-	return len(self.metadata) > 0
-}
-
-// MatchMetadata passes if every metadata condition matches. A key
-// the client does not have is matched as an empty value, so ^$
-// selects the clients without that key.
-func (self *ConditionMatcher) MatchMetadata(metadata *ordereddict.Dict) bool {
+// MatchMetadata takes the Metadata field of the client record, which
+// holds the indexed keys. It passes if every metadata condition
+// matches. A key the client does not have is matched as an empty
+// value, so ^$ selects the clients without that key.
+func (self *ConditionMatcher) MatchMetadata(metadata map[string]string) bool {
 	for _, item := range self.metadata {
-		value := ""
-		if metadata != nil {
-			value_any, pres := metadata.Get(item.key)
-			if pres && !utils.IsNil(value_any) {
-				value = utils.ToString(value_any)
-			}
-		}
-
-		if !item.regex.MatchString(value) {
+		if !item.regex.MatchString(metadata[item.key]) {
 			return false
 		}
 	}
 	return true
+}
+
+// MatchClientInfo applies MatchOS, MatchHostname and MatchMetadata to
+// a client record.
+func (self *ConditionMatcher) MatchClientInfo(
+	record *actions_proto.ClientInfo) bool {
+	return self.MatchOS(record.System) &&
+		self.MatchHostname(record.Hostname, record.Fqdn) &&
+		self.MatchMetadata(record.Metadata)
 }
