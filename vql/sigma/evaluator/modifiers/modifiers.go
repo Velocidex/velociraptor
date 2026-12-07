@@ -68,6 +68,13 @@ func (self defaultModifier) Matches(
 	ctx context.Context, scope types.Scope,
 	actual, expected any) (bool, error) {
 
+	// String values may have wildcards and are compared case
+	// insensitively.
+	expected_str, ok := expected.(string)
+	if ok {
+		return matchString(actual, expected_str, matchExact), nil
+	}
+
 	// Delegate actual comparisons to the scope.
 	res := scope.Eq(actual, expected)
 	if res {
@@ -101,9 +108,7 @@ func (contains) Matches(
 	}
 
 	// The Sigma spec defines that by default comparisons are case-insensitive
-	return strings.Contains(
-		strings.ToLower(actual_str),
-		strings.ToLower(coerceString(expected))), nil
+	return matchString(actual, coerceString(expected), matchContains), nil
 }
 
 type endswith struct{}
@@ -112,9 +117,7 @@ func (endswith) Matches(
 	ctx context.Context, scope types.Scope,
 	actual, expected any) (bool, error) {
 	// The Sigma spec defines that by default comparisons are case-insensitive
-	return strings.HasSuffix(
-		strings.ToLower(coerceString(actual)),
-		strings.ToLower(coerceString(expected))), nil
+	return matchString(actual, coerceString(expected), matchEndsWith), nil
 }
 
 type startswith struct{}
@@ -123,9 +126,7 @@ func (startswith) Matches(
 	ctx context.Context, scope types.Scope,
 	actual, expected any) (bool, error) {
 	// The Sigma spec defines that by default comparisons are case-insensitive
-	return strings.HasPrefix(
-		strings.ToLower(coerceString(actual)),
-		strings.ToLower(coerceString(expected))), nil
+	return matchString(actual, coerceString(expected), matchStartsWith), nil
 }
 
 type windash struct{}
