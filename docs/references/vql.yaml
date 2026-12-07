@@ -5143,7 +5143,7 @@
     FROM scope()
     ```
   type: Function
-  version: 3
+  version: 4
   args:
   - name: description
     type: string
