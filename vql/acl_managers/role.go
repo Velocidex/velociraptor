@@ -38,6 +38,10 @@ func (self *RoleACLManager) GetPrincipal() string {
 	return ""
 }
 
+func (self *RoleACLManager) GetOriginalPrincipal() string {
+	return self.GetPrincipal()
+}
+
 // We have the same roles in all orgs
 func (self *RoleACLManager) CheckAccessInOrg(
 	org_id string, permission ...acls.ACL_PERMISSION) (bool, error) {

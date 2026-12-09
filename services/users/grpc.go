@@ -25,7 +25,7 @@ func (self UserManager) GetUserFromContext(ctx context.Context) (
 	}
 
 	// If the call comes from the super user we allow it.
-	if grpc_user_info.Name == utils.GetSuperuserName(org_config_obj) {
+	if utils.IsSuperuser(org_config_obj, grpc_user_info.Name) {
 		user_record = &api_proto.VelociraptorUser{
 			Name:            grpc_user_info.Name,
 			UserIsSuperuser: true,
@@ -85,7 +85,7 @@ func canUserImpersonate(
 	config_obj *config_proto.Config,
 	username string) bool {
 	// The gateway can always impersonate
-	if username == utils.GetGatewayName(config_obj) {
+	if utils.IsGatewayUser(config_obj, username) {
 		return true
 	}
 

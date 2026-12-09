@@ -503,7 +503,9 @@ func (self *ApiServer) redirectCall(
 }
 
 // This middleware runs just before the gRPC handler runs and after
-// the http request was authenticated.
+// the http request was authenticated. It checks for org redirection
+// and if the targeted org is redirected, the incoming calls are
+// served from the remote org.
 func ProxyInterceptor(
 	ctx context.Context,
 	req interface{},

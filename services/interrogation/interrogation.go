@@ -45,6 +45,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/result_sets"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/journal"
+	"www.velocidex.com/golang/velociraptor/services/sanity"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 )
@@ -319,7 +320,15 @@ func modifyRecord(ctx context.Context,
 
 	label_array, ok := row.GetStrings("Labels")
 	if ok {
-		client_info.Labels = append(client_info.Labels, label_array...)
+		// Filter the labels by the allowed labels for client self
+		// labeling.
+		for _, label := range label_array {
+			if sanity.ClientSelfLabelRegex != nil &&
+				!sanity.ClientSelfLabelRegex.MatchString(label) {
+				continue
+			}
+			client_info.Labels = append(client_info.Labels, label)
+		}
 		client_info.Labels = utils.Uniquify(client_info.Labels)
 	}
 

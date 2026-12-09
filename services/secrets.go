@@ -201,28 +201,30 @@ func (self *Secret) GetUint64(field string) uint64 {
 	return res
 }
 
-// Update the dict field from the secret if it is set.
-func (self *Secret) UpdateDict(field string, target *ordereddict.Dict) error {
+// Update the dict field from the secret if it is set. Returns a copy
+// of the original dict, merged with the secret fields.
+func (self *Secret) UpdateDict(field string, target *ordereddict.Dict) (*ordereddict.Dict, error) {
+	res_dict := target.Copy()
+
 	res, pres := self.Data.GetString(field)
 	if pres && res != "" {
 		tmp := make(map[string]string)
 		err := yaml.Unmarshal([]byte(res), &tmp)
 		if err != nil {
-			return fmt.Errorf("Secret: parsing field %v invalid yaml: %v",
+			return nil, fmt.Errorf("Secret: parsing field %v invalid yaml: %v",
 				field, err)
 		}
 		for k, v := range tmp {
 			if v != "" {
-				target.Set(k, v)
+				res_dict.Set(k, v)
 			}
 		}
 	}
 
-	return nil
+	return res_dict, nil
 }
 
 func (self *Secret) GetDict(field string) (*ordereddict.Dict, error) {
 	res := ordereddict.NewDict()
-	err := self.UpdateDict(field, res)
-	return res, err
+	return self.UpdateDict(field, res)
 }

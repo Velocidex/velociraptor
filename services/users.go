@@ -202,8 +202,8 @@ func VerifyFingerprint(
 	name := crypto_utils.GetSubjectName(cert)
 
 	// Special users should not be pinned.
-	if name == utils.GetSuperuserName(config_obj) ||
-		name == utils.GetGatewayName(config_obj) {
+	if utils.IsSuperuser(config_obj, name) ||
+		utils.IsGatewayUser(config_obj, name) {
 		return name, nil
 	}
 
