@@ -513,21 +513,6 @@ Output: [
  }
 ]
 
-# Test incrementally adding a user to an org. Create another org.
-Query: LET _ <= org_create(name="MySecondOrg", org_id="ORGID2")
-Output: []
-
-# Try to switch to the new org.
-Query: SELECT * FROM query(query={ SELECT * FROM query(query={ SELECT config.nonce FROM scope() }, org_id="ORGID2") }, runas="ReaderUser")
-Output: []
-
-Query: SELECT * FROM test_read_logs() WHERE Log =~ "User ReaderUser does not have access to org ORGID2" AND NOT Log =~ "SELECT"
-Output: [
- {
-  "Log": "Velociraptor: ERROR:query: User ReaderUser does not have access to org ORGID2 (READ_RESULTS): PermissionDenied\n"
- }
-]
-
 # OrgUser has no access to the root org so they can not switch to it.
 Query: SELECT * FROM query(query={
    SELECT * FROM query(query={
@@ -593,6 +578,21 @@ Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Lo
 Output: [
  {
   "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
+ }
+]
+
+# Test incrementally adding a user to an org. Create another org.
+Query: LET _ <= org_create(name="MySecondOrg", org_id="ORGID2")
+Output: []
+
+# Try to switch to the new org.
+Query: SELECT * FROM query(query={ SELECT * FROM query(query={ SELECT config.nonce FROM scope() }, org_id="ORGID2") }, runas="ReaderUser")
+Output: []
+
+Query: SELECT * FROM test_read_logs() WHERE Log =~ "User ReaderUser does not have access to org ORGID2" AND NOT Log =~ "SELECT"
+Output: [
+ {
+  "Log": "Velociraptor: ERROR:query: User ReaderUser does not have access to org ORGID2 (READ_RESULTS): PermissionDenied\n"
  }
 ]
 
