@@ -104,6 +104,7 @@ type HttpPluginRequest struct {
 	Secret             string              `vfilter:"optional,field=secret,doc=If specified, use this managed secret. The secret should be of type 'HTTP Secrets'. Alternatively specify the Url as secret://name"`
 	Files              []*ordereddict.Dict `vfilter:"optional,field=files,doc=If specified, upload these files using multipart form upload. For example [dict(file=\"My filename.txt\", path=OSPath, accessor=\"auto\"),]"`
 	DisableRedirects   bool                `vfilter:"optional,field=disable_redirects,doc=If set, do not follow redirects: return the first response (e.g. a 302 with its Location header)."`
+	Timeout            float64             `vfilter:"optional,field=timeout,doc=If set, give up on each request after this many seconds, including reading the response. By default only the client's connection timeout applies."`
 }
 
 func (self *HttpPluginRequest) GetUrl(url_obj *url.URL) *url.URL {
@@ -406,11 +407,22 @@ func (self *_HttpPlugin) Call(
 			}
 			method := strings.ToUpper(arg.Method)
 
+			// The request (and reading its response) is bound to this
+			// context, so a server that accepts the connection but never
+			// answers costs at most the timeout.
+			req_ctx := ctx
+			if arg.Timeout > 0 {
+				var cancel func()
+				req_ctx, cancel = context.WithTimeout(ctx,
+					time.Duration(arg.Timeout*float64(time.Second)))
+				defer cancel()
+			}
+
 			switch method {
 			case "GET":
 				{
 					req, err = NewRequestWithContext(
-						ctx, method, arg.GetUrl(url_obj), strings.NewReader(arg.Data))
+						req_ctx, method, arg.GetUrl(url_obj), strings.NewReader(arg.Data))
 					if err != nil {
 						scope.Log("%s: %v", self.Name(), err)
 						return
@@ -458,7 +470,7 @@ func (self *_HttpPlugin) Call(
 					}
 
 					req, err = NewRequestWithContext(
-						ctx, method, arg.GetUrl(url_obj), reader)
+						req_ctx, method, arg.GetUrl(url_obj), reader)
 					if err != nil {
 						scope.Log("%s: %v", self.Name(), err)
 						return
@@ -632,7 +644,7 @@ func (self _HttpPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vf
 		Name:    self.Name(),
 		Doc:     "Make a http request.",
 		ArgType: type_map.AddType(scope, &HttpPluginRequest{}),
-		Version: 4,
+		Version: 5,
 		Metadata: vql_subsystem.VQLMetadata().Permissions(
 			acls.NETWORK).Build(),
 	}
