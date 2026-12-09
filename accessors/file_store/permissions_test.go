@@ -60,4 +60,8 @@ func TestFSAccessorSecurity(t *testing.T) {
 		paths.PUBLIC_ROOT.AddChild("C.123")))
 	assert.NoError(t, file_store.IsFileAccessible(
 		paths.DOWNLOADS_ROOT.AddChild("C.123", "somefile.zip")))
+
+	// Case insensitive
+	assert.Error(t, file_store.IsFileAccessible(
+		path_specs.NewUnsafeFilestorePath("Backups", "File")))
 }

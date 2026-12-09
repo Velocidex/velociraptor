@@ -80,7 +80,13 @@ func (self QueryPlugin) Call(
 	}
 	org_config_obj := config_obj
 
+	original_principal := vql_subsystem.GetOriginalPrincipal(scope)
 	principal := vql_subsystem.GetPrincipal(scope)
+
+	// The superuser can switch identities completely
+	if utils.IsSuperuser(org_config_obj, original_principal) {
+		original_principal = principal
+	}
 
 	// Build a completely new scope to evaluate the query
 	// in.
@@ -112,16 +118,33 @@ func (self QueryPlugin) Call(
 				ctx, org_config_obj, scope, arg.OrgId, self, args)
 		}
 
-		// The subscope will switch to the specified org.
-		builder.Config = org_config_obj
-		builder.ACLManager = acl_managers.NewServerACLManager(
-			org_config_obj, principal)
+		// Check that the original principal is allowed to access this
+		// org. We do not allow to switch orgs based on the
+		// impersonated user to avoid transitory org access via
+		// impersonation.
+		acl_manager := acl_managers.NewDelegatedServerACLManager(
+			org_config_obj, original_principal, original_principal)
 
 		// Verify that the user actually has minimal permission in the
 		// target org.
-		perm, err := builder.ACLManager.CheckAccess(acls.READ_RESULTS)
+		perm, err := acl_manager.CheckAccess(acls.READ_RESULTS)
 		if !perm || err != nil {
-			scope.Log("ERROR:query: User %v does not have access to org %v: %v",
+			scope.Log("ERROR:query: User %v does not have access to org %v (READ_RESULTS): %v",
+				original_principal, org_config_obj.OrgId, err)
+			close(output_chan)
+			return output_chan
+		}
+
+		// The subscope will switch to the specified org.
+		builder.Config = org_config_obj
+		builder.ACLManager = acl_managers.NewDelegatedServerACLManager(org_config_obj,
+			original_principal, principal)
+
+		// Verify that the principal actually has minimal permission
+		// in the target org.
+		perm, err = builder.ACLManager.CheckAccess(acls.READ_RESULTS)
+		if !perm || err != nil {
+			scope.Log("ERROR:query: User %v does not have access to org %v (READ_RESULTS): %v",
 				principal, org_config_obj.OrgId, err)
 			close(output_chan)
 			return output_chan
@@ -129,11 +152,18 @@ func (self QueryPlugin) Call(
 	}
 
 	if arg.Principal != "" && arg.Principal != principal {
+		if utils.IsSuperuser(config_obj, arg.Principal) {
+			scope.Log("ERROR:query: %v can not impersonate the superuser: %v",
+				original_principal, utils.PermissionDenied)
+			close(output_chan)
+			return output_chan
+		}
+
 		// Impersonation is only allowed for administrator
 		// users. Check the impersonation permission in the target
 		// org, if the user switched orgs.
-		acl_manager := acl_managers.NewServerACLManager(
-			org_config_obj, principal)
+		acl_manager := acl_managers.NewDelegatedServerACLManager(
+			org_config_obj, original_principal, original_principal)
 
 		perm, err := acl_manager.CheckAccess(acls.IMPERSONATION)
 		if !perm {
@@ -141,17 +171,30 @@ func (self QueryPlugin) Call(
 				err = utils.PermissionDenied
 			}
 			scope.Log("ERROR:query: User %v (%v) impersonation to %v (%v): %v",
-				principal, config_obj.OrgId, arg.Principal,
+				original_principal, config_obj.OrgId, arg.Principal,
 				org_config_obj.OrgId, err)
 			close(output_chan)
 			return output_chan
 		}
 
-		// Run as the specified user. NOTE: The specified user may not
-		// actually have access but we run them anyway because of the
-		// impersonation.
-		builder.ACLManager = acl_managers.NewServerACLManager(
-			org_config_obj, arg.Principal)
+		// The superuser can switch identities completely
+		if utils.IsSuperuser(org_config_obj, original_principal) {
+			original_principal = arg.Principal
+		}
+
+		// Run as the specified user.
+		builder.ACLManager = acl_managers.NewDelegatedServerACLManager(
+			org_config_obj, original_principal, arg.Principal)
+
+		// Verify that the user actually has minimal permission in the
+		// target org.
+		perm, err = builder.ACLManager.CheckAccess(acls.READ_RESULTS)
+		if !perm || err != nil {
+			scope.Log("ERROR:query: User %v does not have access to org %v (READ_RESULTS): %v",
+				arg.Principal, org_config_obj.OrgId, err)
+			close(output_chan)
+			return output_chan
+		}
 	}
 
 	go func() {

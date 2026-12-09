@@ -610,13 +610,11 @@ func (self *ApiServer) EstimateHunt(
 			return true
 		}
 
-		matched := false
-		_, err := services.GetClientInfoItem(ctx, org_config_obj, client_id,
+		matched, err := services.GetClientInfoItem(ctx, org_config_obj, client_id,
 			func(record *actions_proto.ClientInfo) (interface{}, error) {
-				matched = matcher.MatchClientInfo(record)
-				return nil, nil
+				return matcher.MatchClientInfo(record), nil
 			})
-		return err == nil && matched
+		return err == nil && matched.(bool)
 	}
 
 	// Start from the clients that have any one of the included

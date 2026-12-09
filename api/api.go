@@ -32,6 +32,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	errors "github.com/go-errors/errors"
+	"github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/recovery"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -1182,7 +1183,12 @@ func startAPIServer(
 	creds := credentials.NewTLS(tls_config)
 	opts := []grpc.ServerOption{grpc.Creds(creds)}
 	if len(config_obj.GUI.RedirectedOrgs) > 0 {
-		opts = append(opts, grpc.UnaryInterceptor(ProxyInterceptor))
+		opts = append(opts,
+			grpc.ChainUnaryInterceptor(
+				ProxyInterceptor,
+				recovery.UnaryServerInterceptor(
+					recovery.WithRecoveryHandler(panicHandler(config_obj))),
+			))
 	}
 
 	grpcServer := grpc.NewServer(opts...)

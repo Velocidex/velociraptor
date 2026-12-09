@@ -11,8 +11,9 @@ Queries:
 
 - SELECT *, name+org_id AS Key FROM gui_users(all_orgs=TRUE) ORDER BY Key
 
-# Now create a new org
-- LET _ <= org_create(name="MyOrg", org_id="ORGID")
+# Now create a new org. The BackupOrg is used to launch queries from.
+- LET _ <= org_create(name="MyOrg", org_id="ORGID") AND
+    org_create(name="BackupOrg", org_id="BackupOrg")
 
 # Now we can see it
 - SELECT Name, OrgId FROM orgs() ORDER BY OrgId
@@ -23,9 +24,10 @@ Queries:
     orgs=["root", "ORGID"]),
   user_create(user="OrgUser",
     roles="administrator", password="X",
-    orgs=["ORGID"]),
+    orgs=["ORGID", "BackupOrg"]),
   user_create(user="OrgAdmin",
-    roles="administrator", password="X"),
+    roles="administrator", password="X",
+    orgs=["ORGID", "BackupOrg", "root"]),
   user_create(user="BasicUser",
     roles="reader", password="X")
   FROM scope()
@@ -40,27 +42,60 @@ Queries:
    SELECT *, name+org_id AS Key FROM gui_users() ORDER BY Key
   }, org_id="ORGID")
 
-# Running the orgs() plugin as the reader will fail due to access
-# denied.
+# Running the orgs() plugin as the reader will only show the orgs that
+# are visible to the ReaderUser (root and ORGID)
 - SELECT * FROM query(query={
    SELECT * FROM orgs() ORDER BY OrgId
   }, runas="ReaderUser")
 
-- SELECT * FROM test_read_logs() WHERE Log =~ "Permission denied.+ORG_ADMIN" AND NOT Log =~ "SELECT"
-
-# Running the orgs() plugin as an administrator works but only in the
-# root org
+# Running the orgs() plugin as an administrator works in the root org
 - SELECT * FROM query(query={
    SELECT OrgId FROM orgs() ORDER BY OrgId
   }, runas="OrgAdmin", org_id="root")
 
-# In a non-root org an admin user needs to explicitely have the
-# org_admin role to do org things.
-- SELECT * FROM query(query={
-   SELECT OrgId FROM orgs() ORDER BY OrgId
+# OrgUser has no access to the root org so they can not switch to it.
+- |
+  SELECT * FROM query(query={
+     SELECT * FROM query(query={
+       SELECT whoami(), org().id FROM scope()
+    }, runas="OrgUser", org_id="root")
   }, runas="OrgUser", org_id="ORGID")
 
-- SELECT * FROM test_read_logs() WHERE Log =~ "Permission denied.+ORG_ADMIN" AND NOT Log =~ "SELECT"
+- SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
+
+# OrgUser can not switch user and org directly because they have no
+# impersonate permission in the root org.
+- |
+  SELECT * FROM query(query={
+     SELECT * FROM query(query={
+       SELECT whoami(), org().id FROM scope()
+    }, runas="OrgAdmin", org_id="root")
+  }, runas="OrgUser", org_id="ORGID")
+
+- SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
+
+# Make sure OrgUser can switch to OrgAdmin inside ORGID
+- |
+  SELECT * FROM query(query={
+     SELECT * FROM query(query={
+       SELECT whoami(), org().id FROM scope()
+    }, runas="OrgAdmin", org_id="ORGID")
+  }, runas="OrgUser", org_id="ORGID")
+
+# A User with impersonate in ORGID can first change to org admin in
+# ORGID, then change orgs to root. Although the user can impersonate
+# to the OrgAdmin, the query plugin considers the original_principal
+# when deciding if to allow further escalations.
+- |
+  SELECT * FROM query(query={
+     SELECT * FROM query(query={
+        SELECT * FROM query(query={
+           SELECT whoami(), org().id FROM scope()
+        }, org_id="root")
+    }, runas="OrgAdmin", org_id="ORGID")
+  }, runas="OrgUser", org_id="ORGID")
+
+- SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
 
 # Test incrementally adding a user to an org. Create another org.
 - LET _ <= org_create(name="MySecondOrg", org_id="ORGID2")
@@ -129,7 +164,7 @@ Queries:
       SELECT collect_client(client_id="C.123",
           artifacts="Generic.Client.DiskSpace", org_id="ORGID").request.artifacts
       FROM scope()
-  }, runas="OrgUser")
+  }, runas="OrgUser", org_id="BackupOrg")
 
 - SELECT * FROM query(query={
     SELECT client_id, request.artifacts AS artifacts FROM flows(client_id="C.123")
@@ -199,7 +234,6 @@ Queries:
     WHERE artifacts =~ "Remove"
     GROUP BY client_id
   }, runas="BasicUser", org_id="ORGID")
-
 
 # Give OrgUser a reader role in root org.
 - LET _ <= user_grant(user="OrgUser", roles="reader", orgs=["root"])

@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/Velocidex/ordereddict"
-	"github.com/qri-io/starlib"
 	"go.starlark.net/resolve"
 	"go.starlark.net/starlark"
 	"go.starlark.net/starlarkstruct"
@@ -347,10 +346,15 @@ func tryIntegerOrFloat(floatValue float64) (starlark.Value, error) {
 	return starlark.Float(floatValue), nil
 }
 
+// We currently do not support any external modules.
+func Loader(thread *starlark.Thread, module string) (dict starlark.StringDict, err error) {
+	return nil, fmt.Errorf("invalid module %q", module)
+}
+
 func compileStarlark(ctx context.Context, scope types.Scope,
 	code string, globals vfilter.Any) (*StarlModule, error) {
 
-	sthread := &starlark.Thread{Name: "VQL Thread", Load: starlib.Loader}
+	sthread := &starlark.Thread{Name: "VQL Thread", Load: Loader}
 	starvals, err := interfaceAsStarlarkValue(ctx, scope, globals)
 	if err != nil {
 		return nil, err
@@ -477,7 +481,7 @@ func (self starlarkFuncWrapper) Call(ctx context.Context,
 		"starl: Warning: This module is experiemental and may be removed in the future. Please provide feedback about its usefulness to the Velociraptor team!")
 
 	// create new thread per call
-	sthread := &starlark.Thread{Name: "VQL Thread", Load: starlib.Loader}
+	sthread := &starlark.Thread{Name: "VQL Thread", Load: Loader}
 
 	// Cancel the thread when we are done.
 	sub_ctx, cancel := context.WithCancel(ctx)
