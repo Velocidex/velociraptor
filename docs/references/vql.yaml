@@ -5001,7 +5001,7 @@
     [hardening the http_client() plugin](/docs/deployment/security/#accessing-files-from-vql)
     for the security implications of the `file` and `unix` schemes.
   type: Plugin
-  version: 4
+  version: 5
   args:
   - name: url
     type: string
@@ -5059,6 +5059,10 @@
     type: bool
     description: 'If set, do not follow redirects: return the first response (e.g.
       a 302 with its Location header).'
+  - name: timeout
+    type: float64
+    description: If set, give up on each request after this many seconds, including
+      reading the response. By default only the client's connection timeout applies.
   category: popular
   metadata:
     File: vql/networking/http_client.go
