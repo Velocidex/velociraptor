@@ -366,6 +366,11 @@ func (self *Launcher) CompileCollectorArgs(
 	// Enforce a max upload limit if it is not specified by anything
 	// else.
 	if collector_request.MaxUploadBytes == 0 {
+		collector_request.MaxUploadBytes = config_obj.GetFrontend().
+			GetResources().GetDefaultMaxUploadBytes()
+	}
+
+	if collector_request.MaxUploadBytes == 0 {
 		collector_request.MaxUploadBytes = 1024 * 1024 * 1024 // 1Gb
 	}
 
@@ -834,10 +839,20 @@ func (self *Launcher) buildCollectionContext(
 		}
 	}
 
+	// Applied here rather than when compiling, so event queries,
+	// which are compiled the same way, keep running.
+	default_timeout := config_obj.GetFrontend().GetResources().
+		GetDefaultCollectionTimeout()
+
 	for _, arg := range vql_collector_args {
 		// If sending to the server, record who actually launched this.
 		if collector_request.ClientId == constants.VELOCIRAPTOR_SERVER_CLIENT_ID {
 			arg.Principal = collector_request.Creator
+		}
+
+		// Neither the request nor the artifact set a timeout.
+		if arg.Timeout == 0 {
+			arg.Timeout = default_timeout
 		}
 
 		task.FlowRequest.VQLClientActions = append(
