@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"testing"
+	"time"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
@@ -183,6 +184,40 @@ func (self *UserManagerTestSuite) TestACLS() {
 
 	// The result carries the impersonated username.
 	assert.Equal(self.T(), "AnotherUser", user.Name)
+}
+
+func (self *UserManagerTestSuite) TestLastActive() {
+	username := "AdminO1"
+	self.makeUserWithRoles(username, "root", "administrator")
+
+	closer := utils.MockTime(utils.NewMockClock(time.Unix(10, 10)))
+	defer closer()
+
+	user_manager := services.GetUserManager()
+	err := user_manager.SetUserStats(self.Ctx, self.ConfigObj,
+		username, &api_proto.UserStats{
+			LastActiveTime: utils.GetTime().Now().Unix(),
+		})
+	assert.NoError(self.T(), err)
+
+	stats, err := user_manager.GetUser(self.Ctx,
+		utils.GetSuperuserName(self.ConfigObj), username)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(10), stats.Stats.LastActiveTime)
+
+	// Force a cache reload
+	sm := user_manager.(*users.UserManager).Storage().(*users.UserStorageManager)
+
+	// Forcing a cache rebuild will trash existing data
+	// See https://github.com/Velocidex/velociraptor/issues/5203
+	err = sm.BuildCache(self.Ctx)
+	assert.NoError(self.T(), err)
+
+	stats, err = user_manager.GetUser(self.Ctx,
+		utils.GetSuperuserName(self.ConfigObj), username)
+	assert.NoError(self.T(), err)
+
+	assert.Equal(self.T(), int64(10), stats.Stats.LastActiveTime)
 }
 
 func TestUserManger(t *testing.T) {
