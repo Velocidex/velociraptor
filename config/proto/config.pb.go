@@ -2458,6 +2458,14 @@ type FrontendResourceControl struct {
 	// log messages before forwarding them to the server (default 600
 	// second).
 	DefaultMonitoringLogBatchTime uint64 `protobuf:"varint,32,opt,name=default_monitoring_log_batch_time,json=defaultMonitoringLogBatchTime,proto3" json:"default_monitoring_log_batch_time,omitempty"`
+	// The maximum bytes a collection may upload when neither the
+	// request nor its artifacts set a limit (default 1gb).
+	DefaultMaxUploadBytes uint64 `protobuf:"varint,37,opt,name=default_max_upload_bytes,json=defaultMaxUploadBytes,proto3" json:"default_max_upload_bytes,omitempty"`
+	// The timeout in seconds of each artifact in a collection when
+	// neither the request nor the artifact sets one (default 600
+	// seconds, applied by the client). Event queries are not
+	// affected.
+	DefaultCollectionTimeout uint64 `protobuf:"varint,38,opt,name=default_collection_timeout,json=defaultCollectionTimeout,proto3" json:"default_collection_timeout,omitempty"`
 	// Disables file buffering for event queues. This may result in
 	// poor performance under load.
 	DisableFileBuffering bool `protobuf:"varint,33,opt,name=disable_file_buffering,json=disableFileBuffering,proto3" json:"disable_file_buffering,omitempty"`
@@ -2637,6 +2645,20 @@ func (x *FrontendResourceControl) GetDefaultLogBatchTime() uint64 {
 func (x *FrontendResourceControl) GetDefaultMonitoringLogBatchTime() uint64 {
 	if x != nil {
 		return x.DefaultMonitoringLogBatchTime
+	}
+	return 0
+}
+
+func (x *FrontendResourceControl) GetDefaultMaxUploadBytes() uint64 {
+	if x != nil {
+		return x.DefaultMaxUploadBytes
+	}
+	return 0
+}
+
+func (x *FrontendResourceControl) GetDefaultCollectionTimeout() uint64 {
+	if x != nil {
+		return x.DefaultCollectionTimeout
 	}
 	return 0
 }
@@ -5552,8 +5574,7 @@ const file_config_proto_rawDesc = "" +
 	"dns_server\x18\a \x01(\tR\tdnsServer\x12\x1b\n" +
 	"\tapi_token\x18\t \x01(\tR\bapiToken\x12\x1b\n" +
 	"\tzone_name\x18\n" +
-	" \x01(\tR\bzoneName\"\xd3\n" +
-	"\n" +
+	" \x01(\tR\bzoneName\"\xca\v\n" +
 	"\x17FrontendResourceControl\x124\n" +
 	"\x16connections_per_second\x18\x01 \x01(\x04R\x14connectionsPerSecond\x128\n" +
 	"\x18notifications_per_second\x18\x02 \x01(\x04R\x16notificationsPerSecond\x124\n" +
@@ -5575,7 +5596,9 @@ const file_config_proto_rawDesc = "" +
 	"'client_info_skip_writing_legacy_records\x18\" \x01(\bR\"clientInfoSkipWritingLegacyRecords\x125\n" +
 	"\x17max_journal_buffer_size\x18\x1c \x01(\x03R\x14maxJournalBufferSize\x123\n" +
 	"\x16default_log_batch_time\x18\x1f \x01(\x04R\x13defaultLogBatchTime\x12H\n" +
-	"!default_monitoring_log_batch_time\x18  \x01(\x04R\x1ddefaultMonitoringLogBatchTime\x124\n" +
+	"!default_monitoring_log_batch_time\x18  \x01(\x04R\x1ddefaultMonitoringLogBatchTime\x127\n" +
+	"\x18default_max_upload_bytes\x18% \x01(\x04R\x15defaultMaxUploadBytes\x12<\n" +
+	"\x1adefault_collection_timeout\x18& \x01(\x04R\x18defaultCollectionTimeout\x124\n" +
 	"\x16disable_file_buffering\x18! \x01(\bR\x14disableFileBuffering\x12*\n" +
 	"\x11housekeep_op_rate\x18# \x01(\x03R\x0fhousekeepOpRate\x123\n" +
 	"\x15housekeep_concurrency\x18$ \x01(\x03R\x14housekeepConcurrency\"\xa1\x13\n" +
