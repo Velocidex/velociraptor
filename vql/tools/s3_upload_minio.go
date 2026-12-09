@@ -214,8 +214,17 @@ func upload_S3(ctx context.Context, scope vfilter.Scope,
 	}
 
 	// All good! report the outcome.
+	//
+	// minio only fills Location for some responses (it is empty for
+	// single part uploads and for some S3 compatible services). An
+	// empty Path is treated as a failed upload by the callers so
+	// synthesize one.
+	path := upload_info.Location
+	if path == "" {
+		path = fmt.Sprintf("s3://%s/%s", arg.Bucket, arg.Name)
+	}
 	response := &uploads.UploadResponse{
-		Path: upload_info.Location,
+		Path: path,
 	}
 
 	response.Size = uint64(upload_info.Size)
