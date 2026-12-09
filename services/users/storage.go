@@ -435,6 +435,34 @@ func (self *UserStorageManager) BuildCache(ctx context.Context) error {
 
 	// Swap the new cache quickly
 	self.mu.Lock()
+
+	// If the in memory record has a later timestamp then copy the
+	// entire stat to override the one from disk.
+	for k, old_record := range self.cache {
+		if old_record.user_record == nil ||
+			old_record.user_record.Stats == nil {
+			continue
+		}
+
+		new_record, pres := cache[k]
+		if !pres {
+			continue
+		}
+
+		if new_record.user_record == nil {
+			delete(cache, k)
+		}
+
+		if new_record.user_record.Stats == nil {
+			new_record.user_record.Stats = &api_proto.UserStats{}
+		}
+
+		if old_record.user_record.Stats.LastActiveTime >
+			new_record.user_record.Stats.LastActiveTime {
+			new_record.user_record.Stats = old_record.user_record.Stats
+		}
+	}
+
 	self.cache = cache
 	self.mu.Unlock()
 
