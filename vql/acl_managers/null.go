@@ -30,3 +30,7 @@ func (self NullACLManager) CheckAccessInOrg(
 func (self NullACLManager) GetPrincipal() string {
 	return constants.PinnedServerName
 }
+
+func (self NullACLManager) GetOriginalPrincipal() string {
+	return constants.PinnedServerName
+}

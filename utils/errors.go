@@ -74,3 +74,12 @@ func Errf(e error) interface{} {
 func IsNotFound(err error) bool {
 	return errors.Is(err, os.ErrNotExist)
 }
+
+// Turns a NotFoundError into nil - to be used when it is acceptable
+// to encounter it.
+func NotFoundIsOK(err error) error {
+	if errors.Is(err, NotFoundError) {
+		return nil
+	}
+	return err
+}

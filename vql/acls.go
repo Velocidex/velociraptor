@@ -25,6 +25,7 @@ type OrgACLManager interface {
 
 type PrincipalACLManager interface {
 	GetPrincipal() string
+	GetOriginalPrincipal() string
 }
 
 // Check access through the ACL manager in the scope.  NOTE: This
@@ -121,6 +122,23 @@ func GetPrincipal(scope vfilter.Scope) string {
 	}
 
 	return manager.GetPrincipal()
+}
+
+// Get the Original Principal that started this query. When identity
+// is switched by the query() plugin, the original principal is
+// retained and controls further context switching operations.
+func GetOriginalPrincipal(scope vfilter.Scope) string {
+	manager_any, pres := scope.Resolve(ACL_MANAGER_VAR)
+	if !pres {
+		return ""
+	}
+
+	manager, ok := manager_any.(PrincipalACLManager)
+	if !ok {
+		return ""
+	}
+
+	return manager.GetOriginalPrincipal()
 }
 
 // Declares that the plugin requires artifacts that use it to handle

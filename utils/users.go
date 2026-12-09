@@ -18,6 +18,14 @@ func GetSuperuserName(
 	return config_obj.Client.PinnedServerName
 }
 
+func IsSuperuser(config_obj *config_proto.Config, principal string) bool {
+	return strings.EqualFold(principal, GetSuperuserName(config_obj))
+}
+
+func IsGatewayUser(config_obj *config_proto.Config, principal string) bool {
+	return strings.EqualFold(principal, GetGatewayName(config_obj))
+}
+
 // The name of the gateway certificate. This is specified in the
 // GUI.gw_certificate and is populated by the sanity service.
 func GetGatewayName(

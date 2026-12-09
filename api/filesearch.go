@@ -97,9 +97,9 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 
 		// The buffer is too small for the pool buffer - just allocate
 		// it from heap.
-		if base_offset < 0 {
-			buf = make([]byte, offset)
-			base_offset = 0
+		buffer_size := offset - base_offset
+		if buffer_size < BUFSIZE && buffer_size > 0 {
+			buf = make([]byte, buffer_size)
 
 		} else {
 			// Buffer is large enough so we can use the pool.
@@ -109,6 +109,9 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 
 		// Offset now reflects the start of the buffer.
 		offset = base_offset
+		if offset < 0 {
+			offset = 0
+		}
 	}
 
 	for {

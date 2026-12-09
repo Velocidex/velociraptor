@@ -111,7 +111,7 @@ func ValidateUsername(config_obj *config_proto.Config, name string) error {
 		}
 	}
 
-	if utils.GetSuperuserName(config_obj) == name {
+	if utils.IsSuperuser(config_obj, name) {
 		return fmt.Errorf("Username is reserved: %v", name)
 	}
 
@@ -120,7 +120,7 @@ func ValidateUsername(config_obj *config_proto.Config, name string) error {
 		return fmt.Errorf("Username is reserved: %v", name)
 	}
 
-	if name == utils.GetGatewayName(config_obj) {
+	if utils.IsGatewayUser(config_obj, name) {
 		return fmt.Errorf("Username is reserved for the gateway: %v", name)
 	}
 
