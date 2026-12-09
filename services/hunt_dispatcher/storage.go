@@ -391,11 +391,10 @@ func (self *HuntStorageManagerImpl) GetTags(
 	return res
 }
 
-func (self *HuntStorageManagerImpl) ListHunts(
+func (self *HuntStorageManagerImpl) getHuntsRS(
 	ctx context.Context,
 	options result_sets.ResultSetOptions,
-	hunt_options services.GetHuntOptions,
-	offset int64, length int64) ([]*api_proto.Hunt, int64, error) {
+	hunt_options services.GetHuntOptions) (result_sets.ResultSetReader, error) {
 
 	hunt_path_manager := paths.NewHuntPathManager("")
 	file_store_factory := file_store.GetFileStore(self.config_obj)
@@ -403,30 +402,48 @@ func (self *HuntStorageManagerImpl) ListHunts(
 		ctx, self.config_obj, file_store_factory,
 		hunt_path_manager.HuntIndex(), options)
 
+	if !self.I_am_master {
+		return rs_reader, err
+	}
+
 	// If the index is missing or too old force it to refresh anyway so
 	// we always get fresh results.
 	self.mu.Lock()
-	if self.I_am_master && ((err != nil && self.dirty) ||
-		(err == nil && (self.index_stale || rs_reader.MTime().Before(self.last_update)))) {
-		if rs_reader != nil {
-			rs_reader.Close()
-		}
+	defer self.mu.Unlock()
 
-		_, err = self._FlushIndex(ctx)
-		if err != nil {
-			self.mu.Unlock()
-			return nil, 0, err
-		}
+	// Check if the index is usable.
 
-		// Reopen the index with fresh data.
-		rs_reader, err = result_sets.NewResultSetReaderWithOptions(
-			ctx, self.config_obj, file_store_factory,
-			hunt_path_manager.HuntIndex(), options)
+	// Index is not stale and the reader is not fresher than the last
+	// update. We can use it!
+	if err == nil && rs_reader != nil &&
+		!self.index_stale && !rs_reader.MTime().Before(self.last_update) {
+		return rs_reader, err
 	}
-	self.mu.Unlock()
 
+	// Rebuild the index now.
+	if rs_reader != nil {
+		rs_reader.Close()
+	}
+
+	_, err = self._FlushIndex(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
+	}
+
+	// Reopen the index with fresh data.
+	return result_sets.NewResultSetReaderWithOptions(
+		ctx, self.config_obj, file_store_factory,
+		hunt_path_manager.HuntIndex(), options)
+}
+
+func (self *HuntStorageManagerImpl) ListHunts(
+	ctx context.Context,
+	options result_sets.ResultSetOptions,
+	hunt_options services.GetHuntOptions,
+	offset int64, length int64) ([]*api_proto.Hunt, int64, error) {
+	rs_reader, err := self.getHuntsRS(ctx, options, hunt_options)
+	if err != nil {
+		return nil, 0, utils.NotFoundIsOK(err)
 	}
 
 	defer rs_reader.Close()
@@ -713,7 +730,7 @@ func (self *HuntStorageManagerImpl) UpdateHuntCache(hunt_obj *api_proto.Hunt) {
 		}
 		self.dirty = true
 
-		// The old hunt record is newer than the one on disk, ignore it.
+		// The old hunt record is newer than the one to update - ignore the update.
 	} else if old_hunt_record.Version > hunt_obj.Version {
 		return
 	}

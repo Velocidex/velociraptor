@@ -335,7 +335,7 @@ func GetAPIHandler(
 	}
 
 	gw_name := crypto_utils.GetSubjectName(gw_cert)
-	if gw_name != utils.GetGatewayName(config_obj) {
+	if !utils.IsGatewayUser(config_obj, gw_name) {
 		return nil, fmt.Errorf(
 			"GUI gRPC proxy Certificate is not correct: %v", gw_name)
 	}

@@ -58,7 +58,6 @@ func (self *HuntsAPITest) TestGetHuntTableAndCreateHunt() {
 	assert.NoError(self.T(), err)
 	assert.True(self.T(), len(resp.Columns) > 0)
 	assert.Equal(self.T(), 0, len(resp.Rows))
-	assert.Equal(self.T(), api_proto.ErrorCode_NOT_FOUND, resp.GetError().GetCode())
 
 	// Creating the first hunt makes it immediately visible in GetHuntTable.
 	start1, err := server.CreateHunt(self.Ctx, &api_proto.Hunt{
@@ -99,8 +98,8 @@ func (self *HuntsAPITest) TestGetHuntTableAndCreateHunt() {
 	assert.Equal(self.T(), int64(2), resp.TotalRows)
 	assert.Equal(self.T(), 2, len(resp.Rows))
 
-	// A new hunt with no clients.json returns an inline NOT_FOUND error
-	// from GetHuntFlows instead of a gRPC error.
+	// A new hunt with no clients.json does not return an error just
+	// an empty result.
 	flows_resp, err := server.GetHuntFlows(self.Ctx, &api_proto.GetTableRequest{
 		HuntId: start1.FlowId,
 		Rows:   100,
@@ -108,7 +107,6 @@ func (self *HuntsAPITest) TestGetHuntTableAndCreateHunt() {
 	assert.NoError(self.T(), err)
 	assert.True(self.T(), len(flows_resp.Columns) > 0)
 	assert.Equal(self.T(), 0, len(flows_resp.Rows))
-	assert.Equal(self.T(), api_proto.ErrorCode_NOT_FOUND, flows_resp.GetError().GetCode())
 }
 
 // The estimate applies all the conditions of the hunt together.

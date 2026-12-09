@@ -21,13 +21,17 @@ Output: [
 Query: SELECT *, name+org_id AS Key FROM gui_users(all_orgs=TRUE) ORDER BY Key
 Output: []
 
-# Now create a new org
-Query: LET _ <= org_create(name="MyOrg", org_id="ORGID")
+# Now create a new org. The BackupOrg is used to launch queries from.
+Query: LET _ <= org_create(name="MyOrg", org_id="ORGID") AND org_create(name="BackupOrg", org_id="BackupOrg")
 Output: []
 
 # Now we can see it
 Query: SELECT Name, OrgId FROM orgs() ORDER BY OrgId
 Output: [
+ {
+  "Name": "BackupOrg",
+  "OrgId": "BackupOrg"
+ },
  {
   "Name": "MyOrg",
   "OrgId": "ORGID"
@@ -39,12 +43,12 @@ Output: [
 ]
 
 # Add some users to the orgs
-Query: SELECT user_create(user="ReaderUser", roles="reader", password="X", orgs=["root", "ORGID"]), user_create(user="OrgUser", roles="administrator", password="X", orgs=["ORGID"]), user_create(user="OrgAdmin", roles="administrator", password="X"), user_create(user="BasicUser", roles="reader", password="X") FROM scope()
+Query: SELECT user_create(user="ReaderUser", roles="reader", password="X", orgs=["root", "ORGID"]), user_create(user="OrgUser", roles="administrator", password="X", orgs=["ORGID", "BackupOrg"]), user_create(user="OrgAdmin", roles="administrator", password="X", orgs=["ORGID", "BackupOrg", "root"]), user_create(user="BasicUser", roles="reader", password="X") FROM scope()
 Output: [
  {
   "user_create(user=\"ReaderUser\", roles=\"reader\", password=\"X\", orgs=[\"root\", \"ORGID\"])": "ReaderUser",
-  "user_create(user=\"OrgUser\", roles=\"administrator\", password=\"X\", orgs=[\"ORGID\"])": "OrgUser",
-  "user_create(user=\"OrgAdmin\", roles=\"administrator\", password=\"X\")": "OrgAdmin",
+  "user_create(user=\"OrgUser\", roles=\"administrator\", password=\"X\", orgs=[\"ORGID\", \"BackupOrg\"])": "OrgUser",
+  "user_create(user=\"OrgAdmin\", roles=\"administrator\", password=\"X\", orgs=[\"ORGID\", \"BackupOrg\", \"root\"])": "OrgAdmin",
   "user_create(user=\"BasicUser\", roles=\"reader\", password=\"X\")": "BasicUser"
  }
 ]
@@ -70,6 +74,80 @@ Output: [
    "read_results": true
   },
   "Key": "BasicUserroot"
+ },
+ {
+  "name": "OrgAdmin",
+  "org_id": "BackupOrg",
+  "org_name": "BackupOrg",
+  "picture": "",
+  "email": false,
+  "stats": null,
+  "roles": [
+   "administrator"
+  ],
+  "_policy": {
+   "roles": [
+    "administrator"
+   ]
+  },
+  "effective_policy": {
+   "read_results": true,
+   "label_clients": true,
+   "collect_client": true,
+   "collect_basic": true,
+   "start_hunt": true,
+   "collect_server": true,
+   "artifact_writer": true,
+   "server_artifact_writer": true,
+   "execve": true,
+   "notebook_editor": true,
+   "impersonation": true,
+   "server_admin": true,
+   "filesystem_read": true,
+   "filesystem_write": true,
+   "network": true,
+   "machine_state": true,
+   "prepare_results": true,
+   "delete_results": true
+  },
+  "Key": "OrgAdminBackupOrg"
+ },
+ {
+  "name": "OrgAdmin",
+  "org_id": "ORGID",
+  "org_name": "MyOrg",
+  "picture": "",
+  "email": false,
+  "stats": null,
+  "roles": [
+   "administrator"
+  ],
+  "_policy": {
+   "roles": [
+    "administrator"
+   ]
+  },
+  "effective_policy": {
+   "read_results": true,
+   "label_clients": true,
+   "collect_client": true,
+   "collect_basic": true,
+   "start_hunt": true,
+   "collect_server": true,
+   "artifact_writer": true,
+   "server_artifact_writer": true,
+   "execve": true,
+   "notebook_editor": true,
+   "impersonation": true,
+   "server_admin": true,
+   "filesystem_read": true,
+   "filesystem_write": true,
+   "network": true,
+   "machine_state": true,
+   "prepare_results": true,
+   "delete_results": true
+  },
+  "Key": "OrgAdminORGID"
  },
  {
   "name": "OrgAdmin",
@@ -108,6 +186,43 @@ Output: [
    "delete_results": true
   },
   "Key": "OrgAdminroot"
+ },
+ {
+  "name": "OrgUser",
+  "org_id": "BackupOrg",
+  "org_name": "BackupOrg",
+  "picture": "",
+  "email": false,
+  "stats": null,
+  "roles": [
+   "administrator"
+  ],
+  "_policy": {
+   "roles": [
+    "administrator"
+   ]
+  },
+  "effective_policy": {
+   "read_results": true,
+   "label_clients": true,
+   "collect_client": true,
+   "collect_basic": true,
+   "start_hunt": true,
+   "collect_server": true,
+   "artifact_writer": true,
+   "server_artifact_writer": true,
+   "execve": true,
+   "notebook_editor": true,
+   "impersonation": true,
+   "server_admin": true,
+   "filesystem_read": true,
+   "filesystem_write": true,
+   "network": true,
+   "machine_state": true,
+   "prepare_results": true,
+   "delete_results": true
+  },
+  "Key": "OrgUserBackupOrg"
  },
  {
   "name": "OrgUser",
@@ -275,6 +390,43 @@ Output: [
 Query: SELECT * FROM query(query={ SELECT *, name+org_id AS Key FROM gui_users() ORDER BY Key }, org_id="ORGID")
 Output: [
  {
+  "name": "OrgAdmin",
+  "org_id": "ORGID",
+  "org_name": "MyOrg",
+  "picture": "",
+  "email": false,
+  "stats": null,
+  "roles": [
+   "administrator"
+  ],
+  "_policy": {
+   "roles": [
+    "administrator"
+   ]
+  },
+  "effective_policy": {
+   "read_results": true,
+   "label_clients": true,
+   "collect_client": true,
+   "collect_basic": true,
+   "start_hunt": true,
+   "collect_server": true,
+   "artifact_writer": true,
+   "server_artifact_writer": true,
+   "execve": true,
+   "notebook_editor": true,
+   "impersonation": true,
+   "server_admin": true,
+   "filesystem_read": true,
+   "filesystem_write": true,
+   "network": true,
+   "machine_state": true,
+   "prepare_results": true,
+   "delete_results": true
+  },
+  "Key": "OrgAdminORGID"
+ },
+ {
   "name": "OrgUser",
   "org_id": "ORGID",
   "org_name": "MyOrg",
@@ -333,8 +485,8 @@ Output: [
  }
 ]
 
-# Running the orgs() plugin as the reader will fail due to access
-# denied.
+# Running the orgs() plugin as the reader will only show the orgs that
+# are visible to the ReaderUser (root and ORGID)
 Query: SELECT * FROM query(query={ SELECT * FROM orgs() ORDER BY OrgId }, runas="ReaderUser")
 Output: [
  {
@@ -347,13 +499,12 @@ Output: [
  }
 ]
 
-Query: SELECT * FROM test_read_logs() WHERE Log =~ "Permission denied.+ORG_ADMIN" AND NOT Log =~ "SELECT"
-Output: []
-
-# Running the orgs() plugin as an administrator works but only in the
-# root org
+# Running the orgs() plugin as an administrator works in the root org
 Query: SELECT * FROM query(query={ SELECT OrgId FROM orgs() ORDER BY OrgId }, runas="OrgAdmin", org_id="root")
 Output: [
+ {
+  "OrgId": "BackupOrg"
+ },
  {
   "OrgId": "ORGID"
  },
@@ -361,18 +512,6 @@ Output: [
   "OrgId": "root"
  }
 ]
-
-# In a non-root org an admin user needs to explicitely have the
-# org_admin role to do org things.
-Query: SELECT * FROM query(query={ SELECT OrgId FROM orgs() ORDER BY OrgId }, runas="OrgUser", org_id="ORGID")
-Output: [
- {
-  "OrgId": "ORGID"
- }
-]
-
-Query: SELECT * FROM test_read_logs() WHERE Log =~ "Permission denied.+ORG_ADMIN" AND NOT Log =~ "SELECT"
-Output: []
 
 # Test incrementally adding a user to an org. Create another org.
 Query: LET _ <= org_create(name="MySecondOrg", org_id="ORGID2")
@@ -385,7 +524,75 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "User ReaderUser does not have access to org ORGID2" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:query: User ReaderUser does not have access to org ORGID2: PermissionDenied\n"
+  "Log": "Velociraptor: ERROR:query: User ReaderUser does not have access to org ORGID2 (READ_RESULTS): PermissionDenied\n"
+ }
+]
+
+# OrgUser has no access to the root org so they can not switch to it.
+Query: SELECT * FROM query(query={
+   SELECT * FROM query(query={
+     SELECT whoami(), org().id FROM scope()
+  }, runas="OrgUser", org_id="root")
+}, runas="OrgUser", org_id="ORGID")
+
+Output: []
+
+Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
+Output: [
+ {
+  "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
+ }
+]
+
+# OrgUser can not switch user and org directly because they have no
+# impersonate permission in the root org.
+Query: SELECT * FROM query(query={
+   SELECT * FROM query(query={
+     SELECT whoami(), org().id FROM scope()
+  }, runas="OrgAdmin", org_id="root")
+}, runas="OrgUser", org_id="ORGID")
+
+Output: []
+
+Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
+Output: [
+ {
+  "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
+ }
+]
+
+# Make sure OrgUser can switch to OrgAdmin inside ORGID
+Query: SELECT * FROM query(query={
+   SELECT * FROM query(query={
+     SELECT whoami(), org().id FROM scope()
+  }, runas="OrgAdmin", org_id="ORGID")
+}, runas="OrgUser", org_id="ORGID")
+
+Output: [
+ {
+  "whoami()": "OrgAdmin",
+  "org().id": "ORGID"
+ }
+]
+
+# A User with impersonate in ORGID can first change to org admin in
+# ORGID, then change orgs to root. Although the user can impersonate
+# to the OrgAdmin, the query plugin considers the original_principal
+# when deciding if to allow further escalations.
+Query: SELECT * FROM query(query={
+   SELECT * FROM query(query={
+      SELECT * FROM query(query={
+         SELECT whoami(), org().id FROM scope()
+      }, org_id="root")
+  }, runas="OrgAdmin", org_id="ORGID")
+}, runas="OrgUser", org_id="ORGID")
+
+Output: []
+
+Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
+Output: [
+ {
+  "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
  }
 ]
 
@@ -396,6 +603,43 @@ Output: []
 # OrgUser should be an admin in ORGID and reader in ORGID2
 Query: SELECT *, name+org_id AS Key FROM gui_users(all_orgs=TRUE) WHERE name =~ "OrgUser" ORDER BY Key
 Output: [
+ {
+  "name": "OrgUser",
+  "org_id": "BackupOrg",
+  "org_name": "BackupOrg",
+  "picture": "",
+  "email": false,
+  "stats": null,
+  "roles": [
+   "administrator"
+  ],
+  "_policy": {
+   "roles": [
+    "administrator"
+   ]
+  },
+  "effective_policy": {
+   "read_results": true,
+   "label_clients": true,
+   "collect_client": true,
+   "collect_basic": true,
+   "start_hunt": true,
+   "collect_server": true,
+   "artifact_writer": true,
+   "server_artifact_writer": true,
+   "execve": true,
+   "notebook_editor": true,
+   "impersonation": true,
+   "server_admin": true,
+   "filesystem_read": true,
+   "filesystem_write": true,
+   "network": true,
+   "machine_state": true,
+   "prepare_results": true,
+   "delete_results": true
+  },
+  "Key": "OrgUserBackupOrg"
+ },
  {
   "name": "OrgUser",
   "org_id": "ORGID",
@@ -512,7 +756,7 @@ Output: [
 ]
 
 # Second way to schedule collections is directly by specifying org id
-Query: SELECT * FROM query(query={ SELECT collect_client(client_id="C.123", artifacts="Generic.Client.DiskSpace", org_id="ORGID").request.artifacts FROM scope() }, runas="OrgUser")
+Query: SELECT * FROM query(query={ SELECT collect_client(client_id="C.123", artifacts="Generic.Client.DiskSpace", org_id="ORGID").request.artifacts FROM scope() }, runas="OrgUser", org_id="BackupOrg")
 Output: [
  {
   "collect_client(client_id=\"C.123\", artifacts=\"Generic.Client.DiskSpace\", org_id=\"ORGID\").request.artifacts": [
@@ -572,6 +816,9 @@ Query: SELECT OrgId FROM orgs()
 Output: [
  {
   "OrgId": "root"
+ },
+ {
+  "OrgId": "BackupOrg"
  },
  {
   "OrgId": "ORGID"

@@ -205,8 +205,6 @@ func (self *reporter) emit_ds(
 				return nil, err
 			}
 
-			utils.DlvBreak()
-
 			// Check if the file is actually there
 			stat, err := db.Stat(self.config_obj, target)
 			if err != nil {

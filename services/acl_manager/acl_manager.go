@@ -166,7 +166,7 @@ func (self *ACLManager) GetEffectivePolicy(
 	principal string) (*acl_proto.ApiClientACL, error) {
 
 	// The server identity is special - it means the user is an admin.
-	if principal == utils.GetSuperuserName(config_obj) {
+	if utils.IsSuperuser(config_obj, principal) {
 		return &acl_proto.ApiClientACL{SuperUser: true}, nil
 	}
 
@@ -256,7 +256,7 @@ func (self *ACLManager) CheckAccess(
 	}
 
 	// Internal calls from the server are allowed to do anything.
-	if principal == utils.GetSuperuserName(config_obj) {
+	if utils.IsSuperuser(config_obj, principal) {
 		return true, nil
 	}
 

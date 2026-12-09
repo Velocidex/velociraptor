@@ -21,6 +21,11 @@ var (
 type ServerACLManager struct {
 	principal string
 
+	// The original identity. If the identify was switched using the
+	// query() plugin, we retain the original principal for some
+	// further ACL decisions.
+	original_principal string
+
 	// Cache principal's token for each org_id
 	mu         sync.Mutex
 	config_obj *config_proto.Config
@@ -29,6 +34,10 @@ type ServerACLManager struct {
 
 func (self *ServerACLManager) GetPrincipal() string {
 	return self.principal
+}
+
+func (self *ServerACLManager) GetOriginalPrincipal() string {
+	return self.original_principal
 }
 
 // Check against the lockdown token if available. If there is no
@@ -76,7 +85,7 @@ func (self *ServerACLManager) CheckAccess(
 	self.mu.Unlock()
 
 	// If the principal is the super user we allow them everything.
-	if self.principal == utils.GetSuperuserName(config_obj) {
+	if utils.IsSuperuser(config_obj, self.principal) {
 		return true, nil
 	}
 
@@ -178,8 +187,20 @@ func NewServerACLManager(
 	config_obj *config_proto.Config,
 	principal string) vql_subsystem.ACLManager {
 	return &ServerACLManager{
-		principal:  principal,
-		config_obj: config_obj,
-		TokenCache: make(map[string]*acl_proto.ApiClientACL),
+		principal:          principal,
+		original_principal: principal,
+		config_obj:         config_obj,
+		TokenCache:         make(map[string]*acl_proto.ApiClientACL),
+	}
+}
+
+func NewDelegatedServerACLManager(
+	config_obj *config_proto.Config,
+	original_principal, principal string) vql_subsystem.ACLManager {
+	return &ServerACLManager{
+		principal:          principal,
+		original_principal: original_principal,
+		config_obj:         config_obj,
+		TokenCache:         make(map[string]*acl_proto.ApiClientACL),
 	}
 }

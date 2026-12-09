@@ -23,7 +23,7 @@ func (self *UserManager) GetUser(
 
 	// For the server name we don't have a real user record, we make a
 	// hard coded user record instead.
-	if username == utils.GetSuperuserName(self.config_obj) {
+	if utils.IsSuperuser(self.config_obj, username) {
 		return &api_proto.VelociraptorUser{
 			Name: username,
 		}, nil

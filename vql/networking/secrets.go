@@ -76,16 +76,17 @@ func (self *HTTPClientCache) mergeSecretToRequest(
 	s.UpdateString("user_agent", &arg.UserAgent)
 	s.UpdateString("root_ca", &arg.RootCerts)
 	s.UpdateBool("skip_verify", &arg.SkipVerify)
-	err = s.UpdateDict("extra_params", arg.Params)
-	if err != nil {
-		return nil, err
-	}
-	err = s.UpdateDict("extra_headers", arg.Headers)
+	arg.Params, err = s.UpdateDict("extra_params", arg.Params)
 	if err != nil {
 		return nil, err
 	}
 
-	err = s.UpdateDict("cookies", arg.CookieJar)
+	arg.Headers, err = s.UpdateDict("extra_headers", arg.Headers)
+	if err != nil {
+		return nil, err
+	}
+
+	arg.CookieJar, err = s.UpdateDict("cookies", arg.CookieJar)
 	if err != nil {
 		return nil, err
 	}
