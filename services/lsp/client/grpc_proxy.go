@@ -7,13 +7,10 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/grpc_client"
@@ -64,19 +61,6 @@ var (
 	// looks alive but nothing answers) - without a deadline the
 	// editor just spins forever.
 	forwardCallTimeout = 30 * time.Second
-
-	// Watchdog tuning. A healthy backend answers pings in
-	// milliseconds so only a genuinely stuck connection will
-	// accumulate consecutive timeouts.
-	watchdogInterval    = 10 * time.Second
-	watchdogTimeout     = 10 * time.Second
-	maxWatchdogFailures = 3
-
-	// When the backend stays unresponsive we keep trying to dial a
-	// fresh connection every watchdog cycle. Only if reconnecting
-	// keeps failing for this many cycles do we give up and exit,
-	// letting the editor client restart us.
-	maxReconnectFailures = 10
 )
 
 // LSPProxy is a LSPServer that forwards all calls to the gRPC
@@ -86,10 +70,9 @@ type LSPProxy struct {
 
 	mu sync.Mutex
 
-	// The api client is accessed from both the forwarding calls and
-	// the watchdog goroutine which may swap it for a freshly dialed
-	// connection - hence the atomic container.
-	api_client atomic.Value // holds api_proto.APIClient
+	// The connection to the backend, kept healthy by a watchdog
+	// that may swap in a freshly dialed one.
+	api_client *grpc_client.WatchedAPIClient
 
 	// documents caches the latest full text of every open document.
 	// The backend negotiates full text sync so each didChange
@@ -101,11 +84,6 @@ type LSPProxy struct {
 	// the document is re-opened.
 	documents map[uri.URI]docState
 
-	// Connection parameters needed to dial a fresh backend
-	// connection when the current one becomes unresponsive.
-	identity   grpc_client.CallerIdentity
-	config_obj *config_proto.Config
-
 	log_file *os.File
 }
 
@@ -116,7 +94,7 @@ type docState struct {
 }
 
 func (self *LSPProxy) getAPIClient() api_proto.APIClient {
-	return self.api_client.Load().(api_proto.APIClient)
+	return self.api_client.Get()
 }
 
 // docURIFromParams extracts the document URI from any params type
@@ -574,100 +552,6 @@ func (self *LSPProxy) Exit(ctx context.Context) error {
 	return nil
 }
 
-// watchdog keeps the connection to the backend healthy.
-//
-// When the Velociraptor frontend behind this proxy dies or restarts,
-// the gRPC channel can silently black hole every call while looking
-// perfectly alive at the transport level - from the editor's point
-// of view requests are simply never answered. The watchdog pings the
-// backend periodically and, once pings keep timing out, dials a fresh
-// connection and swaps it in without dropping the editor session.
-// This matters because a proxy restart would lose all document state
-// (the editor does not resend didOpen for files it already opened),
-// leaving completions and diagnostics dead until the file is
-// reopened.
-//
-// If dialing fresh connections keeps failing as well we exit so the
-// editor client can restart us through its own restart logic.
-func (self *LSPProxy) watchdog(ctx context.Context) {
-	failures := 0
-	reconnect_failures := 0
-	ticker := time.NewTicker(watchdogInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-
-		case <-ticker.C:
-			// The ping targets a document that was never
-			// opened - the backend answers with an empty
-			// diagnostics list without touching anything.
-			ping_ctx, cancel := context.WithTimeout(
-				context.Background(), watchdogTimeout)
-			_, err := self.getAPIClient().LSP(ping_ctx,
-				&api_proto.LSPRequest{
-					Operation: DidCloseOp,
-					Json:      "{}",
-				})
-			cancel()
-
-			// Only timeouts indicate a stuck connection -
-			// the transport looks alive but nothing answers.
-			// Any other outcome (success, fast refusal,
-			// connection down) either proves the backend is
-			// responsive or is something gRPC retries on its
-			// own (e.g. Unavailable while the frontend
-			// restarts), so those reset the failure count.
-			if err == nil ||
-				status.Code(err) != codes.DeadlineExceeded {
-				if err != nil {
-					self.Debug("Watchdog: ping: %v", err)
-				}
-				failures = 0
-				continue
-			}
-
-			failures++
-			self.Debug("Watchdog: backend unresponsive (%v/%v)",
-				failures, maxWatchdogFailures)
-			if failures < maxWatchdogFailures {
-				continue
-			}
-
-			// The connection is stuck - dial a brand new one
-			// and swap it in. The pool never re-issues the
-			// connection we hold (its closer is a no-op) so
-			// this always results in a freshly dialed channel.
-			reconnect_ctx, reconnect_cancel := context.WithTimeout(
-				context.Background(), watchdogTimeout)
-			new_client, _, err := grpc_client.Factory.GetAPIClient(
-				reconnect_ctx, self.identity, self.config_obj)
-			reconnect_cancel()
-			if err == nil {
-				self.api_client.Store(new_client)
-				self.Debug("Watchdog: reconnected to backend")
-				failures = 0
-				reconnect_failures = 0
-				continue
-			}
-
-			// Reconnecting failed too - keep trying on future
-			// cycles until we exceed our budget, then exit so
-			// the editor client can restart us.
-			reconnect_failures++
-			failures = 0
-			self.Debug("Watchdog: reconnect failed (%v/%v): %v",
-				reconnect_failures, maxReconnectFailures, err)
-			if reconnect_failures >= maxReconnectFailures {
-				self.Debug("Watchdog: giving up, exiting so the client can reconnect")
-				os.Exit(1)
-			}
-		}
-	}
-}
-
 func NewLSPProxy(
 	ctx context.Context,
 	api_client api_proto.APIClient,
@@ -675,12 +559,20 @@ func NewLSPProxy(
 	config_obj *config_proto.Config,
 	log_file *os.File) protocol.Server {
 	res := &LSPProxy{
-		documents:  make(map[uri.URI]docState),
-		identity:   identity,
-		config_obj: config_obj,
-		log_file:   log_file,
+		documents: make(map[uri.URI]docState),
+		log_file:  log_file,
 	}
-	res.api_client.Store(api_client)
-	go res.watchdog(ctx)
+	res.api_client = grpc_client.NewWatchedAPIClient(
+		ctx, api_client, identity, config_obj, lspPing, res.Debug)
 	return res
+}
+
+// lspPing targets a document that was never opened - the backend
+// answers with an empty diagnostics list without touching anything.
+func lspPing(ctx context.Context, client api_proto.APIClient) error {
+	_, err := client.LSP(ctx, &api_proto.LSPRequest{
+		Operation: DidCloseOp,
+		Json:      "{}",
+	})
+	return err
 }
