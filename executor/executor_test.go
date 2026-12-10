@@ -147,7 +147,11 @@ func (self *ExecutorTestSuite) TestCancellation() {
 			return false
 		}
 
-		return stats.FlowStats.FlowComplete
+		// The cancel log message can arrive just after the final
+		// status, so wait for both.
+		return stats.FlowStats.FlowComplete &&
+			strings.Contains(getLogMessages(received_messages),
+				"Cancelled all in-flight queries")
 	})
 
 	received_messages := collector.Messages()
