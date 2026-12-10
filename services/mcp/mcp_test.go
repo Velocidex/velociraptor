@@ -1,0 +1,676 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
+	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
+	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
+)
+
+// fakeAPI answers the handful of API calls the tools make. Embedding
+// the interface satisfies the rest; calling one of them panics.
+type fakeAPI struct {
+	api_proto.APIClient
+
+	clients   map[string]*api_proto.ApiClient
+	flows     map[string]*flows_proto.ArtifactCollectorContext
+	artifacts map[string]*artifacts_proto.Artifact
+	table     *api_proto.GetTableResponse
+
+	cancelled []string
+	collected []*flows_proto.ArtifactCollectorArgs
+
+	// Simulates a stuck backend: GetClient never answers.
+	hang bool
+}
+
+func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
+	opts ...grpc.CallOption) (*api_proto.ApiClient, error) {
+	if self.hang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if c, ok := self.clients[in.ClientId]; ok {
+		return c, nil
+	}
+	// The real server answers an unknown client with an empty one.
+	return &api_proto.ApiClient{}, nil
+}
+
+func (self *fakeAPI) GetFlowDetails(ctx context.Context, in *api_proto.ApiFlowRequest,
+	opts ...grpc.CallOption) (*api_proto.FlowDetails, error) {
+	if f, ok := self.flows[in.FlowId]; ok {
+		return &api_proto.FlowDetails{Context: f}, nil
+	}
+	return nil, fmt.Errorf("Flow not found: %s", in.FlowId)
+}
+
+func (self *fakeAPI) CancelFlow(ctx context.Context, in *api_proto.ApiFlowRequest,
+	opts ...grpc.CallOption) (*api_proto.StartFlowResponse, error) {
+	self.cancelled = append(self.cancelled, in.FlowId)
+	if f, ok := self.flows[in.FlowId]; ok {
+		f.State = flows_proto.ArtifactCollectorContext_ERROR
+	}
+	return &api_proto.StartFlowResponse{}, nil
+}
+
+func (self *fakeAPI) GetTable(ctx context.Context, in *api_proto.GetTableRequest,
+	opts ...grpc.CallOption) (*api_proto.GetTableResponse, error) {
+	if self.table == nil {
+		return &api_proto.GetTableResponse{}, nil
+	}
+	return self.table, nil
+}
+
+func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifactsRequest,
+	opts ...grpc.CallOption) (*artifacts_proto.ArtifactDescriptors, error) {
+	out := &artifacts_proto.ArtifactDescriptors{}
+	for _, name := range in.Names {
+		if a, ok := self.artifacts[name]; ok {
+			out.Items = append(out.Items, a)
+		}
+	}
+	return out, nil
+}
+
+func (self *fakeAPI) CollectArtifact(ctx context.Context, in *flows_proto.ArtifactCollectorArgs,
+	opts ...grpc.CallOption) (*flows_proto.ArtifactCollectorResponse, error) {
+	self.collected = append(self.collected, in)
+	return &flows_proto.ArtifactCollectorResponse{FlowId: "F.NEW"}, nil
+}
+
+const mac = "C.1025c77069f0f652"
+
+func newFake() *fakeAPI {
+	return &fakeAPI{
+		clients: map[string]*api_proto.ApiClient{
+			mac: {ClientId: mac, OsInfo: &api_proto.Uname{System: "darwin", Hostname: "Mac"}},
+		},
+		flows: map[string]*flows_proto.ArtifactCollectorContext{
+			"F.DONE": {ClientId: mac, SessionId: "F.DONE",
+				State:                flows_proto.ArtifactCollectorContext_FINISHED,
+				ArtifactsWithResults: []string{"Generic.Client.Info/BasicInformation"}},
+			"F.EMPTY": {ClientId: mac, SessionId: "F.EMPTY",
+				State: flows_proto.ArtifactCollectorContext_FINISHED},
+			"F.BUSY": {ClientId: mac, SessionId: "F.BUSY",
+				State: flows_proto.ArtifactCollectorContext_IN_PROGRESS},
+		},
+		artifacts: map[string]*artifacts_proto.Artifact{
+			"Generic.Client.Info":   {Name: "Generic.Client.Info"},
+			"Windows.System.Pslist": {Name: "Windows.System.Pslist"},
+			"MacOS.Sys.Pslist": {Name: "MacOS.Sys.Pslist",
+				Parameters: []*artifacts_proto.ArtifactParameter{{Name: "processRegex"}}},
+		},
+	}
+}
+
+func newTestServer(api *fakeAPI) *Server {
+	return &Server{
+		get_api: func() api_proto.APIClient { return api },
+		opts:    Options{}.withDefaults(),
+	}
+}
+
+// table builds n rows of the given columns, each cell a string of
+// the given width.
+func table(total int64, n int, width int, columns ...string) *api_proto.GetTableResponse {
+	resp := &api_proto.GetTableResponse{Columns: columns, TotalRows: total}
+	for i := 0; i < n; i++ {
+		cells := []any{}
+		for range columns {
+			cells = append(cells, strings.Repeat("x", width))
+		}
+		data, _ := json.Marshal(cells)
+		resp.Rows = append(resp.Rows, &api_proto.Row{Json: string(data)})
+	}
+	return resp
+}
+
+// ------------------------------------------------------------ Clients
+
+func TestGetClient(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getClient(context.Background(), ClientIn{ClientID: mac})
+	require.NoError(t, err)
+	if out.ClientID != mac || out.OS != "darwin" {
+		t.Fatalf("got %+v", out)
+	}
+}
+
+func TestGetClientUnknownIsAnError(t *testing.T) {
+	s := newTestServer(newFake())
+	_, err := s.getClient(context.Background(), ClientIn{ClientID: "C.0000000000000000"})
+	require.ErrorContains(t, err, "no client C.0000000000000000")
+
+	_, err = s.getClient(context.Background(), ClientIn{})
+	require.ErrorContains(t, err, "client_id is required")
+}
+
+// ------------------------------------------------------------- States
+
+func TestFlowStateNames(t *testing.T) {
+	for state, want := range map[flows_proto.ArtifactCollectorContext_State]string{
+		flows_proto.ArtifactCollectorContext_RUNNING:      "running",
+		flows_proto.ArtifactCollectorContext_WAITING:      "running",
+		flows_proto.ArtifactCollectorContext_IN_PROGRESS:  "running",
+		flows_proto.ArtifactCollectorContext_UNRESPONSIVE: "unresponsive",
+		flows_proto.ArtifactCollectorContext_FINISHED:     "finished",
+		flows_proto.ArtifactCollectorContext_ERROR:        "error",
+	} {
+		if got := flowState(state); got != want {
+			t.Errorf("flowState(%s) = %q, want %q", state, got, want)
+		}
+	}
+	if !isActive(flows_proto.ArtifactCollectorContext_UNRESPONSIVE) ||
+		isActive(flows_proto.ArtifactCollectorContext_FINISHED) {
+		t.Error("isActive is wrong")
+	}
+}
+
+func TestGetCollectionSaysRunning(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.BUSY"})
+	require.NoError(t, err)
+	if out.State != "running" {
+		t.Fatalf("state %q, want running", out.State)
+	}
+}
+
+// ------------------------------------------------------------- Cancel
+
+func TestCancelFinishedIsRefused(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	_, err := s.cancelCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.DONE"})
+	require.ErrorContains(t, err, "already finished")
+	if len(api.cancelled) != 0 {
+		t.Fatalf("CancelFlow was called on a finished collection")
+	}
+	if api.flows["F.DONE"].State != flows_proto.ArtifactCollectorContext_FINISHED {
+		t.Fatalf("finished collection was changed")
+	}
+}
+
+func TestCancelRunning(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	out, err := s.cancelCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.BUSY"})
+	require.NoError(t, err)
+	if len(api.cancelled) != 1 || out.State != "error" {
+		t.Fatalf("cancelled %v, state %q", api.cancelled, out.State)
+	}
+}
+
+func TestCancelUnknownFlow(t *testing.T) {
+	s := newTestServer(newFake())
+	_, err := s.cancelCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.NOPE"})
+	require.ErrorContains(t, err, "not found")
+}
+
+// ------------------------------------------------------------ Results
+
+func TestResultsUnknownSourceListsTheRightOnes(t *testing.T) {
+	s := newTestServer(newFake())
+	_, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "Generic.Client.Info/NoSuchSource"})
+	require.ErrorContains(t, err, "Generic.Client.Info/BasicInformation")
+}
+
+func TestResultsEmptyWhileRunning(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.BUSY",
+		Artifact: "MacOS.Sys.Pslist"})
+	require.NoError(t, err)
+	if !strings.Contains(out.Note, "running") {
+		t.Fatalf("note %q", out.Note)
+	}
+}
+
+func TestResultsEmptyCollection(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.EMPTY",
+		Artifact: "MacOS.Sys.Pslist"})
+	require.NoError(t, err)
+	if !strings.Contains(out.Note, "does not mean the host is clean") {
+		t.Fatalf("note %q", out.Note)
+	}
+}
+
+func TestResultsPastTheEnd(t *testing.T) {
+	api := newFake()
+	api.table = table(646, 0, 0, "Pid", "Name")
+	s := newTestServer(api)
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "MacOS.Sys.Pslist", StartRow: 99999})
+	require.NoError(t, err)
+	if !strings.Contains(out.Note, "past the end") || out.NextStartRow != 0 {
+		t.Fatalf("note %q next %d", out.Note, out.NextStartRow)
+	}
+}
+
+func TestResultsByteCap(t *testing.T) {
+	api := newFake()
+	api.table = table(646, 200, 200, "Pid", "Name", "CommandLine")
+	s := newTestServer(api)
+	if s.opts.MaxReplyBytes != 24*1024 {
+		t.Fatalf("default reply cap %d, want 24 KB", s.opts.MaxReplyBytes)
+	}
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "MacOS.Sys.Pslist", Rows: 200})
+	require.NoError(t, err)
+	data, _ := json.Marshal(out)
+	if len(data) > s.opts.MaxReplyBytes {
+		t.Fatalf("reply is %d bytes, cap %d", len(data), s.opts.MaxReplyBytes)
+	}
+	if !out.Truncated || out.NextStartRow != uint64(len(out.Rows)) || len(out.Rows) == 0 {
+		t.Fatalf("truncated %v, %d rows, next %d", out.Truncated, len(out.Rows), out.NextStartRow)
+	}
+}
+
+func TestResultsColumns(t *testing.T) {
+	api := newFake()
+	api.table = table(3, 3, 5, "Pid", "Name", "CommandLine")
+	s := newTestServer(api)
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "MacOS.Sys.Pslist", Columns: []string{"pid", "Name"}})
+	require.NoError(t, err)
+	if strings.Join(out.Columns, ",") != "Pid,Name" || len(out.Rows[0]) != 2 {
+		t.Fatalf("columns %v, row %v", out.Columns, out.Rows[0])
+	}
+
+	_, err = s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "MacOS.Sys.Pslist", Columns: []string{"Hash"}})
+	require.ErrorContains(t, err, "columns are: Pid, Name, CommandLine")
+}
+
+// ------------------------------------------------------------ Collect
+
+func TestCollectGuards(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	ctx := context.Background()
+
+	_, err := s.collectArtifact(ctx, CollectIn{ClientID: "C.0000000000000000", Artifact: "Generic.Client.Info"})
+	require.ErrorContains(t, err, "no client")
+
+	_, err = s.collectArtifact(ctx, CollectIn{ClientID: mac, Artifact: "No.Such"})
+	require.ErrorContains(t, err, "no artifact")
+
+	_, err = s.collectArtifact(ctx, CollectIn{ClientID: mac, Artifact: "Windows.System.Pslist"})
+	require.ErrorContains(t, err, "runs darwin")
+
+	_, err = s.collectArtifact(ctx, CollectIn{ClientID: mac, Artifact: "MacOS.Sys.Pslist",
+		Parameters: map[string]string{"NoSuch": "x"}})
+	require.ErrorContains(t, err, "no parameter")
+
+	if len(api.collected) != 0 {
+		t.Fatalf("a refused collection reached the server")
+	}
+}
+
+func TestCollectSendsLimitsAndParameters(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	out, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
+		Artifact: "MacOS.Sys.Pslist", Parameters: map[string]string{"processRegex": "velo"}})
+	require.NoError(t, err)
+	if out.Collection.FlowID != "F.NEW" || out.Collection.State != "running" {
+		t.Fatalf("got %+v", out.Collection)
+	}
+	args := api.collected[0]
+	if args.MaxRows != 10000 || args.Timeout != 600 || args.CpuLimit != 50 {
+		t.Fatalf("limits not sent: %+v", args)
+	}
+	env := args.Specs[0].Parameters.Env
+	if len(env) != 1 || env[0].Key != "processRegex" || env[0].Value != "velo" {
+		t.Fatalf("parameters not sent: %v", env)
+	}
+
+	// Forcing a wrong-OS artifact needs a user to confirm; with no
+	// client session to ask through, it is refused.
+	_, err = s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
+		Artifact: "Windows.System.Pslist", Force: true})
+	require.ErrorContains(t, err, "cannot ask")
+	assert.Len(t, api.collected, 1)
+}
+
+// ------------------------------------------- Reply size, all tools
+
+func (self *fakeAPI) ListClients(ctx context.Context, in *api_proto.SearchClientsRequest,
+	opts ...grpc.CallOption) (*api_proto.SearchClientsResponse, error) {
+	out := &api_proto.SearchClientsResponse{Total: 100}
+	for i := 0; i < int(in.Limit); i++ {
+		out.Items = append(out.Items, &api_proto.ApiClient{
+			ClientId: fmt.Sprintf("C.%016d", i),
+			Labels:   []string{strings.Repeat("label", 60)},
+			OsInfo:   &api_proto.Uname{System: "windows", Hostname: strings.Repeat("h", 60)},
+		})
+	}
+	return out, nil
+}
+
+var flowsTable *api_proto.GetTableResponse
+
+func (self *fakeAPI) GetClientFlows(ctx context.Context, in *api_proto.GetTableRequest,
+	opts ...grpc.CallOption) (*api_proto.GetTableResponse, error) {
+	return flowsTable, nil
+}
+
+// flowRow is one row of the GUI flows table, with the _Flow blob the
+// real server sends (keys as in a live capture).
+func flowRow(id, state, status string) *api_proto.Row {
+	flow := fmt.Sprintf(`{"session_id":%q,"client_id":%q,"state":%q,"status":%q,
+		"create_time":1796852189439239,"execution_duration":278945000,
+		"artifacts_with_results":["MacOS.Sys.Pslist"],"total_collected_rows":2,
+		"backtrace":"","dirty":false,"query_stats":[{"status":"OK","result_rows":2}],
+		"request":{"DoNotSchedule":false,"artifacts":["MacOS.Sys.Pslist"],"creator":"mcp-collect",
+		"max_rows":10000,"specs":[]}}`, id, mac, state, status)
+	return &api_proto.Row{Json: fmt.Sprintf(`[%q,%q,%s]`, id, state, flow)}
+}
+
+func TestListCollectionsSummarized(t *testing.T) {
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State", "_Flow"},
+		TotalRows: 1,
+		Rows:      []*api_proto.Row{flowRow("F.1", "ERROR", "Cancelled by mcp-collect")},
+	}
+	s := newTestServer(newFake())
+	out, err := s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	c := out.Collections[0]
+	if c.FlowID != "F.1" || c.State != "error" || c.Status != "Cancelled by mcp-collect" ||
+		c.Creator != "mcp-collect" || !strings.HasPrefix(c.Created, "2026-12-09T") ||
+		c.ExecutionMs != 278 || c.TotalRows != 2 {
+		t.Fatalf("got %+v", c)
+	}
+	data, _ := json.Marshal(out)
+	if strings.Contains(string(data), "_Flow") || strings.Contains(string(data), "query_stats") {
+		t.Fatalf("raw flow leaked: %s", data)
+	}
+}
+
+func TestListCollectionsFallbackWithoutFlow(t *testing.T) {
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State", "Creator", "Created"},
+		TotalRows: 1,
+		Rows:      []*api_proto.Row{{Json: `["F.2","IN_PROGRESS","admin",1796852189439239]`}},
+	}
+	s := newTestServer(newFake())
+	out, err := s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	c := out.Collections[0]
+	if c.FlowID != "F.2" || c.State != "running" || c.Creator != "admin" ||
+		!strings.HasPrefix(c.Created, "2026-12-09T") {
+		t.Fatalf("got %+v", c)
+	}
+}
+
+func TestEveryListStaysUnderTheCap(t *testing.T) {
+	s := newTestServer(newFake())
+	ctx := context.Background()
+	limit := s.opts.MaxReplyBytes
+
+	flowsTable = &api_proto.GetTableResponse{Columns: []string{"FlowId", "State", "_Flow"}, TotalRows: 100}
+	for i := 0; i < 100; i++ {
+		flowsTable.Rows = append(flowsTable.Rows,
+			flowRow(fmt.Sprintf("F.%d", i), "ERROR", strings.Repeat("e", 500)))
+	}
+	cols, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac, Limit: 100})
+	require.NoError(t, err)
+	if jsonSize(cols) > limit || cols.Note == "" || len(cols.Collections) == 0 {
+		t.Errorf("list_collections: %d bytes, %d shown, note %q", jsonSize(cols), len(cols.Collections), cols.Note)
+	}
+
+	clients, err := s.findClients(ctx, FindClientsIn{Limit: 100})
+	require.NoError(t, err)
+	if jsonSize(clients) > limit || clients.Note == "" || len(clients.Clients) == 0 {
+		t.Errorf("find_clients: %d bytes, %d shown", jsonSize(clients), len(clients.Clients))
+	}
+}
+
+func TestGetArtifactClipsHugeFields(t *testing.T) {
+	api := newFake()
+	big := &artifacts_proto.Artifact{Name: "Custom.Yara", Description: strings.Repeat("d", 50000)}
+	for i := 0; i < 300; i++ {
+		big.Parameters = append(big.Parameters, &artifacts_proto.ArtifactParameter{
+			Name: fmt.Sprintf("p%d", i), Default: strings.Repeat("rule ", 20000)})
+	}
+	api.artifacts["Custom.Yara"] = big
+	s := newTestServer(api)
+	out, err := s.getArtifact(context.Background(), ArtifactIn{Name: "Custom.Yara"})
+	require.NoError(t, err)
+	if jsonSize(out) > s.opts.MaxReplyBytes || !strings.Contains(out.Note, "parameters") ||
+		!strings.Contains(out.Description, "more bytes not shown") {
+		t.Fatalf("%d bytes, note %q", jsonSize(out), out.Note)
+	}
+}
+
+func TestResultsKeepBigIntegersExact(t *testing.T) {
+	api := newFake()
+	api.table = &api_proto.GetTableResponse{Columns: []string{"MFTId"}, TotalRows: 1,
+		Rows: []*api_proto.Row{{Json: `[18446744073709551557]`}}}
+	s := newTestServer(api)
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "X"})
+	require.NoError(t, err)
+	data, _ := json.Marshal(out.Rows[0])
+	if string(data) != `{"MFTId":18446744073709551557}` {
+		t.Fatalf("got %s", data)
+	}
+}
+
+func TestResultsOneHugeRowIsShortened(t *testing.T) {
+	api := newFake()
+	api.table = table(1, 1, 200000, "Pid", "Data")
+	s := newTestServer(api)
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "X"})
+	require.NoError(t, err)
+	if jsonSize(out) > s.opts.MaxReplyBytes || !out.Truncated || len(out.Rows) != 1 {
+		t.Fatalf("%d bytes, truncated %v", jsonSize(out), out.Truncated)
+	}
+}
+
+// ----------------------------------------- Through the MCP protocol
+
+// connect serves the tools over an in-memory transport and returns a
+// client session: what an AI client sees.
+func connect(t *testing.T, api *fakeAPI, opts Options) *sdk.ClientSession {
+	t.Helper()
+	return connectWith(t, api, opts, nil)
+}
+
+// connectWith also sets the client's options, for example how it
+// answers elicitation.
+func connectWith(t *testing.T, api *fakeAPI, opts Options,
+	client_opts *sdk.ClientOptions) *sdk.ClientSession {
+	t.Helper()
+	ctx := context.Background()
+	server := newServer(func() api_proto.APIClient { return api }, opts)
+	server_transport, client_transport := sdk.NewInMemoryTransports()
+	_, err := server.Connect(ctx, server_transport, nil)
+	require.NoError(t, err)
+
+	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, client_opts)
+	session, err := client.Connect(ctx, client_transport, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func toolText(t *testing.T, res *sdk.CallToolResult) string {
+	t.Helper()
+	require.NotEmpty(t, res.Content)
+	text, ok := res.Content[0].(*sdk.TextContent)
+	require.True(t, ok, "first content is not text")
+	return text.Text
+}
+
+// The tools' names, descriptions and schemas are the interface a
+// model sees. The fixture makes every change to them show up in
+// review.
+func TestToolList(t *testing.T) {
+	session := connect(t, newFake(), Options{
+		Tiers: map[string]bool{TierRead: true, TierCollect: true}})
+	res, err := session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+
+	data, err := json.MarshalIndent(res.Tools, "", " ")
+	require.NoError(t, err)
+	goldie.Assert(t, "TestToolList", data)
+}
+
+func TestReadTierHidesCollectTools(t *testing.T) {
+	session := connect(t, newFake(), Options{})
+	res, err := session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+
+	names := []string{}
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+	}
+	assert.Len(t, names, 7)
+	assert.Contains(t, names, "get_results")
+	assert.NotContains(t, names, "collect_artifact")
+	assert.NotContains(t, names, "cancel_collection")
+}
+
+// Errors reach the model as tool results it can read, not as
+// protocol errors.
+func TestToolErrorsReachTheModel(t *testing.T) {
+	session := connect(t, newFake(), Options{})
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": "C.0000000000000000"},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.Contains(t, toolText(t, res), "no client C.0000000000000000")
+}
+
+// A stuck backend turns into an error the model can act on, not a
+// call that never returns.
+func TestStuckBackendTimesOut(t *testing.T) {
+	api := newFake()
+	api.hang = true
+	session := connect(t, api, Options{CallTimeout: 200 * time.Millisecond})
+
+	started := time.Now()
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.Contains(t, toolText(t, res), "no answer from the Velociraptor server")
+	assert.Less(t, time.Since(started), 5*time.Second)
+}
+
+// ------------------------------------------ force needs confirmation
+
+func forceWindowsPslist(t *testing.T, session *sdk.ClientSession) *sdk.CallToolResult {
+	t.Helper()
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name: "collect_artifact",
+		Arguments: map[string]any{
+			"client_id": mac, "artifact": "Windows.System.Pslist", "force": true},
+	})
+	require.NoError(t, err)
+	return res
+}
+
+func answering(action string, confirm bool, asked *[]string) *sdk.ClientOptions {
+	return &sdk.ClientOptions{
+		ElicitationHandler: func(ctx context.Context, req *sdk.ElicitRequest) (
+			*sdk.ElicitResult, error) {
+			*asked = append(*asked, req.Params.Message)
+			if action != "accept" {
+				return &sdk.ElicitResult{Action: action}, nil
+			}
+			return &sdk.ElicitResult{Action: "accept",
+				Content: map[string]any{"confirm": confirm}}, nil
+		},
+	}
+}
+
+var collectTier = Options{Tiers: map[string]bool{TierRead: true, TierCollect: true}}
+
+func TestForceRunsWhenTheUserConfirms(t *testing.T) {
+	api := newFake()
+	asked := []string{}
+	session := connectWith(t, api, collectTier, answering("accept", true, &asked))
+
+	res := forceWindowsPslist(t, session)
+	assert.False(t, res.IsError, toolText(t, res))
+	require.Len(t, asked, 1)
+	assert.Contains(t, asked[0], "Windows.System.Pslist")
+	assert.Contains(t, asked[0], "runs darwin")
+	assert.Len(t, api.collected, 1)
+}
+
+func TestForceIsRefusedWhenTheUserDeclines(t *testing.T) {
+	for _, answer := range []struct {
+		action  string
+		confirm bool
+	}{{"decline", false}, {"cancel", false}, {"accept", false}} {
+		api := newFake()
+		asked := []string{}
+		session := connectWith(t, api, collectTier,
+			answering(answer.action, answer.confirm, &asked))
+
+		res := forceWindowsPslist(t, session)
+		assert.True(t, res.IsError, answer.action)
+		assert.Contains(t, toolText(t, res), "did not confirm")
+		assert.Len(t, asked, 1)
+		assert.Len(t, api.collected, 0, "collected after %v", answer.action)
+	}
+}
+
+func TestForceIsRefusedWhenTheClientCannotAsk(t *testing.T) {
+	api := newFake()
+	session := connect(t, api, collectTier)
+
+	res := forceWindowsPslist(t, session)
+	assert.True(t, res.IsError)
+	assert.Contains(t, toolText(t, res), "cannot ask")
+	assert.Len(t, api.collected, 0)
+}
+
+func TestForceWithoutConfirmationForUnattendedAgents(t *testing.T) {
+	api := newFake()
+	opts := collectTier
+	opts.ForceWithoutConfirmation = true
+	session := connect(t, api, opts)
+
+	res := forceWindowsPslist(t, session)
+	assert.False(t, res.IsError, toolText(t, res))
+	assert.Len(t, api.collected, 1)
+}
+
+func TestWrongOSWithoutForceNeverAsks(t *testing.T) {
+	api := newFake()
+	asked := []string{}
+	session := connectWith(t, api, collectTier, answering("accept", true, &asked))
+
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name: "collect_artifact",
+		Arguments: map[string]any{
+			"client_id": mac, "artifact": "Windows.System.Pslist"},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.Contains(t, toolText(t, res), "they will be asked to confirm")
+	assert.Len(t, asked, 0)
+	assert.Len(t, api.collected, 0)
+}
