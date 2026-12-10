@@ -1,0 +1,165 @@
+/*
+Velociraptor - Dig Deeper
+Copyright (C) 2019-2025 Rapid7 Inc.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+package main
+
+import (
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/grpc_client"
+	logging "www.velocidex.com/golang/velociraptor/logging"
+	mcp_proxy "www.velocidex.com/golang/velociraptor/services/mcp"
+)
+
+var (
+	mcp_cmd = app.Command("mcp",
+		"Run an MCP server on stdin/stdout for an existing Velociraptor "+
+			"server. Needs an API client config (--api_config); every tool "+
+			"call is made as that API user.")
+
+	mcp_enable = mcp_cmd.Flag("enable",
+		"Comma separated tool tiers to enable besides read: collect").
+		Default("").String()
+
+	mcp_log_file = mcp_cmd.Flag("log",
+		"Write one line per tool call to this file (stdout carries the protocol)").
+		String()
+
+	mcp_page_rows = mcp_cmd.Flag("page_rows",
+		"Most rows get_results returns per page").Default("200").Uint64()
+
+	mcp_reply_bytes = mcp_cmd.Flag("reply_bytes",
+		"Most bytes in one tool reply").Default("24576").Int()
+
+	mcp_collect_max_rows = mcp_cmd.Flag("collect_max_rows",
+		"Row limit for collections a model starts").Default("10000").Uint64()
+
+	mcp_collect_max_upload = mcp_cmd.Flag("collect_max_upload",
+		"Upload byte limit for collections a model starts").
+		Default("104857600").Uint64()
+
+	mcp_collect_timeout = mcp_cmd.Flag("collect_timeout",
+		"Timeout in seconds for collections a model starts").
+		Default("600").Uint64()
+
+	mcp_call_timeout = mcp_cmd.Flag("call_timeout",
+		"Seconds before a tool call that gets no answer from the server fails").
+		Default("60").Int()
+
+	mcp_force_without_confirmation = mcp_cmd.Flag("force_without_confirmation",
+		"Let collect_artifact run an artifact meant for another OS (force) "+
+			"without asking the user to confirm. Only for unattended agents.").Bool()
+
+	mcp_collect_cpu = mcp_cmd.Flag("collect_cpu_limit",
+		"CPU limit in percent for collections a model starts").
+		Default("50").Float64()
+)
+
+func init() {
+	command_handlers = append(command_handlers, func(command string) bool {
+		switch command {
+		case mcp_cmd.FullCommand():
+			FatalIfError(mcp_cmd, doMCP)
+		default:
+			return false
+		}
+		return true
+	})
+}
+
+func doMCP() error {
+	// stdout is the protocol channel: nothing else may write to it.
+	logging.DisableLogging()
+
+	config_obj, err := APIConfigLoader.WithNullLoader().
+		LoadAndValidate()
+	if err != nil {
+		return err
+	}
+
+	// Unlike the LSP server, which falls back to the superuser when
+	// given a server config, this refuses to start without a named
+	// API user: everything a model does must be attributable to, and
+	// limited by, an API user's permissions.
+	if config_obj.ApiConfig == nil || config_obj.ApiConfig.Name == "" {
+		return fmt.Errorf("mcp needs an API client config (--api_config) " +
+			"so every call is made as a named API user")
+	}
+
+	tiers := map[string]bool{mcp_proxy.TierRead: true}
+	for _, t := range strings.Split(*mcp_enable, ",") {
+		t = strings.TrimSpace(strings.ToLower(t))
+		switch t {
+		case "":
+		case mcp_proxy.TierCollect:
+			tiers[t] = true
+		default:
+			return fmt.Errorf("unknown tier %q (known: %s)", t,
+				mcp_proxy.TierCollect)
+		}
+	}
+
+	var log_out io.Writer = io.Discard
+	if *mcp_log_file != "" {
+		fd, err := os.OpenFile(*mcp_log_file,
+			os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+		if err != nil {
+			return err
+		}
+		defer fd.Close()
+		log_out = fd
+	}
+	logger := slog.New(slog.NewJSONHandler(log_out, nil)).With(
+		"api_user", config_obj.ApiConfig.Name)
+
+	ctx, cancel := Install_sig_handler()
+	defer cancel()
+
+	api_client, closer, err := grpc_client.Factory.GetAPIClient(
+		ctx, grpc_client.API_User, config_obj)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = closer() }()
+
+	server := mcp_proxy.NewMCPProxy(ctx, api_client, grpc_client.API_User,
+		config_obj, mcp_proxy.Options{
+			Tiers:                    tiers,
+			Version:                  constants.VERSION,
+			MaxPageRows:              *mcp_page_rows,
+			MaxReplyBytes:            *mcp_reply_bytes,
+			CollectMaxRows:           *mcp_collect_max_rows,
+			CollectMaxUploadBytes:    *mcp_collect_max_upload,
+			CollectTimeout:           *mcp_collect_timeout,
+			CollectCPULimit:          float32(*mcp_collect_cpu),
+			CallTimeout:              time.Duration(*mcp_call_timeout) * time.Second,
+			ForceWithoutConfirmation: *mcp_force_without_confirmation,
+			Logger:                   logger,
+		})
+
+	logger.Info("mcp server starting", "tiers", tiers)
+	// The MCP protocol runs over stdio. It is important that nothing
+	// else writes to stdout.
+	return server.Run(ctx, &sdk.StdioTransport{})
+}
