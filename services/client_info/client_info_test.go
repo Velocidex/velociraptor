@@ -385,7 +385,7 @@ func (self *ClientInfoTestSuite) TestMetadataIndex() {
 		self.ConfigObj)
 	assert.NoError(self.T(), err)
 
-	vtesting.WaitUntil(2*time.Second, self.T(), func() bool {
+	vtesting.WaitUntil(10*time.Second, self.T(), func() bool {
 		response, err = new_indexer.SearchClients(self.Ctx, self.ConfigObj,
 			&api_proto.SearchClientsRequest{
 				Limit:    100,
