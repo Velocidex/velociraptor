@@ -1,0 +1,285 @@
+/*
+Velociraptor - Dig Deeper
+Copyright (C) 2019-2025 Rapid7 Inc.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
+)
+
+type CollectIn struct {
+	ClientID    string            `json:"client_id" jsonschema:"The client to collect from."`
+	Artifact    string            `json:"artifact" jsonschema:"The artifact's full name, for example Generic.Client.Info."`
+	Parameters  map[string]string `json:"parameters,omitempty" jsonschema:"Artifact parameters by name (see get_artifact). Omit to use the defaults."`
+	WaitSeconds int               `json:"wait_seconds,omitempty" jsonschema:"Wait up to this many seconds (at most 30) for the collection to finish before returning. 0 returns at once."`
+	Force       bool              `json:"force,omitempty" jsonschema:"Collect an artifact meant for a different OS than the client. Set it only when the user explicitly asks for that artifact anyway: the user is asked to confirm before it runs."`
+}
+
+type CollectOut struct {
+	Collection CollectionOut `json:"collection"`
+	Limits     string        `json:"limits"`
+	Note       string        `json:"note,omitempty"`
+}
+
+func (self *Server) addCollectTools(server *sdk.Server) {
+	sdk.AddTool(server, &sdk.Tool{
+		Name: "collect_artifact",
+		Description: "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. " +
+			"Row, upload, time and CPU limits are set by the operator. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
+		Annotations: changes("Collect artifact", false),
+	}, wrap(self, "collect_artifact", self.collectArtifact))
+
+	sdk.AddTool(server, &sdk.Tool{
+		Name:        "cancel_collection",
+		Description: "Stop a running collection. Rows already collected are kept. Refuses a collection that has already finished.",
+		Annotations: changes("Cancel collection", true),
+	}, wrap(self, "cancel_collection", self.cancelCollection))
+}
+
+// artifactOS maps an artifact name prefix to the client OS it runs
+// on, as reported in the client's os_info.system. Generic and other
+// prefixes return "" (any OS).
+func artifactOS(name string) string {
+	switch {
+	case strings.HasPrefix(name, "Windows."):
+		return "windows"
+	case strings.HasPrefix(name, "Linux."):
+		return "linux"
+	case strings.HasPrefix(name, "MacOS."):
+		return "darwin"
+	}
+	return ""
+}
+
+func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
+	CollectOut, error) {
+	if in.ClientID == "" || in.Artifact == "" {
+		return CollectOut{}, fmt.Errorf("client_id and artifact are required")
+	}
+
+	// Check the artifact exists and its parameter names, so a typo
+	// fails here rather than silently using a default.
+	artifact, err := self.fetchArtifact(ctx, in.Artifact)
+	if err != nil {
+		return CollectOut{}, err
+	}
+	known := map[string]bool{}
+	for _, p := range artifact.GetParameters() {
+		known[p.GetName()] = true
+	}
+	for name := range in.Parameters {
+		if !known[name] {
+			return CollectOut{}, fmt.Errorf(
+				"artifact %s has no parameter %q (see get_artifact)",
+				in.Artifact, name)
+		}
+	}
+
+	client, err := self.fetchClient(ctx, in.ClientID)
+	if err != nil {
+		return CollectOut{}, err
+	}
+
+	// Refuse an artifact for another OS: it would return no rows,
+	// which reads like "nothing found". Forcing it needs a person's
+	// confirmation, unless the operator allowed it without one.
+	if want := artifactOS(in.Artifact); want != "" {
+		have := strings.ToLower(client.GetOsInfo().GetSystem())
+		if have != "" && have != want {
+			if !in.Force {
+				return CollectOut{}, fmt.Errorf(
+					"%s is for %s but client %s runs %s; pick a %s or Generic. artifact. "+
+						"Set force only if the user asks for this artifact anyway: they will be asked to confirm",
+					in.Artifact, want, in.ClientID, have, osPrefix(have))
+			}
+			if !self.opts.ForceWithoutConfirmation {
+				err := self.confirmForce(ctx, in, want, have)
+				if err != nil {
+					return CollectOut{}, err
+				}
+			}
+		}
+	}
+
+	var env []*actions_proto.VQLEnv
+	names := make([]string, 0, len(in.Parameters))
+	for name := range in.Parameters {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		env = append(env, &actions_proto.VQLEnv{Key: name, Value: in.Parameters[name]})
+	}
+
+	opts := self.opts
+	resp, err := self.api().CollectArtifact(ctx, &flows_proto.ArtifactCollectorArgs{
+		ClientId:  in.ClientID,
+		Artifacts: []string{in.Artifact},
+		Specs: []*flows_proto.ArtifactSpec{{
+			Artifact:   in.Artifact,
+			Parameters: &flows_proto.ArtifactParameters{Env: env},
+		}},
+		MaxRows:        opts.CollectMaxRows,
+		MaxUploadBytes: opts.CollectMaxUploadBytes,
+		Timeout:        opts.CollectTimeout,
+		CpuLimit:       opts.CollectCPULimit,
+	})
+	if err != nil {
+		return CollectOut{}, err
+	}
+
+	out := CollectOut{
+		Limits: fmt.Sprintf("max %d rows, %d upload bytes, %d s, %.0f%% CPU",
+			opts.CollectMaxRows, opts.CollectMaxUploadBytes,
+			opts.CollectTimeout, opts.CollectCPULimit),
+	}
+	out.Collection = CollectionOut{
+		ClientID:             in.ClientID,
+		FlowID:               resp.GetFlowId(),
+		State:                "running",
+		Artifacts:            []string{in.Artifact},
+		ArtifactsWithResults: []string{},
+	}
+
+	// Optionally wait for a quick collection to finish.
+	wait := clamp(in.WaitSeconds, 0, 30)
+	deadline := time.Now().Add(time.Duration(wait) * time.Second)
+	for wait > 0 && time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return out, nil
+		case <-time.After(time.Second):
+		}
+		f, err := self.fetchFlow(ctx, in.ClientID, out.Collection.FlowID)
+		if err != nil {
+			continue
+		}
+		out.Collection = summarizeFlow(f)
+		if !isActive(f.GetState()) {
+			break
+		}
+	}
+	if state := out.Collection.State; state == "running" || state == "unresponsive" {
+		out.Note = "Still " + state + ". Check again with get_collection."
+	}
+	return out, nil
+}
+
+func osPrefix(system string) string {
+	switch system {
+	case "windows":
+		return "Windows."
+	case "linux":
+		return "Linux."
+	case "darwin":
+		return "MacOS."
+	}
+	return "Generic."
+}
+
+func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
+	CollectionOut, error) {
+	// CancelFlow on a finished collection marks it as an error, which
+	// would rewrite a good result, so check the state first.
+	f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID)
+	if err != nil {
+		return CollectionOut{}, err
+	}
+	if !isActive(f.GetState()) {
+		return CollectionOut{}, fmt.Errorf(
+			"collection %s is already %s; there is nothing to cancel",
+			in.FlowID, flowState(f.GetState()))
+	}
+	_, err = self.api().CancelFlow(ctx, &api_proto.ApiFlowRequest{
+		ClientId: in.ClientID,
+		FlowId:   in.FlowID,
+	})
+	if err != nil {
+		return CollectionOut{}, err
+	}
+	f, err = self.fetchFlow(ctx, in.ClientID, in.FlowID)
+	if err != nil {
+		return CollectionOut{}, err
+	}
+	return summarizeFlow(f), nil
+}
+
+// The ID of confirmForce's question in a tool call's input requests.
+const confirmForceID = "confirm_force"
+
+// confirmForce asks the user, through the AI client, to confirm
+// collecting an artifact meant for another OS. The question goes back
+// as an input request (multi round-trip, SEP-2322): the client asks
+// the user and calls the tool again with the answer. For clients on
+// older protocol versions the SDK asks through elicitation and calls
+// the tool again itself. It is an error if the client cannot ask, or
+// the user does not confirm.
+func (self *Server) confirmForce(ctx context.Context, in CollectIn,
+	want, have string) error {
+	if answer, ok := inputResponsesFrom(ctx)[confirmForceID]; ok {
+		res, ok := answer.(*sdk.ElicitResult)
+		if !ok || res.Action != "accept" || res.Content["confirm"] != true {
+			return fmt.Errorf("the user did not confirm collecting %s on a %s client",
+				in.Artifact, have)
+		}
+		return nil
+	}
+
+	if !canElicit(sessionFrom(ctx)) {
+		return fmt.Errorf("force needs the user's confirmation, but this AI client "+
+			"cannot ask for it; run %s from the Velociraptor GUI instead", in.Artifact)
+	}
+
+	return &needsInput{requests: sdk.InputRequestMap{
+		confirmForceID: &sdk.ElicitParams{
+			Mode: "form",
+			Message: fmt.Sprintf("Collect %s on client %s? It is written for %s, "+
+				"but this client runs %s, so it will most likely return nothing.",
+				in.Artifact, in.ClientID, want, have),
+			RequestedSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"confirm": map[string]any{
+						"type":        "boolean",
+						"title":       "Collect anyway",
+						"description": "Run this artifact on a client it was not written for.",
+					},
+				},
+				"required": []string{"confirm"},
+			},
+		},
+	}}
+}
+
+func canElicit(session *sdk.ServerSession) bool {
+	if session == nil {
+		return false
+	}
+	params := session.InitializeParams()
+	return params != nil && params.Capabilities != nil &&
+		params.Capabilities.Elicitation != nil
+}

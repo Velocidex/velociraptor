@@ -1,0 +1,172 @@
+# MCP server
+
+This is a Model Context Protocol (MCP) server that lets AI clients
+(Claude Code, Claude Desktop and other MCP clients) work with a
+Velociraptor deployment through a small set of tools.
+
+## How it works
+
+Like the LSP server (`services/lsp`), the MCP server consists of two
+components:
+
+1. The `velociraptor mcp` command, which runs locally next to the AI
+   client and talks to it using the MCP protocol over stdin/stdout.
+2. The Velociraptor API server.
+
+Every tool call is translated into calls on the Velociraptor API, made
+as the API user in the API client config. The server enforces that
+user's permissions and writes its audit records, so what a model can
+do is exactly what its API user can do. A watchdog (shared with the
+LSP server, `grpc_client.WatchedAPIClient`) reconnects when the API
+server stops answering.
+
+Unlike the LSP server, `velociraptor mcp` will not run with a server
+config as the superuser: it requires an API client config, so that
+everything a model does is attributed to, and limited by, a named API
+user.
+
+## Tools
+
+| Tier | Enabled by | Tools | Permissions needed |
+|---|---|---|---|
+| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results` | `reader` role |
+| collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
+
+`collect_artifact` refuses an artifact meant for another OS than the
+client. If the model sets `force`, the user is asked to confirm through
+the AI client (MCP elicitation); a client that cannot ask, or a user
+who declines, means no collection. `--force_without_confirmation` skips
+the question, for unattended agents only.
+
+Collections a model starts are limited by `--collect_max_rows`,
+`--collect_max_upload`, `--collect_timeout` and `--collect_cpu_limit`.
+Every reply is kept under `--reply_bytes` so results do not flood the
+model's context.
+
+## Getting started
+
+### 1. Create an API user
+
+Give each person (or automated agent) their own API user, with only
+the permissions it needs. On the server:
+
+```bash
+velociraptor --config server.config.yaml config api_client \
+    --name mcp-alice --role reader mcp-alice.api.yaml
+
+# Only to allow collections:
+velociraptor --config server.config.yaml acl grant mcp-alice \
+    '{"collect_client": true}' --merge
+```
+
+`acl show mcp-alice` should list `read_results`, plus `collect_client`
+for the collect tier, and nothing else. Do not use the `investigator`
+or `administrator` roles: they allow far more, such as starting hunts
+and running arbitrary VQL.
+
+The `.api.yaml` file holds a private key. Treat it like a password:
+mode 0600, never in git, chat or shared drives.
+
+### 2. Make sure the API is reachable
+
+`velociraptor mcp` runs next to the AI client and connects to the
+server's API, which listens on `127.0.0.1:8001` by default. `config
+api_client` writes that address into the key file, so:
+
+* **AI client on the server host:** nothing to change.
+* **AI client on another machine** (an analyst's laptop): expose the
+  API in `server.config.yaml`, restart the server, and create the key
+  after that change so it carries the right address:
+
+  ```yaml
+  API:
+    hostname: vr.example.com   # the name or IP the laptop connects to
+    bind_address: 0.0.0.0
+    bind_port: 8001
+  ```
+
+  Connections need a certificate signed by the server's CA, but still
+  allow port 8001 only from trusted networks. Check the key with
+  `grep api_connection_string mcp-alice.api.yaml`: it should show
+  `vr.example.com:8001`, not `127.0.0.1:8001`.
+
+### 3. Connect the AI client
+
+The AI client starts `velociraptor mcp` itself when a session begins;
+you never run it by hand. Use absolute paths, the same Velociraptor
+version as the server, and leave out `--enable collect` for a
+read-only user.
+
+Claude Code:
+
+```bash
+claude mcp add velociraptor --scope user -- /path/to/velociraptor \
+    --api_config /path/to/mcp-alice.api.yaml mcp \
+    --enable collect --log /path/to/mcp-calls.log
+```
+
+Claude Desktop and other MCP clients: add a local (stdio) server to the
+client's configuration, then restart the client completely.
+
+```json
+{
+  "mcpServers": {
+    "velociraptor": {
+      "command": "/path/to/velociraptor",
+      "args": ["--api_config", "/path/to/mcp-alice.api.yaml",
+               "mcp", "--enable", "collect",
+               "--log", "/path/to/mcp-calls.log"]
+    }
+  }
+}
+```
+
+On Windows, double the backslashes in JSON paths
+(`"C:\\Tools\\velociraptor.exe"`).
+
+In the client, let the read tools run without asking, and keep
+`collect_artifact` and `cancel_collection` on ask every time.
+
+### 4. Check it works
+
+Ask the model "Which Velociraptor clients can you see?". It should call
+`find_clients`, and the call should appear in the `--log` file.
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Every call fails with a connection error | The key points at `127.0.0.1:8001` from another machine, or the port is blocked | Step 2 |
+| The client shows the server as failed at start | A relative path, a binary without `mcp`, or a file that is not an API client config | Run the configured command by hand |
+| `PermissionDenied ... COLLECT_CLIENT` | `--enable collect` without the `collect_client` permission | Grant it, or drop `--enable collect` |
+| "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
+
+## Flags
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--enable` | none | Tiers to enable besides read: `collect` |
+| `--log` | none | Write one JSON line per tool call to this file |
+| `--collect_max_rows` | 10000 | Row limit for each collection a model starts |
+| `--collect_max_upload` | 104857600 | Upload byte limit for each collection |
+| `--collect_timeout` | 600 | Seconds before a collection is stopped |
+| `--collect_cpu_limit` | 50 | Endpoint CPU limit, in percent |
+| `--reply_bytes` | 24576 | Largest reply sent to the model |
+| `--page_rows` | 200 | Most rows in one page of results |
+| `--call_timeout` | 60 | Seconds before a tool call with no answer from the server fails |
+| `--force_without_confirmation` | off | Let `force` run without asking the user; unattended agents only |
+
+## Logging
+
+`--log` writes one JSON line per tool call: the API user, the tool,
+its arguments, how long it took, the reply size and any error.
+Collections are also in the server's audit log
+(`Server.Audit.Logs`) under the API user's name.
+
+## Tests
+
+`go test ./services/mcp/` runs the tools against a fake API, and over
+the MCP protocol through an in-memory transport. The tool list is a
+golden fixture (`fixtures/TestToolList.golden`): update it with
+`-update` when a tool changes on purpose.
+
+`bin/mcp_test.go` runs the real binary against a running server when
+`VELOCIRAPTOR_API_CONFIG` names an API client config.
