@@ -545,7 +545,7 @@ func (self *MemoryLogWriter) Printf(scope types.Scope,
 
 	self.logs = append(self.logs, raw_msg)
 
-	logging.GetLogger(self.config_obj, &logging.ClientComponent).Info(raw_msg)
+	logging.GetLogger(self.config_obj, &logging.ClientComponent).Info("%s", raw_msg)
 }
 
 func (self *MemoryLogWriter) Matches(pattern string) (bool, error) {

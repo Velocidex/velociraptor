@@ -23,7 +23,7 @@ require (
 	github.com/Velocidex/go-ewf v0.0.0-20260301075014-ed09cb7887b6
 	github.com/Velocidex/go-ext4 v0.0.0-20250510085914-b0b955af0359
 	github.com/Velocidex/go-fat v0.0.0-20260301005230-08fb790838a9
-	github.com/Velocidex/go-journalctl v0.0.0-20261022145448-1fcacb74e0de
+	github.com/Velocidex/go-journalctl v0.0.0-20261211072219-3862548fc487
 	github.com/Velocidex/go-macos-unifiedlogs v0.0.0-20261014164346-8dc42d82b713
 	github.com/Velocidex/go-magic v0.0.0-20260915105357-ee314c304181
 	github.com/Velocidex/go-mscfb v0.0.0-20240618091452-31f4ccc54002
