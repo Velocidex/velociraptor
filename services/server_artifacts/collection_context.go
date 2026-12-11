@@ -3,7 +3,6 @@ package server_artifacts
 import (
 	"context"
 	"fmt"
-	"log"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -459,7 +458,7 @@ func (self *contextManager) runQuery(
 		// Run this query on behalf of the caller so they are
 		// subject to ACL checks
 		ACLManager: acl_managers.NewServerACLManager(self.config_obj, effective_principal),
-		Logger:     log.New(query_context.Logger(), "", 0),
+		Logger:     query_context.Logger(),
 	})
 	defer scope.Close()
 

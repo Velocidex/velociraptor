@@ -21,7 +21,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"runtime"
 	"runtime/debug"
@@ -62,13 +61,16 @@ func NewLogWriter(
 	}
 }
 
-func (self *LogWriter) Write(b []byte) (int, error) {
-	level, msg := logging.SplitIntoLevelAndLog(b)
+func (self *LogWriter) Printf(scope types.Scope, format string, args ...interface{}) {
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
+		return
+	}
+	level, msg := logging.SplitIntoLevelAndLog(raw_msg)
 
 	self.responder.Log(self.ctx, level, msg)
 	logging.GetLogger(self.config_obj, &logging.ClientComponent).
 		LogWithLevel(level, "%v", msg)
-	return len(b), nil
 }
 
 type VQLClientAction struct{}
@@ -158,7 +160,7 @@ func (self VQLClientAction) StartQuery(
 		}
 	}
 
-	logger := log.New(NewLogWriter(ctx, config_obj, responder), "", 0)
+	logger := NewLogWriter(ctx, config_obj, responder)
 	uploader := uploads.NewVelociraptorUploader(sub_ctx, logger,
 		time.Duration(timeout)*time.Second, responder)
 	defer uploader.Close()

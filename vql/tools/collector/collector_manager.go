@@ -3,7 +3,6 @@ package collector
 import (
 	"context"
 	"fmt"
-	"log"
 	"reflect"
 	"runtime"
 	"sync"
@@ -363,7 +362,7 @@ func (self *collectionManager) Collect(request *flows_proto.ArtifactCollectorArg
 			parent_scope: scope, log_file: self.log_file,
 		}
 
-		builder.Logger = log.New(self.logger, "", 0)
+		builder.Logger = self.logger
 	}
 
 	// When run within an ACL context, copy the ACL manager to the
@@ -622,16 +621,21 @@ func (self *logWriter) Count() int {
 	return self.count
 }
 
-func (self *logWriter) Write(b []byte) (int, error) {
+func (self *logWriter) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
-	self.parent_scope.Log("%s", string(b))
+	self.parent_scope.Log(msg)
 	self.count++
 
-	level, msg := logging.SplitIntoLevelAndLog(b)
+	level, msg := logging.SplitIntoLevelAndLog(msg)
 	now := int(Clock.Now().Unix())
-	return self.log_file.WriteJSONL([]byte(json.Format(
+	_, _ = self.log_file.WriteJSONL([]byte(json.Format(
 		`{"_ts":%d,"client_time":%d,"level":%q,"message":%q}`,
 		now, now, level, msg)))
 }

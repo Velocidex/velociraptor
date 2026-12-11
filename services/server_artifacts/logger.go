@@ -2,6 +2,7 @@ package server_artifacts
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/paths"
 	"www.velocidex.com/golang/velociraptor/result_sets"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 var (
@@ -63,8 +65,13 @@ func (self *serverLogger) Close() {
 	self.writer.Close()
 }
 
-func (self *serverLogger) Write(b []byte) (int, error) {
-	level, msg := logging.SplitIntoLevelAndLog(b)
+func (self *serverLogger) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
+	level, msg := logging.SplitIntoLevelAndLog(msg)
 	msg = artifacts.DeobfuscateString(self.config_obj, msg)
 
 	self.writer.Write(ordereddict.NewDict().
@@ -86,8 +93,6 @@ func (self *serverLogger) Write(b []byte) (int, error) {
 			})
 		}
 	}
-
-	return len(b), nil
 }
 
 func NewServerLogWriter(

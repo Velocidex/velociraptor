@@ -2,6 +2,7 @@ package reporting
 
 import (
 	"context"
+	"fmt"
 	"sync"
 
 	"github.com/Velocidex/ordereddict"
@@ -17,6 +18,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 type notebookCellLogger struct {
@@ -60,8 +62,13 @@ func newNotebookCellLogger(
 	}, nil
 }
 
-func (self *notebookCellLogger) Write(b []byte) (int, error) {
-	level, msg := logging.SplitIntoLevelAndLog(b)
+func (self *notebookCellLogger) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
+	level, msg := logging.SplitIntoLevelAndLog(msg)
 	self.rs_writer.Write(ordereddict.NewDict().
 		Set("Timestamp", utils.GetTime().Now().UTC().UnixNano()/1000).
 		Set("Level", level).
@@ -70,7 +77,7 @@ func (self *notebookCellLogger) Write(b []byte) (int, error) {
 	if level == logging.ALERT {
 		err := self.processAlert(msg)
 		if err != nil {
-			return 0, err
+			return
 		}
 	}
 
@@ -79,7 +86,7 @@ func (self *notebookCellLogger) Write(b []byte) (int, error) {
 	// all the log messages.
 	self.mu.Lock()
 	if len(self.messages) < 10 {
-		snippet := string(b)
+		snippet := msg
 		if len(snippet) > 1000 {
 			snippet = snippet[:100] + " ..."
 		}
@@ -91,13 +98,11 @@ func (self *notebookCellLogger) Write(b []byte) (int, error) {
 		// Make sure errors are always shown in the snippet even if
 		// they get pushed out by earlier messages
 		if level == "ERROR" {
-			self.messages = append(self.messages, string(b))
+			self.messages = append(self.messages, msg)
 			self.messages = self.messages[1:]
 		}
 	}
 	self.mu.Unlock()
-
-	return len(b), nil
 }
 
 func (self *notebookCellLogger) processAlert(msg string) error {

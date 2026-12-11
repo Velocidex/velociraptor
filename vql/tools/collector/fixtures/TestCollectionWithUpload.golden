@@ -57,37 +57,37 @@
     }
    }
   ],
-  "log.json.index": "\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000}\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0010\u0001\u0000\u0000\u0000\u0001\u0000\u0000\ufffd\u0001\u0000\u0000\u0000\u0001\u0000\u0000Y\u0002\u0000\u0000\u0000\u0001\u0000\u0000",
+  "log.json.index": "\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000{\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u000c\u0001\u0000\u0000\u0000\u0001\u0000\u0000\ufffd\u0001\u0000\u0000\u0000\u0001\u0000\u0000Q\u0002\u0000\u0000\u0000\u0001\u0000\u0000",
   "log.json": [
    {
     "_ts": 1602103388,
     "client_time": 1602103388,
     "level": "DEFAULT",
-    "message": "Starting collection of Custom.TestArtifactUpload\n"
+    "message": "Starting collection of Custom.TestArtifactUpload"
    },
    {
     "_ts": 1602103388,
     "client_time": 1602103388,
     "level": "DEFAULT",
-    "message": "Collecting file data:hello world into /uploads/data/file.db (11 bytes)\n"
+    "message": "Collecting file data:hello world into /uploads/data/file.db (11 bytes)"
    },
    {
     "_ts": 1602103388,
     "client_time": 1602103388,
     "level": "DEFAULT",
-    "message": "Collecting file {\"DelegateAccessor\":\"data\",\"DelegatePath\":\"This is... into /uploads/sparse/C%3A/file.sparse.txt (13 bytes)\n"
+    "message": "Collecting file {\"DelegateAccessor\":\"data\",\"DelegatePath\":\"This is... into /uploads/sparse/C%3A/file.sparse.txt (13 bytes)"
    },
    {
     "_ts": 1602103388,
     "client_time": 1602103388,
     "level": "DEFAULT",
-    "message": "Collected 1 rows for Custom.TestArtifactUpload\n"
+    "message": "Collected 1 rows for Custom.TestArtifactUpload"
    },
    {
     "_ts": 1602103388,
     "client_time": 1602103388,
     "level": "DEBUG",
-    "message": "Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":4,\"ProtocolSearch\":0,\"ScopeCopy\":3}\n"
+    "message": "Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":4,\"ProtocolSearch\":0,\"ScopeCopy\":3}"
    }
   ],
   "collection_context.json": "{\n \"session_id\": \"F.1234\",\n \"request\": {\n  \"artifacts\": [\n   \"Custom.TestArtifactUpload\"\n  ],\n  \"specs\": [\n   {\n    \"artifact\": \"Custom.TestArtifactUpload\"\n   }\n  ],\n  \"max_upload_bytes\": 1073741824\n },\n \"create_time\": 1602103388000000000,\n \"total_uploaded_files\": 3,\n \"total_expected_uploaded_bytes\": 11,\n \"total_uploaded_bytes\": 11,\n \"total_collected_rows\": 1,\n \"total_logs\": 3,\n \"total_requests\": 1,\n \"state\": 2,\n \"artifacts_with_results\": [\n  \"Custom.TestArtifactUpload\"\n ],\n \"query_stats\": [\n  {\n   \"names_with_response\": [\n    \"Custom.TestArtifactUpload\"\n   ],\n   \"log_rows\": 3,\n   \"result_rows\": 1\n  }\n ]\n}",

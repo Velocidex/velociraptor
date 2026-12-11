@@ -3,7 +3,6 @@ package file_test
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,6 +14,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/config"
 	"www.velocidex.com/golang/velociraptor/glob"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
@@ -41,7 +41,7 @@ func (self *AccessorWindowsTestSuite) TearDownTest() {
 
 func (self *AccessorWindowsTestSuite) TestACL() {
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	_, err := accessors.GetAccessor("file", scope)
 	// Permission denied!
@@ -50,7 +50,7 @@ func (self *AccessorWindowsTestSuite) TestACL() {
 	// Try again with more permissions.
 	scope = vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
 		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	accessor, err := accessors.GetAccessor("file", scope)
 	assert.NoError(self.T(), err)
@@ -75,7 +75,7 @@ func (self *AccessorWindowsTestSuite) TestNoCase() {
 
 	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
 		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	accessor, err := accessors.GetAccessor("file_nocase", scope)
 	assert.NoError(self.T(), err)
 
@@ -140,7 +140,7 @@ func (self *AccessorWindowsTestSuite) TestSymlinks() {
 
 	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
 		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	accessor, err := accessors.GetAccessor("file", scope)
 	assert.NoError(self.T(), err)
 

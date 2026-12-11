@@ -9,6 +9,8 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/json"
 	logging "www.velocidex.com/golang/velociraptor/logging"
+	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 type LogWriter struct {
@@ -16,29 +18,36 @@ type LogWriter struct {
 	Error      error
 }
 
-func (self *LogWriter) Write(b []byte) (int, error) {
-	level, msg := logging.SplitIntoLevelAndLog(b)
+func (self *LogWriter) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
+	level, msg := logging.SplitIntoLevelAndLog(msg)
 	if level == "ERROR" {
 		self.Error = errors.New(msg)
 	}
 	logger := logging.GetLogger(self.config_obj, &logging.ClientComponent)
 	logger.LogWithLevel(level, "%s", msg)
-
-	return len(b), nil
 }
 
 type StdoutLogWriter struct {
 	Error error
 }
 
-func (self *StdoutLogWriter) Write(b []byte) (int, error) {
-	level, msg := logging.SplitIntoLevelAndLog(b)
+func (self *StdoutLogWriter) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
+	level, msg := logging.SplitIntoLevelAndLog(msg)
 	if level == "ERROR" {
 		self.Error = errors.New(msg)
 	}
 
-	fmt.Printf("%v", string(b))
-	return len(b), nil
+	fmt.Print(msg)
 }
 
 func Prelog(format string, v ...interface{}) {

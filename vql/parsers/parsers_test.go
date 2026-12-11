@@ -3,7 +3,6 @@ package parsers_test
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"testing"
 
@@ -49,7 +48,7 @@ func (self *ParserTestSuite) TestYamlParser() {
 	result := ordereddict.NewDict()
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 

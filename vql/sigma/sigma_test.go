@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"log"
 	"os"
 	"sort"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
@@ -743,7 +743,7 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 		}
 
 		log_collector := &bytes.Buffer{}
-		scope.SetLogger(log.New(log_collector, "", 0))
+		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
 
 		rows := []types.Row{}
 		args := ordereddict.NewDict().
@@ -1255,7 +1255,7 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 	scope := vql_subsystem.MakeScope().
 		AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
 
-	scope.SetLogger(log.New(os.Stdout, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 
@@ -1269,7 +1269,7 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 		}
 
 		log_collector := &bytes.Buffer{}
-		scope.SetLogger(log.New(log_collector, "", 0))
+		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
 
 		rows := []types.Row{}
 		args := ordereddict.NewDict().

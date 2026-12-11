@@ -23,7 +23,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -171,7 +170,7 @@ func doLS(path, accessor string) error {
 	builder := services.ScopeBuilder{
 		Config:     config_obj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 		Env: ordereddict.NewDict().
 			Set(vql_subsystem.ACL_MANAGER_VAR,
 				acl_managers.NewRoleACLManager(config_obj, "administrator")).
@@ -248,7 +247,7 @@ func doRM(path, accessor string) error {
 	builder := services.ScopeBuilder{
 		Config:     config_obj,
 		ACLManager: acl_managers.NewRoleACLManager(config_obj, "administrator"),
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 		Env: ordereddict.NewDict().
 			Set("accessor", accessor).
 			Set("path", path),
@@ -323,7 +322,7 @@ func doCp(path, accessor string, dump_dir string) error {
 	logger := &LogWriter{config_obj: config_obj}
 	builder := services.ScopeBuilder{
 		Config: config_obj,
-		Logger: log.New(logger, "", 0),
+		Logger: logger,
 		Env: ordereddict.NewDict().
 			Set("accessor", accessor).
 			Set("path", path),
@@ -409,7 +408,7 @@ func doCat(path, accessor_name string) error {
 	builder := services.ScopeBuilder{
 		Config:     config_obj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 	}
 
 	manager, err := services.GetRepositoryManager(config_obj)

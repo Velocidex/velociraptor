@@ -13,3 +13,16 @@ Queries:
     SELECT Level, Msg FROM logging()
     WHERE Msg =~ "http_clientXX"
     LIMIT 1
+
+  - LET _ <= log(message="Bad message")
+
+  # shoukd be able to see this
+  - SELECT * FROM test_read_logs() WHERE Log =~ "Bad Message" AND NOT Log =~ "LET _"
+  # Add suppression
+  - LET LOG_SUPPRESSION <= "Bad.+"
+
+  # Try again, message should be suppressed.
+  - LET _ <= log(message="Bad message")
+
+  # shoukd not be able to see this
+  - SELECT * FROM test_read_logs() WHERE Log =~ "Bad Message" AND NOT Log =~ "LET _"

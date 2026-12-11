@@ -21,8 +21,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"io/ioutil"
-	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -38,6 +36,7 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 var (
@@ -358,7 +357,7 @@ func getRotator(
 	}
 
 	if rotator_config.Disabled {
-		return ioutil.Discard, nil, false
+		return io.Discard, nil, false
 	}
 
 	max_age := rotator_config.MaxAge
@@ -507,8 +506,8 @@ func AddLogFile(filename string) error {
 	return nil
 }
 
-func SplitIntoLevelAndLog(b []byte) (level, message string) {
-	parts := strings.SplitN(string(b), ":", 2)
+func SplitIntoLevelAndLog(b string) (level, message string) {
+	parts := strings.SplitN(b, ":", 2)
 	if len(parts) == 2 {
 		level := strings.ToUpper(parts[0])
 		switch level {
@@ -524,22 +523,27 @@ type logWriter struct {
 	logger *LogContext
 }
 
-func (self *logWriter) Write(b []byte) (int, error) {
-	level, msg := SplitIntoLevelAndLog(b)
+func (self *logWriter) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
+	level, msg := SplitIntoLevelAndLog(msg)
 	self.logger.LogWithLevel(level, "%v", msg)
-	return len(b), nil
 }
 
 // A log compatible logger.
 func NewPlainLogger(
 	config *config_proto.Config,
-	component *string) *log.Logger {
+	component *string) types.Logger {
 	if !SuppressLogging {
-		return log.New(&logWriter{
-			GetLogger(config, component)}, "", 0)
+		return &logWriter{
+			GetLogger(config, component),
+		}
 	}
 
-	return log.New(ioutil.Discard, "", 0)
+	return utils.DiscardLogger{}
 }
 
 func GetLogger(config_obj *config_proto.Config, component *string) *LogContext {

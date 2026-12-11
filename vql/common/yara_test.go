@@ -5,7 +5,6 @@ package common
 
 import (
 	"context"
-	"log"
 	"os"
 	"strings"
 	"testing"
@@ -50,7 +49,7 @@ func (self *YaraTestSuite) TestCSVParser() {
 	result := ordereddict.NewDict()
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 

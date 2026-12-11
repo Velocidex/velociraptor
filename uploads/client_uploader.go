@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log"
 	"os"
 	"strconv"
 	"sync"
@@ -24,6 +23,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 var (
@@ -46,7 +46,7 @@ type VelociraptorUploader struct {
 	ctx          context.Context
 	cancel       func()
 	transactions chan *Transaction
-	logger       *log.Logger
+	logger       types.Logger
 	count        int
 	id           uint64
 
@@ -57,7 +57,7 @@ type VelociraptorUploader struct {
 
 func NewVelociraptorUploader(
 	ctx context.Context,
-	logger *log.Logger,
+	logger types.Logger,
 	deadline time.Duration,
 	responder responder.Responder) *VelociraptorUploader {
 	sub_ctx, cancel := context.WithTimeout(ctx, deadline)
@@ -112,7 +112,7 @@ outer:
 	}
 
 	if count > 0 && self.logger != nil {
-		self.logger.Printf(
+		self.logger.Printf(nil,
 			"ERROR:Client Uploader:Aborting client uploader with %v transactions outstanding: %v",
 			count, utils.Cause(self.ctx))
 	}

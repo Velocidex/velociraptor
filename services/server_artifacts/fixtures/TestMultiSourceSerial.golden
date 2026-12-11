@@ -17,7 +17,7 @@
  "total_logs": 4,
  "total_requests": 1,
  "state": 3,
- "status": "Oops\n",
+ "status": "Oops",
  "artifacts_with_results": [
   "TestMultiSourceSerial/Source1",
   "TestMultiSourceSerial/Source2"
@@ -25,7 +25,7 @@
  "query_stats": [
   {
    "status": 10,
-   "error_message": "Oops\n",
+   "error_message": "Oops",
    "last_active": 10000000,
    "first_active": 10000000,
    "names_with_response": [

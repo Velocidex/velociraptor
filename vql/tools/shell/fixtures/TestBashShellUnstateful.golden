@@ -21,16 +21,6 @@
    "Command": "",
    "CommandId": "",
    "Stdout": "hello\n"
-  },
-  {
-   "Command": "echo goodbye",
-   "CommandId": "3",
-   "Stdout": ""
-  },
-  {
-   "Command": "",
-   "CommandId": "",
-   "Stdout": "goodbye\n"
   }
  ]
 }

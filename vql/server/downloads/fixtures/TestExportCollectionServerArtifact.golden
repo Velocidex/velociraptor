@@ -48,43 +48,38 @@
  },
  "log.csv": [
   "Timestamp,Level,message",
-  "10000000,DEFAULT,\"Running query TestArtifact on behalf of user VelociraptorServer",
-  "\"",
-  "10000000,DEFAULT,\"\u003cgreen\u003eStarting\u003c/\u003e query TestArtifact execution.",
-  "\"",
-  "10000000,DEFAULT,\"Uploaded /test.txt (9 bytes)",
-  "\"",
-  "10000000,DEFAULT,\"Uploaded /test2.txt (15 bytes)",
-  "\"",
-  "10000000,DEBUG,\"Query Stats: {\"\"RowsScanned\"\":1,\"\"PluginsCalled\"\":1,\"\"FunctionsCalled\"\":3,\"\"ProtocolSearch\"\":0,\"\"ScopeCopy\"\":3}",
-  "\"",
+  "10000000,DEFAULT,Running query TestArtifact on behalf of user VelociraptorServer",
+  "10000000,DEFAULT,\u003cgreen\u003eStarting\u003c/\u003e query TestArtifact execution.",
+  "10000000,DEFAULT,Uploaded /test.txt (9 bytes)",
+  "10000000,DEFAULT,Uploaded /test2.txt (15 bytes)",
+  "10000000,DEBUG,\"Query Stats: {\"\"RowsScanned\"\":1,\"\"PluginsCalled\"\":1,\"\"FunctionsCalled\"\":3,\"\"ProtocolSearch\"\":0,\"\"ScopeCopy\"\":3}\"",
   ""
  ],
  "log.json": [
   {
    "Timestamp": 10000000,
    "Level": "DEFAULT",
-   "message": "Running query TestArtifact on behalf of user VelociraptorServer\n"
+   "message": "Running query TestArtifact on behalf of user VelociraptorServer"
   },
   {
    "Timestamp": 10000000,
    "Level": "DEFAULT",
-   "message": "\u003cgreen\u003eStarting\u003c/\u003e query TestArtifact execution.\n"
+   "message": "\u003cgreen\u003eStarting\u003c/\u003e query TestArtifact execution."
   },
   {
    "Timestamp": 10000000,
    "Level": "DEFAULT",
-   "message": "Uploaded /test.txt (9 bytes)\n"
+   "message": "Uploaded /test.txt (9 bytes)"
   },
   {
    "Timestamp": 10000000,
    "Level": "DEFAULT",
-   "message": "Uploaded /test2.txt (15 bytes)\n"
+   "message": "Uploaded /test2.txt (15 bytes)"
   },
   {
    "Timestamp": 10000000,
    "Level": "DEBUG",
-   "message": "Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":3,\"ProtocolSearch\":0,\"ScopeCopy\":3}\n"
+   "message": "Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":3,\"ProtocolSearch\":0,\"ScopeCopy\":3}"
   }
  ],
  "requests.json": {
