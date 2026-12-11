@@ -69,3 +69,14 @@ velociraptor --config /path/to/my/datastore/server.config.yaml lsp
 
 Then visiting a buffer with a `.vql` extension, the local LSP server
 should start and provide editor assistance.
+
+## Validating a query from the API
+
+API clients such as agents and the MCP server can check a query
+without opening a document. Send an `LSP` request with the operation
+`ValidateOp` and a JSON body of `{"text": "<query>"}`. The response is
+a JSON list of diagnostics, which is empty when the query is valid.
+
+The server doesn't keep a document for this operation, so there is
+nothing to close afterwards. It runs the same checks as opening a
+document, so it reports the same errors.

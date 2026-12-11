@@ -51,6 +51,11 @@ const (
 
 	SymbolOp            = "SymbolOp"
 	DocumentHighlightOp = "DocumentHighlightOp"
+
+	// Stateless: checks a query without opening a document. The
+	// request is lsp.ValidateParams and the response is a list of
+	// diagnostics.
+	ValidateOp = "ValidateOp"
 )
 
 var (
