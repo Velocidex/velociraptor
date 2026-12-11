@@ -12,7 +12,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"log"
 	"math/big"
 	"net"
 	"strings"
@@ -294,7 +293,8 @@ func TestClientCertArgErrors(t *testing.T) {
 			scope := newScope([]string{"127.0.0.1:1"}).AppendVars(ordereddict.NewDict().
 				Set("Cert", pki.ClientCertPEM).Set("Key", pki.ClientKeyPEM).
 				Set("OtherKey", pki.OtherClientKeyPEM))
-			scope.SetLogger(log.New(logs, "", 0))
+			scope.SetLogger(utils.WriteLogger{Writer: logs})
+
 			rows := runVQL(context.Background(), t, scope, `
 SELECT * FROM kafka_upload(
   query={ SELECT * FROM test_rows(count=1) },

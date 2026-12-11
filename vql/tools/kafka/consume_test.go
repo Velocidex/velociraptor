@@ -8,7 +8,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
-	"log"
 	"strings"
 	"testing"
 	"time"
@@ -146,7 +145,7 @@ func TestConsumeGroupResumes(t *testing.T) {
 	scope := consumeScope(c.ListenAddrs())
 
 	logs := &logBuffer{}
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	var timings []string
 	read := func(q string) []uint64 {
 		start := time.Now()
@@ -252,7 +251,7 @@ func TestConsumeBadArgs(t *testing.T) {
 	} {
 		logs := &logBuffer{}
 		scope := consumeScope(c.ListenAddrs())
-		scope.SetLogger(log.New(logs, "", 0))
+		scope.SetLogger(utils.WriteLogger{Writer: logs})
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		rows := runVQL(ctx, t, scope, `SELECT * FROM kafka_consume(`+tc.args+`)`)
 		cancel()
@@ -337,7 +336,7 @@ func TestConsumeStallWarningNamesTheCause(t *testing.T) {
 
 	logs := &logBuffer{}
 	scope := consumeScope(c.ListenAddrs())
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	runVQL(context.Background(), t, scope, `
 SELECT * FROM kafka_consume(brokers=Brokers, topics="t", idle_timeout=4,
   stall_warning=1, sasl_mechanism="SCRAM-SHA-256", username="vr", password="WRONG")`)
@@ -396,7 +395,7 @@ func TestConsumeIdleStopNamesTheCause(t *testing.T) {
 
 	logs := &logBuffer{}
 	scope := consumeScope(c.ListenAddrs())
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	runVQL(context.Background(), t, scope, `
 SELECT * FROM kafka_consume(brokers=Brokers, topics="t", idle_timeout=2,
   sasl_mechanism="SCRAM-SHA-256", username="vr", password="WRONG")`)

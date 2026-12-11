@@ -20,8 +20,6 @@ package api
 import (
 	"context"
 	"fmt"
-	"io"
-	"log"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -41,6 +39,7 @@ import (
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 func streamQuery(
@@ -221,31 +220,34 @@ type logWriter struct {
 	ctx    context.Context
 }
 
-func (self *logWriter) Write(b []byte) (int, error) {
+func (self *logWriter) Printf(scope types.Scope, format string, args ...interface{}) {
 	// Sometimes the channel becomes closed for some reason and this
 	// tends to panic.
 	defer utils.CheckForPanic("logWriter.Write")
 
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
+		return
+	}
+
 	select {
 	case <-self.ctx.Done():
-		return 0, io.EOF
+		return
 	default:
 	}
 
 	select {
 	case <-self.ctx.Done():
-		return 0, io.EOF
+		return
 
 	case self.output <- &actions_proto.VQLResponse{
 		Timestamp: uint64(time.Now().UTC().UnixNano() / 1000),
-		Log:       string(b),
+		Log:       raw_msg,
 	}:
 	}
-	return len(b), nil
 }
 
 func MakeLogger(ctx context.Context,
-	output chan *actions_proto.VQLResponse) *log.Logger {
-	result := &logWriter{output: output, ctx: ctx}
-	return log.New(result, "", 0)
+	output chan *actions_proto.VQLResponse) types.Logger {
+	return &logWriter{output: output, ctx: ctx}
 }

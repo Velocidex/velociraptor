@@ -1,7 +1,6 @@
 package overlay
 
 import (
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,7 +67,7 @@ func (self *OverlayAccessorTestSuite) TestOverlay() {
 						self.tmpdir + "/foo2",
 					})))
 
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	accessor, err := accessors.GetAccessor("overlay", scope)
 	assert.NoError(self.T(), err)
 

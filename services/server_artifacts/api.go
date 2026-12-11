@@ -2,16 +2,16 @@ package server_artifacts
 
 import (
 	"context"
-	"io"
 	"sync"
 
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 type LogWriter interface {
-	io.Writer
+	types.Logger
 	Close()
 }
 type QueryContext interface {

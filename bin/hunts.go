@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 
 	"github.com/Velocidex/ordereddict"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
@@ -50,7 +49,7 @@ func doHuntReconstruct() error {
 	builder := services.ScopeBuilder{
 		Config:     sm.Config,
 		ACLManager: acl_managers.NewRoleACLManager(sm.Config, "administrator"),
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 		Env:        ordereddict.NewDict(),
 	}
 

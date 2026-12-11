@@ -3,7 +3,6 @@ package zip
 import (
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
@@ -333,7 +333,7 @@ func (self *ZipTestSuite) TestPermissions() {
 			Set("PathSpecScope", zip_scope_pathspec).
 			Set("PathSpecData", zip_data_pathspec).
 			Set("ZipContents", string(data)),
-		Logger: log.New(log_buffer, "vql: ", 0),
+		Logger: utils.WriteLogger{Writer: log_buffer, Prefix: "vql: "},
 	}
 
 	manager, err := services.GetRepositoryManager(self.ConfigObj)

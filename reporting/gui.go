@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"regexp"
 	"strings"
 	"text/template"
@@ -608,7 +607,7 @@ func NewGuiTemplateEngine(
 		return nil, err
 	}
 
-	base_engine.Scope.SetLogger(log.New(log_writer, "", 0))
+	base_engine.Scope.SetLogger(log_writer)
 	template_engine := &GuiTemplateEngine{
 		BaseTemplateEngine: base_engine,
 		ctx:                ctx,

@@ -21,7 +21,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package main
 
 import (
-	"log"
 	"os"
 	"path/filepath"
 
@@ -131,7 +130,7 @@ func doRepack() error {
 		Uploader: &uploads.FileBasedUploader{
 			UploadDir: filepath.Dir(output_path),
 		},
-		Logger: log.New(logger, "", 0),
+		Logger: logger,
 		Env: ordereddict.NewDict().
 			Set("ConfigData", config_data).
 			Set("Exe", executable).

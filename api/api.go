@@ -1257,9 +1257,10 @@ func StartMonitoringService(
 	mux := api_utils.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
 	server := &http.Server{
-		Addr:     bind_addr,
-		Handler:  mux,
-		ErrorLog: logging.NewPlainLogger(config_obj, &logging.FrontendComponent),
+		Addr:    bind_addr,
+		Handler: mux,
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
 	}
 
 	wg.Add(1)

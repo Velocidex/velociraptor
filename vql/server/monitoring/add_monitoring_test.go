@@ -3,7 +3,6 @@ package monitoring
 import (
 	"context"
 	"errors"
-	"log"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
@@ -63,7 +63,7 @@ func (self *MonitoringTestSuite) TestAddClientMonitoringNoPermissions() {
 	log_buffer := &strings.Builder{}
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(log_buffer, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: log_buffer})
 
 	sub_ctx, cancel := context.WithTimeout(self.Sm.Ctx, time.Second)
 	defer cancel()
@@ -110,7 +110,7 @@ func (self *MonitoringTestSuite) TestAddServerMonitoringNoPermissions() {
 	log_buffer := &strings.Builder{}
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(log_buffer, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: log_buffer})
 
 	sub_ctx, cancel := context.WithTimeout(self.Sm.Ctx, time.Second)
 	defer cancel()
@@ -130,7 +130,7 @@ func (self *MonitoringTestSuite) TestAddServerMonitoring() {
 	builder := services.ScopeBuilder{
 		Config:     self.ConfigObj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     log.New(log_buffer, "vql: ", 0),
+		Logger:     utils.WriteLogger{Writer: log_buffer, Prefix: "vql: "},
 		Env:        ordereddict.NewDict(),
 	}
 

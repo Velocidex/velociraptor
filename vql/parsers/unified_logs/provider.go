@@ -11,6 +11,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/files"
 	"www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 type VeloSourceFile struct {
@@ -52,11 +53,11 @@ type VeloFileProvider struct {
 	scope    vfilter.Scope
 	ctx      context.Context
 
-	logger *ulogs.Logger
+	logger types.Logger
 }
 
 func (self *VeloFileProvider) Logger() *ulogs.Logger {
-	return self.logger
+	return ulogsWrapper(self.logger)
 }
 
 func (self *VeloFileProvider) Tracev3Files() (res []ulogs.SourceFile) {
@@ -120,7 +121,7 @@ func (self *VeloFileProvider) ReadDSCUUID(uuid string) (*ulogs.SharedCacheString
 				return nil, err
 			}
 
-			return ulogs.ParseDSC(ulogs.NewReadCursor(fd), self.logger)
+			return ulogs.ParseDSC(ulogs.NewReadCursor(fd), ulogsWrapper(self.logger))
 		}
 	}
 
@@ -150,7 +151,7 @@ func (self *VeloFileProvider) ReadUUIDText(
 	if err != nil {
 		return nil, err
 	}
-	return ulogs.ParseUUIDText(buf, self.logger)
+	return ulogs.ParseUUIDText(buf, ulogsWrapper(self.logger))
 }
 
 func (self *VeloFileProvider) Debug() []string {
@@ -193,9 +194,7 @@ func (self ParseUnifiedPlugin) NewVeloFileProvider(
 		scope:    scope,
 		ctx:      ctx,
 
-		logger: &ulogs.Logger{
-			Logger: scope.GetLogger(),
-		},
+		logger: scope.GetLogger(),
 	}
 
 	// Try to collect all the files from the directory provided
@@ -293,4 +292,10 @@ func _collect_all_files(accessor accessors.FileSystemAccessor,
 	}
 
 	return res
+}
+
+func ulogsWrapper(logger types.Logger) *ulogs.Logger {
+	return &ulogs.Logger{
+		Logger: utils.NewStandardLogger(logger),
+	}
 }

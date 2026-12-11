@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"path/filepath"
 
 	"github.com/Velocidex/ordereddict"
@@ -56,7 +55,7 @@ func doReformat() error {
 	builder := services.ScopeBuilder{
 		Config:     sm.Config,
 		ACLManager: acl_managers.NewRoleACLManager(sm.Config, "administrator"),
-		Logger:     log.New(artifact_logger, "", 0),
+		Logger:     artifact_logger,
 		Env: ordereddict.NewDict().
 			Set("DryRun", *reformat_dry_run).
 			Set("Artifacts", artifact_paths),

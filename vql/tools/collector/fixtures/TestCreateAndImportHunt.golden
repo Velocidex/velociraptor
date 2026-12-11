@@ -12,13 +12,13 @@
   "/clients/server/artifacts/TestArtifact/F.1234.json.index": "Index 8 bytes",
   "/clients/server/collections/F.1234/logs.json": [
    "",
-   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":0,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":1,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query AnotherTestArtifact on behalf of user VelociraptorServer\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query TestArtifact on behalf of user VelociraptorServer\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Uploaded /Hello (5 bytes)\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query AnotherTestArtifact execution.\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query TestArtifact execution.\\n\"}"
+   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":0,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":1,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query AnotherTestArtifact on behalf of user VelociraptorServer\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query TestArtifact on behalf of user VelociraptorServer\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Uploaded /Hello (5 bytes)\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query AnotherTestArtifact execution.\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query TestArtifact execution.\"}"
   ],
   "/clients/server/collections/F.1234/logs.json.index": "Index 56 bytes",
   "/clients/server/collections/F.1234/uploads/data/Hello": "Hello",
@@ -60,13 +60,13 @@
   "/clients/server/artifacts/TestArtifact/F.1234.json.index": "Index 8 bytes",
   "/clients/server/collections/F.1234/logs.json": [
    "",
-   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":0,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":1,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query AnotherTestArtifact on behalf of user VelociraptorServer\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query TestArtifact on behalf of user VelociraptorServer\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Uploaded /Hello (5 bytes)\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query AnotherTestArtifact execution.\\n\"}",
-   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query TestArtifact execution.\\n\"}"
+   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":0,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEBUG\",\"message\":\"Query Stats: {\\\"RowsScanned\\\":1,\\\"PluginsCalled\\\":1,\\\"FunctionsCalled\\\":1,\\\"ProtocolSearch\\\":0,\\\"ScopeCopy\\\":3}\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query AnotherTestArtifact on behalf of user VelociraptorServer\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Running query TestArtifact on behalf of user VelociraptorServer\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"Uploaded /Hello (5 bytes)\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query AnotherTestArtifact execution.\"}",
+   "{\"Timestamp\":*,\"Level\":\"DEFAULT\",\"message\":\"\\u003cgreen\\u003eStarting\\u003c/\\u003e query TestArtifact execution.\"}"
   ],
   "/clients/server/collections/F.1234/logs.json.index": "Index 56 bytes",
   "/clients/server/collections/F.1234/uploads/data/Hello": "Hello",

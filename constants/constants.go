@@ -216,6 +216,9 @@ const (
 	TIMELINE_DEFAULT_MESSAGE = "Message"
 
 	VELOCIRAPTOR_SERVER_CLIENT_ID = "server"
+
+	// Specifies a regular expression to suppress logging.
+	LOG_SUPPRESSION = "LOG_SUPPRESSION"
 )
 
 type key int

@@ -20,7 +20,6 @@ package main
 import (
 	"context"
 	"io"
-	"log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -32,6 +31,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	vfilter "www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 func InstallSignalHandler(
@@ -155,13 +155,13 @@ func captureQueryWithEnv(
 	ctx context.Context,
 	config_obj *config_proto.Config,
 	query string,
-	logger io.Writer,
+	logger types.Logger,
 	env *ordereddict.Dict) (results []*ordereddict.Dict, err error) {
 
 	builder := services.ScopeBuilder{
 		Config:     config_obj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 		Env:        env,
 	}
 

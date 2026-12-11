@@ -192,7 +192,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "Unable to override built in artifact" LIMIT 1
 Output: [
  {
-  "Log": "Velociraptor: artifact_set: Unable to override built in artifact Generic.Client.Info\n"
+  "Log": "artifact_set: Unable to override built in artifact Generic.Client.Info"
  }
 ]
 
@@ -312,7 +312,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "Artifact can only impersonate calling user" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: artifact_set: Artifact can only impersonate calling user 'SecondAdmin'\n"
+  "Log": "artifact_set: Artifact can only impersonate calling user 'SecondAdmin'"
  }
 ]
 

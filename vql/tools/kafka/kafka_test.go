@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net"
 	"strings"
 	"sync"
@@ -424,7 +423,7 @@ func TestHoldThroughOutage(t *testing.T) {
 
 	logs := &logBuffer{}
 	scope := newScope(brokers)
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 
 	done := make(chan []*ordereddict.Dict)
 	go func() {
@@ -578,7 +577,7 @@ func TestHoldStopIsBounded(t *testing.T) {
 func TestNoBrokersIsAnError(t *testing.T) {
 	logs := &logBuffer{}
 	scope := newScope(nil)
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	rows := runVQL(context.Background(), t, scope,
 		`SELECT * FROM kafka_upload(query={SELECT 1 AS A FROM scope()}, topic="t")`)
 	if len(rows) != 0 || !strings.Contains(logs.String(), "no brokers") {
@@ -723,7 +722,7 @@ func TestStallWarningNamesTheCause(t *testing.T) {
 
 	logs := &logBuffer{}
 	scope := newScope(c.ListenAddrs())
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	ctx, cancel := context.WithTimeout(context.Background(), 3500*time.Millisecond)
 	defer cancel()
 	runVQL(ctx, t, scope, `
@@ -779,7 +778,7 @@ func TestHoldRetriesRejectedTimestamps(t *testing.T) {
 
 	logs := &logBuffer{}
 	scope := newScope(c.ListenAddrs())
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	rows := runVQL(context.Background(), t, scope, `
 SELECT * FROM kafka_upload(
   query={ SELECT * FROM test_rows(count=20, hosts=2) },
@@ -899,7 +898,7 @@ func TestRecreatedTopic(t *testing.T) {
 			brokers := c.ListenAddrs()
 			logs := &logBuffer{}
 			scope := newScope(brokers)
-			scope.SetLogger(log.New(logs, "", 0))
+			scope.SetLogger(utils.WriteLogger{Writer: logs})
 
 			arg := &KafkaUploadArgs{Brokers: brokers, Topic: "vr.events",
 				Hold: hold, Timeout: 5, StallWarning: -1, Compression: "none"}

@@ -40,5 +40,5 @@
  ],
  "2: CSV with separator logs": "",
  "3: CSV with invalid separator": [],
- "3: CSV with invalid separator logs": "INFO:parse_csv: csv: invalid field or comment delimiter\n"
+ "3: CSV with invalid separator logs": ""
 }

@@ -8,13 +8,13 @@
   ""
  ],
  "/server_artifact_logs/Server.Clock/2020-10-07.json": [
-  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Collecting \\u003cgreen\\u003eServer.Clock\\u003c/\\u003e\\n\"}",
-  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Finished collecting Server.Clock\\n\"}",
+  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Collecting \\u003cgreen\\u003eServer.Clock\\u003c/\\u003e\"}",
+  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Finished collecting Server.Clock\"}",
   "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEBUG\",\"Message\":\"
   ""
  ],
  "/server_artifacts/Server.Clock/2020-10-07.json.tidx": "00 98 30 07 8b d0 3b 16 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 7f 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 fe 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 7d 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 fc 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
- "/server_artifact_logs/Server.Clock/2020-10-07.json.tidx": "00 98 30 07 8b d0 3b 16 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 97 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 19 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+ "/server_artifact_logs/Server.Clock/2020-10-07.json.tidx": "00 98 30 07 8b d0 3b 16 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 95 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98 30 07 8b d0 3b 16 15 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
  "/server_artifacts/Server.Clock2/2020-10-07.json": [
   "{\"Foo\":\"FooValue\",\"Foo2\":\"AnotherFoo2\",\"_Writer\":\"VelociraptorServer\",\"_Source\":\"VelociraptorServer\",\"_ts\":1602103388}",
   "{\"Foo\":\"FooValue\",\"Foo2\":\"AnotherFoo2\",\"_Writer\":\"VelociraptorServer\",\"_Source\":\"VelociraptorServer\",\"_ts\":1602103388}",
@@ -24,8 +24,8 @@
   ""
  ],
  "/server_artifact_logs/Server.Clock2/2020-10-07.json": [
-  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Collecting \\u003cgreen\\u003eServer.Clock2\\u003c/\\u003e\\n\"}",
-  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Finished collecting Server.Clock2\\n\"}",
+  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Collecting \\u003cgreen\\u003eServer.Clock2\\u003c/\\u003e\"}",
+  "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEFAULT\",\"Message\":\"server_monitoring: Finished collecting Server.Clock2\"}",
   "{\"Timestamp\":\"2020-10-07 20:43:08 +0000 UTC\",\"Level\":\"DEBUG\",\"Message\":\"
   ""
  ],

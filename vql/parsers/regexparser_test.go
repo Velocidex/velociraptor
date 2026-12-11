@@ -3,13 +3,13 @@ package parsers
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"testing"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/json"
+	utils "www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 	"www.velocidex.com/golang/vfilter/types"
@@ -76,7 +76,7 @@ func (self *RegexParserTestSuite) TestSplitRecordParser() {
 	result := ordereddict.NewDict()
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 
@@ -144,7 +144,7 @@ func (self *RegexParserTestSuite) TestParseRecordsWithRegex() {
 	result := ordereddict.NewDict()
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 
