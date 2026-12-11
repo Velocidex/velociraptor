@@ -2,12 +2,12 @@ package parsers
 
 import (
 	"context"
-	"log"
 	"os"
 	"testing"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/json"
+	utils "www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 )
@@ -25,7 +25,7 @@ var grokTestCases = []struct {
 func TestGrokParser(t *testing.T) {
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 	result := ordereddict.NewDict()

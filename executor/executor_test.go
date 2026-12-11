@@ -586,7 +586,7 @@ WHERE log(message="this is an error", level="ERROR")`,
 		services.GetFlowOptions{}, self.client_id, flow_id)
 	assert.NoError(self.T(), err)
 
-	assert.Equal(self.T(), "this is an error\n", details.Context.Status)
+	assert.Equal(self.T(), "this is an error", details.Context.Status)
 	assert.Equal(self.T(), details.Context.QueryStats[0].NamesWithResponse, []string{
 		"Generic.Client.Info",
 	})

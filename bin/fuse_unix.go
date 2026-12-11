@@ -5,7 +5,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -83,7 +82,7 @@ func doFuseZip() error {
 	builder := services.ScopeBuilder{
 		Config:     sm.Config,
 		ACLManager: acl_managers.NewRoleACLManager(sm.Config, "administrator"),
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 		Env:        ordereddict.NewDict(),
 	}
 

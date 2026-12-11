@@ -3,7 +3,6 @@ package actions
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -45,7 +44,7 @@ func ResumeTransactions(
 
 	repository := manager.NewRepository()
 
-	logger := log.New(NewLogWriter(ctx, config_obj, responder), "", 0)
+	logger := NewLogWriter(ctx, config_obj, responder)
 	uploader := uploads.NewVelociraptorUploader(ctx, logger,
 		time.Duration(timeout)*time.Second, responder)
 	defer uploader.Close()

@@ -36,10 +36,10 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "parse_lines:"
 Output: [
  {
-  "Log": "Velociraptor: parse_lines: bufio.Scanner: token too long\n"
+  "Log": "parse_lines: bufio.Scanner: token too long"
  },
  {
-  "Log": "Velociraptor: Running query SELECT * FROM test_read_logs() WHERE Log =~ \"parse_lines:\"\n"
+  "Log": "Running query SELECT * FROM test_read_logs() WHERE Log =~ \"parse_lines:\""
  }
 ]
 

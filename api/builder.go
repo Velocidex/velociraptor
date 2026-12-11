@@ -345,9 +345,10 @@ func StartFrontendHttps(
 		config_obj.Frontend.BindPort)
 
 	server := &http.Server{
-		Addr:     listenAddr,
-		Handler:  router,
-		ErrorLog: logging.NewPlainLogger(config_obj, &logging.FrontendComponent),
+		Addr:    listenAddr,
+		Handler: router,
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
 
 		// https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/
 		ReadTimeout:  500 * time.Second,
@@ -424,9 +425,10 @@ func StartFrontendPlainHttp(
 		config_obj.Frontend.BindPort)
 
 	server := &http.Server{
-		Addr:     listenAddr,
-		Handler:  router,
-		ErrorLog: logging.NewPlainLogger(config_obj, &logging.FrontendComponent),
+		Addr:    listenAddr,
+		Handler: router,
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
 
 		// https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/
 		ReadTimeout:  500 * time.Second,
@@ -534,9 +536,10 @@ func StartFrontendWithAutocert(
 
 	server := &http.Server{
 		// ACME protocol requires TLS be served over port 443.
-		Addr:     ":https",
-		Handler:  mux,
-		ErrorLog: logging.NewPlainLogger(config_obj, &logging.FrontendComponent),
+		Addr:    ":https",
+		Handler: mux,
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
 
 		// https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/
 		ReadTimeout:  500 * time.Second,
@@ -622,9 +625,10 @@ func StartHTTPGUI(
 		config_obj.GUI.BindPort)
 
 	server := &http.Server{
-		Addr:     listenAddr,
-		Handler:  mux,
-		ErrorLog: logging.NewPlainLogger(config_obj, &logging.FrontendComponent),
+		Addr:    listenAddr,
+		Handler: mux,
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
 
 		// https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/
 		ReadTimeout:  500 * time.Second,
@@ -701,9 +705,10 @@ func StartSelfSignedGUI(
 		config_obj.GUI.BindPort)
 
 	server := &http.Server{
-		Addr:     listenAddr,
-		Handler:  mux,
-		ErrorLog: logging.NewPlainLogger(config_obj, &logging.FrontendComponent),
+		Addr:    listenAddr,
+		Handler: mux,
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
 
 		// https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/
 		ReadTimeout:  500 * time.Second,

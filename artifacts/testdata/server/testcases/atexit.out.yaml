@@ -4,28 +4,28 @@ Output: []
 Query: SELECT * FROM test_read_logs()
 Output: [
  {
-  "Log": "Velociraptor: Running query SELECT * FROM query(query=''' LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\") ''')\n"
+  "Log": "Running query SELECT * FROM query(query=''' LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\") ''')"
  },
  {
-  "Log": "Velociraptor: query: running query  LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\")  on org root\n"
+  "Log": "query: running query  LET Foo = SELECT log(message=\"I Ran at the end\") FROM scope() LET _ \u003c= log(message=\"First!\") LET _ \u003c= atexit(query=Foo, env=dict(X=\"Me too\", Y=2)) LET _ \u003c= log(message=\"Second!\")  on org root"
  },
  {
-  "Log": "Velociraptor: DEFAULT:First!\n"
+  "Log": "DEFAULT:First!"
  },
  {
-  "Log": "Velociraptor: DEFAULT:Second!\n"
+  "Log": "DEFAULT:Second!"
  },
  {
-  "Log": "Velociraptor: Running AtExit query SELECT log(message=\"I Ran at the end\") FROM scope()\n"
+  "Log": "Running AtExit query SELECT log(message=\"I Ran at the end\") FROM scope()"
  },
  {
-  "Log": "Velociraptor: DEFAULT:I Ran at the end\n"
+  "Log": "DEFAULT:I Ran at the end"
  },
  {
-  "Log": "Velociraptor: DEBUG:Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":5,\"ProtocolSearch\":0,\"ScopeCopy\":4}\n"
+  "Log": "DEBUG:Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":5,\"ProtocolSearch\":0,\"ScopeCopy\":4}"
  },
  {
-  "Log": "Velociraptor: Running query SELECT * FROM test_read_logs()\n"
+  "Log": "Running query SELECT * FROM test_read_logs()"
  }
 ]
 

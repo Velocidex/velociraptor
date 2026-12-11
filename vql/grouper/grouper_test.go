@@ -3,7 +3,6 @@ package grouper
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"sync"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/config"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
@@ -51,7 +51,7 @@ func runQuery(t *testing.T,
 		Set("rows", generateRows("X", 10, 10)))
 
 	scope.SetGrouper(NewMergeSortGrouperFactory(config_obj, 3))
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	ctx := context.Background()
 
 	vql, err := vfilter.Parse("SELECT X, YX, count() AS Count FROM rows GROUP BY X ORDER BY X")

@@ -7,7 +7,6 @@ package server_monitoring
 import (
 	"context"
 	"fmt"
-	"log"
 	"sync"
 	"time"
 
@@ -355,7 +354,7 @@ func (self *EventTable) _RunQuery(
 			self.config_obj, principal),
 		Env:        ordereddict.NewDict(),
 		Repository: repository,
-		Logger:     log.New(logger, "", 0),
+		Logger:     logger,
 	}
 
 	for _, env_spec := range vql_request.Env {

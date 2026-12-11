@@ -18,13 +18,13 @@ Query: SELECT * FROM test_read_logs() WHERE Log =~ LogRegex
 
 Output: [
  {
-  "Log": "Velociraptor: remap: ssh: While parsing private key: ssh: no key found\n"
+  "Log": "remap: ssh: While parsing private key: ssh: no key found"
  },
  {
-  "Log": "Velociraptor: remap: Failed to apply remapping - will apply an empty remapping to block further processing\n"
+  "Log": "remap: Failed to apply remapping - will apply an empty remapping to block further processing"
  },
  {
-  "Log": "Velociraptor: glob: Field root Unknown filesystem accessor file\n"
+  "Log": "glob: Field root Unknown filesystem accessor file"
  }
 ]
 
