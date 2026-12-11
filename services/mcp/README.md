@@ -29,8 +29,9 @@ user.
 
 | Tier | Enabled by | Tools | Permissions needed |
 |---|---|---|---|
-| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results` | `reader` role |
+| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results` | `reader` role |
 | collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
+| hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
 
 `collect_artifact` refuses an artifact meant for another OS than the
 client. If the model sets `force`, the user is asked to confirm through
@@ -38,7 +39,20 @@ the AI client (MCP elicitation); a client that cannot ask, or a user
 who declines, means no collection. `--force_without_confirmation` skips
 the question, for unattended agents only.
 
-Collections a model starts are limited by `--collect_max_rows`,
+`create_hunt` always creates a paused hunt, tagged `mcp`, which only
+needs `collect_client`: Velociraptor separates proposing a hunt from
+starting it. An artifact meant for one OS only targets clients running
+that OS. `start_hunt` needs the `start_hunt` permission and asks the
+user to confirm, saying how many clients the hunt will reach; a client
+that cannot ask, or a user who declines, means the hunt stays paused.
+`--start_hunt_without_confirmation` skips the question, for unattended
+agents only.
+
+`get_hunt_results` returns a hunt's first 100 rows from all clients,
+which is all the API gives. For more, page through `get_hunt_flows`
+and read each client's rows with `get_results`.
+
+Collections and hunts a model starts are limited by `--collect_max_rows`,
 `--collect_max_upload`, `--collect_timeout` and `--collect_cpu_limit`.
 Every reply is kept under `--reply_bytes` so results do not flood the
 model's context.
@@ -54,15 +68,20 @@ the permissions it needs. On the server:
 velociraptor --config server.config.yaml config api_client \
     --name mcp-alice --role reader mcp-alice.api.yaml
 
-# Only to allow collections:
+# Only to allow collections and paused hunts:
 velociraptor --config server.config.yaml acl grant mcp-alice \
     '{"collect_client": true}' --merge
+
+# Only to allow starting hunts as well:
+velociraptor --config server.config.yaml acl grant mcp-alice \
+    '{"start_hunt": true}' --merge
 ```
 
 `acl show mcp-alice` should list `read_results`, plus `collect_client`
-for the collect tier, and nothing else. Do not use the `investigator`
-or `administrator` roles: they allow far more, such as starting hunts
-and running arbitrary VQL.
+for the collect and hunt tiers and `start_hunt` to start hunts, and
+nothing else. Do not use the `investigator`
+or `administrator` roles: they allow far more, such as running
+arbitrary VQL and changing server settings.
 
 The `.api.yaml` file holds a private key. Treat it like a password:
 mode 0600, never in git, chat or shared drives.
@@ -124,8 +143,8 @@ client's configuration, then restart the client completely.
 On Windows, double the backslashes in JSON paths
 (`"C:\\Tools\\velociraptor.exe"`).
 
-In the client, let the read tools run without asking, and keep
-`collect_artifact` and `cancel_collection` on ask every time.
+In the client, let the read tools run without asking, and keep the
+collect and hunt tools on ask every time.
 
 ### 4. Check it works
 
@@ -143,9 +162,9 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--enable` | none | Tiers to enable besides read: `collect` |
+| `--enable` | none | Tiers to enable besides read: `collect`, `hunt` |
 | `--log` | none | Write one JSON line per tool call to this file |
-| `--collect_max_rows` | 10000 | Row limit for each collection a model starts |
+| `--collect_max_rows` | 10000 | Row limit for each collection a model starts, and for each client in a hunt |
 | `--collect_max_upload` | 104857600 | Upload byte limit for each collection |
 | `--collect_timeout` | 600 | Seconds before a collection is stopped |
 | `--collect_cpu_limit` | 50 | Endpoint CPU limit, in percent |
@@ -153,12 +172,13 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | `--page_rows` | 200 | Most rows in one page of results |
 | `--call_timeout` | 60 | Seconds before a tool call with no answer from the server fails |
 | `--force_without_confirmation` | off | Let `force` run without asking the user; unattended agents only |
+| `--start_hunt_without_confirmation` | off | Let `start_hunt` run without asking the user; unattended agents only |
 
 ## Logging
 
 `--log` writes one JSON line per tool call: the API user, the tool,
 its arguments, how long it took, the reply size and any error.
-Collections are also in the server's audit log
+Collections and hunts are also in the server's audit log
 (`Server.Audit.Logs`) under the API user's name.
 
 ## Tests

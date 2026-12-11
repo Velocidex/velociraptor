@@ -44,6 +44,7 @@ import (
 const (
 	TierRead    = "read"
 	TierCollect = "collect"
+	TierHunt    = "hunt"
 )
 
 // Options configures the server. Zero values fall back to the
@@ -73,6 +74,10 @@ type Options struct {
 	// Let collect_artifact's force run without asking the user to
 	// confirm, for unattended agents where nobody can answer.
 	ForceWithoutConfirmation bool
+
+	// Let start_hunt run without asking the user to confirm, for
+	// unattended agents where nobody can answer.
+	StartHuntWithoutConfirmation bool
 
 	// Where to log one line per tool call. Never stdout: stdio
 	// carries the protocol.
@@ -126,6 +131,12 @@ get_artifact to choose what to collect, collect_artifact (when
 enabled) to start a collection, get_collection to follow it, and
 get_results to read its rows a page at a time.
 
+Hunts run one artifact on many clients. create_hunt (when enabled)
+makes a paused hunt; it runs only after start_hunt, which asks the
+user to confirm. Follow it with get_hunt, see each client's
+collection with get_hunt_flows, and read rows with get_hunt_results
+or, for one client, get_results.
+
 Artifact names start with the OS they run on (Windows., Linux.,
 MacOS.); Generic. artifacts run anywhere. An empty result does not
 mean a host is clean: check the collection's state and status first.
@@ -175,8 +186,12 @@ func newServer(get_api func() api_proto.APIClient, opts Options) *sdk.Server {
 	})
 
 	self.addReadTools(server)
+	self.addHuntReadTools(server)
 	if self.opts.Tiers[TierCollect] {
 		self.addCollectTools(server)
+	}
+	if self.opts.Tiers[TierHunt] {
+		self.addHuntTools(server)
 	}
 	return server
 }

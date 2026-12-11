@@ -522,7 +522,7 @@ func toolText(t *testing.T, res *sdk.CallToolResult) string {
 // review.
 func TestToolList(t *testing.T) {
 	session := connect(t, newFake(), Options{
-		Tiers: map[string]bool{TierRead: true, TierCollect: true}})
+		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true}})
 	res, err := session.ListTools(context.Background(), nil)
 	require.NoError(t, err)
 
@@ -540,7 +540,8 @@ func TestReadTierHidesCollectTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	assert.Len(t, names, 7)
+	assert.Len(t, names, 11)
+	assert.Contains(t, names, "get_hunt_results")
 	assert.Contains(t, names, "get_results")
 	assert.NotContains(t, names, "collect_artifact")
 	assert.NotContains(t, names, "cancel_collection")

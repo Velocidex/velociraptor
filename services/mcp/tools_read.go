@@ -640,12 +640,30 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		StartRow:  in.StartRow,
 		TotalRows: resp.GetTotalRows(),
 	}
+	if err := self.shapePage(&out, in.Columns); err != nil {
+		return ResultsOut{}, err
+	}
+	if out.TotalRows == 0 {
+		note, err := self.explainNoRows(ctx, in)
+		if err != nil {
+			return ResultsOut{}, err
+		}
+		out.Note = note
+	}
+	return out, nil
+}
+
+// shapePage fits a page of rows for the model: keeps only the asked
+// for columns, drops rows from the end until the reply is under the
+// byte cap, shortens the cells of a single huge row, and sets
+// next_start_row and a note saying what was cut.
+func (self *Server) shapePage(out *ResultsOut, columns []string) error {
 	if out.Columns == nil {
 		out.Columns = []string{}
 	}
-	if len(in.Columns) > 0 && len(out.Columns) > 0 {
-		if err := selectColumns(&out, in.Columns); err != nil {
-			return ResultsOut{}, err
+	if len(columns) > 0 && len(out.Columns) > 0 {
+		if err := selectColumns(out, columns); err != nil {
+			return err
 		}
 	}
 
@@ -675,7 +693,7 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		out.Truncated = true
 	}
 
-	next := in.StartRow + uint64(len(out.Rows))
+	next := out.StartRow + uint64(len(out.Rows))
 	if int64(next) < out.TotalRows {
 		out.NextStartRow = next
 	}
@@ -684,18 +702,11 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 			"or ask for fewer columns. Cells over 2 KB may be shortened.",
 			len(out.Rows), self.opts.MaxReplyBytes)
 	}
-	if out.TotalRows > 0 && int64(in.StartRow) >= out.TotalRows {
+	if out.TotalRows > 0 && int64(out.StartRow) >= out.TotalRows {
 		out.Note = fmt.Sprintf("start_row %d is past the end: this result set has %d rows.",
-			in.StartRow, out.TotalRows)
+			out.StartRow, out.TotalRows)
 	}
-	if out.TotalRows == 0 {
-		note, err := self.explainNoRows(ctx, in)
-		if err != nil {
-			return ResultsOut{}, err
-		}
-		out.Note = note
-	}
-	return out, nil
+	return nil
 }
 
 // explainNoRows says why a result set is empty, and turns a wrong
