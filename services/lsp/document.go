@@ -220,7 +220,14 @@ func (self *Document) UpdateTextFromDocument(other *Document) {
 	state.Definitions = new_state.Definitions
 	state.FailedToParse = other.AnalysisState.FailedToParse
 
+	// Everything below depends on the text itself, so it must come
+	// from the new document. Keeping the old errors would hide the
+	// syntax error that caused this merge, and keeping the old line
+	// index would map positions against the previous text.
 	self.Text = other.Text
+	self.Errors = other.Errors
+	self.Lines = other.Lines
+	self.tokens = nil
 }
 
 func (self *Document) Diagnostics() (res []*protocol.Diagnostic) {
