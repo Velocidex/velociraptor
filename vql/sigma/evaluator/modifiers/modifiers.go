@@ -219,8 +219,35 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 		// handle it specially.
 		switch modifier_name {
 
+		// re can be followed by the regex flags i, m and s, and
+		// by "all", in any order.
+		case "re":
+			flags := ""
+			all := false
+		flag_loop:
+			for i+1 < len(modifiers) {
+				switch next := modifiers[i+1]; next {
+				case "i", "m", "s":
+					if !strings.Contains(flags, next) {
+						flags += next
+					}
+				case "all":
+					all = true
+				default:
+					break flag_loop
+				}
+				i++
+			}
+
+			if all {
+				res = append(res, AllComparator{comp: re{flags: flags}})
+			} else {
+				res = append(res, AnyComparator{comp: re{flags: flags}})
+			}
+			continue
+
 		// Only the following can have "all" follow
-		case "contains", "re", "endswith", "startswith":
+		case "contains", "endswith", "startswith":
 			if i+1 < len(modifiers) && modifiers[i+1] == "all" {
 				modifier_name += "_all"
 				i++
