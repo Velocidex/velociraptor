@@ -39,7 +39,7 @@ var (
 			"call is made as that API user.")
 
 	mcp_enable = mcp_cmd.Flag("enable",
-		"Comma separated tool tiers to enable besides read: collect").
+		"Comma separated tool tiers to enable besides read: collect, hunt").
 		Default("").String()
 
 	mcp_log_file = mcp_cmd.Flag("log",
@@ -70,6 +70,10 @@ var (
 	mcp_force_without_confirmation = mcp_cmd.Flag("force_without_confirmation",
 		"Let collect_artifact run an artifact meant for another OS (force) "+
 			"without asking the user to confirm. Only for unattended agents.").Bool()
+
+	mcp_start_hunt_without_confirmation = mcp_cmd.Flag("start_hunt_without_confirmation",
+		"Let start_hunt run without asking the user to confirm. "+
+			"Only for unattended agents.").Bool()
 
 	mcp_collect_cpu = mcp_cmd.Flag("collect_cpu_limit",
 		"CPU limit in percent for collections a model starts").
@@ -112,11 +116,11 @@ func doMCP() error {
 		t = strings.TrimSpace(strings.ToLower(t))
 		switch t {
 		case "":
-		case mcp_proxy.TierCollect:
+		case mcp_proxy.TierCollect, mcp_proxy.TierHunt:
 			tiers[t] = true
 		default:
-			return fmt.Errorf("unknown tier %q (known: %s)", t,
-				mcp_proxy.TierCollect)
+			return fmt.Errorf("unknown tier %q (known: %s, %s)", t,
+				mcp_proxy.TierCollect, mcp_proxy.TierHunt)
 		}
 	}
 
@@ -145,17 +149,18 @@ func doMCP() error {
 
 	server := mcp_proxy.NewMCPProxy(ctx, api_client, grpc_client.API_User,
 		config_obj, mcp_proxy.Options{
-			Tiers:                    tiers,
-			Version:                  constants.VERSION,
-			MaxPageRows:              *mcp_page_rows,
-			MaxReplyBytes:            *mcp_reply_bytes,
-			CollectMaxRows:           *mcp_collect_max_rows,
-			CollectMaxUploadBytes:    *mcp_collect_max_upload,
-			CollectTimeout:           *mcp_collect_timeout,
-			CollectCPULimit:          float32(*mcp_collect_cpu),
-			CallTimeout:              time.Duration(*mcp_call_timeout) * time.Second,
-			ForceWithoutConfirmation: *mcp_force_without_confirmation,
-			Logger:                   logger,
+			Tiers:                        tiers,
+			Version:                      constants.VERSION,
+			MaxPageRows:                  *mcp_page_rows,
+			MaxReplyBytes:                *mcp_reply_bytes,
+			CollectMaxRows:               *mcp_collect_max_rows,
+			CollectMaxUploadBytes:        *mcp_collect_max_upload,
+			CollectTimeout:               *mcp_collect_timeout,
+			CollectCPULimit:              float32(*mcp_collect_cpu),
+			CallTimeout:                  time.Duration(*mcp_call_timeout) * time.Second,
+			ForceWithoutConfirmation:     *mcp_force_without_confirmation,
+			StartHuntWithoutConfirmation: *mcp_start_hunt_without_confirmation,
+			Logger:                       logger,
 		})
 
 	logger.Info("mcp server starting", "tiers", tiers)
