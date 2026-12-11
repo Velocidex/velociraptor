@@ -1528,12 +1528,12 @@
  },
  {
   "annotations": {
-   "destructiveHint": false,
+   "destructiveHint": true,
    "idempotentHint": false,
    "readOnlyHint": false,
    "title": "Start hunt"
   },
-  "description": "Start a paused hunt, so every targeted client runs it as it comes online. The user is asked to confirm first, with the number of clients it will reach.",
+  "description": "Start a paused hunt, so every targeted client runs it as it comes online. The user is asked to confirm first, with the number of clients it will reach; if the AI client cannot ask, the hunt stays paused and must be started in the GUI.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {

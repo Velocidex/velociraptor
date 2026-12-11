@@ -373,3 +373,31 @@ func TestHuntToolsNeedTheHuntTier(t *testing.T) {
 	assert.NotContains(t, names, "start_hunt")
 	assert.NotContains(t, names, "stop_hunt")
 }
+
+// start_hunt reaches the fleet, so it is marked destructive, and its
+// description matches whether the user will actually be asked.
+func TestStartHuntDescribesConfirmation(t *testing.T) {
+	startHunt := func(opts Options) *sdk.Tool {
+		session := connectHunts(t, newHuntFake(), opts, nil)
+		res, err := session.ListTools(context.Background(), nil)
+		require.NoError(t, err)
+		for _, tool := range res.Tools {
+			if tool.Name == "start_hunt" {
+				return tool
+			}
+		}
+		t.Fatal("start_hunt not listed")
+		return nil
+	}
+
+	asks := startHunt(Options{})
+	require.NotNil(t, asks.Annotations.DestructiveHint)
+	assert.True(t, *asks.Annotations.DestructiveHint)
+	assert.Contains(t, asks.Description, "asked to confirm")
+
+	unattended := startHunt(Options{StartHuntWithoutConfirmation: true})
+	require.NotNil(t, unattended.Annotations.DestructiveHint)
+	assert.True(t, *unattended.Annotations.DestructiveHint)
+	assert.Contains(t, unattended.Description, "without asking")
+	assert.NotContains(t, unattended.Description, "asked to confirm")
+}

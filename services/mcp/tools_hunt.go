@@ -153,10 +153,22 @@ func (self *Server) addHuntTools(server *sdk.Server) {
 		Annotations: changes("Create hunt", false),
 	}, wrap(self, "create_hunt", self.createHunt))
 
+	// Say what really happens: with --start_hunt_without_confirmation
+	// nobody is asked.
+	start_description := "Start a paused hunt, so every targeted client runs it as it comes online. " +
+		"The user is asked to confirm first, with the number of clients it will reach; " +
+		"if the AI client cannot ask, the hunt stays paused and must be started in the GUI."
+	if self.opts.StartHuntWithoutConfirmation {
+		start_description = "Start a paused hunt, so every targeted client runs it as it comes online. " +
+			"The operator has turned off confirmation, so the hunt starts immediately without asking the user."
+	}
+
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "start_hunt",
-		Description: "Start a paused hunt, so every targeted client runs it as it comes online. The user is asked to confirm first, with the number of clients it will reach.",
-		Annotations: changes("Start hunt", false),
+		Description: start_description,
+		// Destructive: this is the step that reaches the fleet, so
+		// clients that ask before destructive tools ask here too.
+		Annotations: changes("Start hunt", true),
 	}, wrap(self, "start_hunt", self.startHunt))
 
 	sdk.AddTool(server, &sdk.Tool{
