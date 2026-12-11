@@ -20,6 +20,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -81,22 +82,8 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 		return CollectOut{}, fmt.Errorf("client_id and artifact are required")
 	}
 
-	// Check the artifact exists and its parameter names, so a typo
-	// fails here rather than silently using a default.
-	artifact, err := self.fetchArtifact(ctx, in.Artifact)
-	if err != nil {
+	if err := self.checkArtifact(ctx, in.Artifact, in.Parameters); err != nil {
 		return CollectOut{}, err
-	}
-	known := map[string]bool{}
-	for _, p := range artifact.GetParameters() {
-		known[p.GetName()] = true
-	}
-	for name := range in.Parameters {
-		if !known[name] {
-			return CollectOut{}, fmt.Errorf(
-				"artifact %s has no parameter %q (see get_artifact)",
-				in.Artifact, name)
-		}
 	}
 
 	client, err := self.fetchClient(ctx, in.ClientID)
@@ -125,38 +112,14 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 		}
 	}
 
-	var env []*actions_proto.VQLEnv
-	names := make([]string, 0, len(in.Parameters))
-	for name := range in.Parameters {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		env = append(env, &actions_proto.VQLEnv{Key: name, Value: in.Parameters[name]})
-	}
-
-	opts := self.opts
-	resp, err := self.api().CollectArtifact(ctx, &flows_proto.ArtifactCollectorArgs{
-		ClientId:  in.ClientID,
-		Artifacts: []string{in.Artifact},
-		Specs: []*flows_proto.ArtifactSpec{{
-			Artifact:   in.Artifact,
-			Parameters: &flows_proto.ArtifactParameters{Env: env},
-		}},
-		MaxRows:        opts.CollectMaxRows,
-		MaxUploadBytes: opts.CollectMaxUploadBytes,
-		Timeout:        opts.CollectTimeout,
-		CpuLimit:       opts.CollectCPULimit,
-	})
+	request := self.collectorArgs(in.Artifact, in.Parameters)
+	request.ClientId = in.ClientID
+	resp, err := self.api().CollectArtifact(ctx, request)
 	if err != nil {
 		return CollectOut{}, err
 	}
 
-	out := CollectOut{
-		Limits: fmt.Sprintf("max %d rows, %d upload bytes, %d s, %.0f%% CPU",
-			opts.CollectMaxRows, opts.CollectMaxUploadBytes,
-			opts.CollectTimeout, opts.CollectCPULimit),
-	}
+	out := CollectOut{Limits: self.limits()}
 	out.Collection = CollectionOut{
 		ClientID:             in.ClientID,
 		FlowID:               resp.GetFlowId(),
@@ -187,6 +150,78 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 		out.Note = "Still " + state + ". Check again with get_collection."
 	}
 	return out, nil
+}
+
+// checkArtifact makes sure the artifact exists and has every named
+// parameter, so a typo fails here rather than silently using a
+// default.
+func (self *Server) checkArtifact(ctx context.Context, name string,
+	parameters map[string]string) error {
+	artifact, err := self.fetchArtifact(ctx, name)
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, p := range artifact.GetParameters() {
+		known[p.GetName()] = true
+	}
+	for p := range parameters {
+		if !known[p] {
+			return fmt.Errorf("artifact %s has no parameter %q (see get_artifact)",
+				name, p)
+		}
+	}
+	return nil
+}
+
+// collectorArgs is the request for one artifact with its parameters,
+// carrying the operator's limits.
+func (self *Server) collectorArgs(artifact string,
+	parameters map[string]string) *flows_proto.ArtifactCollectorArgs {
+	return self.collectorArgsFor([]string{artifact},
+		map[string]map[string]string{artifact: parameters})
+}
+
+// collectorArgsFor is the request for several artifacts, each with
+// its own parameters, carrying the operator's limits. Used for
+// collections and hunts.
+func (self *Server) collectorArgsFor(artifacts []string,
+	parameters map[string]map[string]string) *flows_proto.ArtifactCollectorArgs {
+	specs := []*flows_proto.ArtifactSpec{}
+	for _, artifact := range artifacts {
+		var env []*actions_proto.VQLEnv
+		names := make([]string, 0, len(parameters[artifact]))
+		for name := range parameters[artifact] {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			env = append(env, &actions_proto.VQLEnv{
+				Key: name, Value: parameters[artifact][name]})
+		}
+		specs = append(specs, &flows_proto.ArtifactSpec{
+			Artifact:   artifact,
+			Parameters: &flows_proto.ArtifactParameters{Env: env},
+		})
+	}
+
+	opts := self.opts
+	return &flows_proto.ArtifactCollectorArgs{
+		Artifacts:      artifacts,
+		Specs:          specs,
+		MaxRows:        opts.CollectMaxRows,
+		MaxUploadBytes: opts.CollectMaxUploadBytes,
+		Timeout:        opts.CollectTimeout,
+		CpuLimit:       opts.CollectCPULimit,
+	}
+}
+
+// limits describes the operator's limits for the model.
+func (self *Server) limits() string {
+	opts := self.opts
+	return fmt.Sprintf("max %d rows, %d upload bytes, %d s, %.0f%% CPU",
+		opts.CollectMaxRows, opts.CollectMaxUploadBytes,
+		opts.CollectTimeout, opts.CollectCPULimit)
 }
 
 func osPrefix(system string) string {
@@ -231,42 +266,66 @@ func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 // The ID of confirmForce's question in a tool call's input requests.
 const confirmForceID = "confirm_force"
 
-// confirmForce asks the user, through the AI client, to confirm
-// collecting an artifact meant for another OS. The question goes back
-// as an input request (multi round-trip, SEP-2322): the client asks
-// the user and calls the tool again with the answer. For clients on
-// older protocol versions the SDK asks through elicitation and calls
-// the tool again itself. It is an error if the client cannot ask, or
-// the user does not confirm.
+// confirmForce asks the user to confirm collecting an artifact meant
+// for another OS.
 func (self *Server) confirmForce(ctx context.Context, in CollectIn,
 	want, have string) error {
-	if answer, ok := inputResponsesFrom(ctx)[confirmForceID]; ok {
+	return self.confirm(ctx, question{
+		id: confirmForceID,
+		message: fmt.Sprintf("Collect %s on client %s? It is written for %s, "+
+			"but this client runs %s, so it will most likely return nothing.",
+			in.Artifact, in.ClientID, want, have),
+		title:       "Collect anyway",
+		description: "Run this artifact on a client it was not written for.",
+		declined: fmt.Sprintf("the user did not confirm collecting %s on a %s client",
+			in.Artifact, have),
+		cannot_ask: fmt.Sprintf("force needs the user's confirmation, but this AI client "+
+			"cannot ask for it; run %s from the Velociraptor GUI instead", in.Artifact),
+	})
+}
+
+// question is a yes or no question for the user.
+type question struct {
+	// The question's ID in a tool call's input requests.
+	id string
+
+	message, title, description string
+
+	// The errors when the user says no, and when the client cannot
+	// ask at all.
+	declined, cannot_ask string
+}
+
+// confirm asks the user a yes or no question through the AI client.
+// The question goes back as an input request (multi round-trip,
+// SEP-2322): the client asks the user and calls the tool again with
+// the answer. For clients on older protocol versions the SDK asks
+// through elicitation and calls the tool again itself. It is an error
+// if the client cannot ask, or the user does not say yes.
+func (self *Server) confirm(ctx context.Context, q question) error {
+	if answer, ok := inputResponsesFrom(ctx)[q.id]; ok {
 		res, ok := answer.(*sdk.ElicitResult)
 		if !ok || res.Action != "accept" || res.Content["confirm"] != true {
-			return fmt.Errorf("the user did not confirm collecting %s on a %s client",
-				in.Artifact, have)
+			return errors.New(q.declined)
 		}
 		return nil
 	}
 
 	if !canElicit(sessionFrom(ctx)) {
-		return fmt.Errorf("force needs the user's confirmation, but this AI client "+
-			"cannot ask for it; run %s from the Velociraptor GUI instead", in.Artifact)
+		return errors.New(q.cannot_ask)
 	}
 
 	return &needsInput{requests: sdk.InputRequestMap{
-		confirmForceID: &sdk.ElicitParams{
-			Mode: "form",
-			Message: fmt.Sprintf("Collect %s on client %s? It is written for %s, "+
-				"but this client runs %s, so it will most likely return nothing.",
-				in.Artifact, in.ClientID, want, have),
+		q.id: &sdk.ElicitParams{
+			Mode:    "form",
+			Message: q.message,
 			RequestedSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"confirm": map[string]any{
 						"type":        "boolean",
-						"title":       "Collect anyway",
-						"description": "Run this artifact on a client it was not written for.",
+						"title":       q.title,
+						"description": q.description,
 					},
 				},
 				"required": []string{"confirm"},
