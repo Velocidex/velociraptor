@@ -13,6 +13,7 @@ import (
 	"net"
 	"regexp"
 	"strings"
+	"sync"
 
 	"www.velocidex.com/golang/vfilter/types"
 )
@@ -40,7 +41,6 @@ type ValueModifier interface {
 var ValueModifiers = map[string]ValueModifier{
 	"re":             AnyComparator{comp: re{}},
 	"re_all":         AllComparator{comp: re{}},
-	"windash":        windash{},
 	"base64":         b64{},
 	"base64offset":   b64offset{},
 	"expand":         expandModifier{},
@@ -129,23 +129,106 @@ func (startswith) Matches(
 	return matchString(actual, coerceString(expected), matchStartsWith), nil
 }
 
-type windash struct{}
+// windashRegex finds the characters that windash expands, the same
+// way pySigma does: a "-" or "/" that is not preceded by a word
+// character and is followed by one. In "-param-name" only the first
+// dash is expanded.
+var windashRegex = regexp.MustCompile(`\B[-/]\b`)
 
-var cmdflagRegex = regexp.MustCompile(`\s-([a-zA-Z0-9])`)
+// Every expanded character is replaced by each of these.
+var windashChars = []string{"-", "/", "–", "—", "―"}
 
-func (windash) Modify(ctx context.Context, scope types.Scope,
-	value []any, expected []any) (new_value []any, new_expected []any, err error) {
-	for _, e := range expected {
-		expected_str := coerceString(e)
-		new_expected = append(new_expected, []string{
-			expected_str,
-			cmdflagRegex.ReplaceAllString(coerceString(expected_str), " /$1"),
-			cmdflagRegex.ReplaceAllString(coerceString(expected_str), " ―$1"),
-			cmdflagRegex.ReplaceAllString(coerceString(expected_str), " —$1"),
-			cmdflagRegex.ReplaceAllString(coerceString(expected_str), " –$1"),
-		})
+// pySigma rejects values with more expanded characters than this.
+const windashMaxExpanded = 3
+
+// windashVariants returns all permutations of the expanded characters
+// in value, including value itself.
+func windashVariants(value string) ([]string, error) {
+	locs := windashRegex.FindAllStringIndex(value, -1)
+	if len(locs) > windashMaxExpanded {
+		return nil, fmt.Errorf(
+			"windash modifier expands at most %d dash occurrences in one value",
+			windashMaxExpanded)
 	}
-	return value, new_expected, nil
+
+	variants := []string{""}
+	last := 0
+	for _, loc := range locs {
+		prefix := value[last:loc[0]]
+		next := make([]string, 0, len(variants)*len(windashChars))
+		for _, v := range variants {
+			for _, c := range windashChars {
+				next = append(next, v+prefix+c)
+			}
+		}
+		variants = next
+		last = loc[1]
+	}
+
+	for i := range variants {
+		variants[i] += value[last:]
+	}
+	return variants, nil
+}
+
+// windashComparator applies windash to the expected value and then
+// asks the wrapped comparator about each variant, so the variants get
+// the same case insensitive and wildcard matching as the original
+// value. It is used no matter where windash appears in the modifier
+// list (Sigma rules usually write contains|windash).
+type windashComparator struct {
+	comp Comparator
+}
+
+type windashResult struct {
+	variants []string
+	err      error
+}
+
+// The variants only depend on the rule's value, so they are cached
+// like the compiled patterns in getPattern.
+var (
+	windashMu    sync.Mutex
+	windashCache = make(map[string]windashResult)
+)
+
+func getWindashVariants(value string) ([]string, error) {
+	windashMu.Lock()
+	res, pres := windashCache[value]
+	windashMu.Unlock()
+	if pres {
+		return res.variants, res.err
+	}
+
+	variants, err := windashVariants(value)
+
+	windashMu.Lock()
+	if len(windashCache) >= maxPatternCache {
+		windashCache = make(map[string]windashResult)
+	}
+	windashCache[value] = windashResult{variants: variants, err: err}
+	windashMu.Unlock()
+
+	return variants, err
+}
+
+func (self windashComparator) Matches(
+	ctx context.Context, scope types.Scope,
+	actual any, expected any) (bool, error) {
+	variants, err := getWindashVariants(coerceString(expected))
+	if err != nil {
+		return false, err
+	}
+	for _, v := range variants {
+		matched, err := self.comp.Matches(ctx, scope, actual, v)
+		if err != nil {
+			return false, err
+		}
+		if matched {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 type cidr struct{}
@@ -211,6 +294,19 @@ func coerceString(in interface{}) string {
 }
 
 func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
+	// windash changes the expected value of the comparator, so it
+	// is applied to the comparator wherever it appears in the list.
+	use_windash := false
+	without_windash := make([]string, 0, len(modifiers))
+	for _, m := range modifiers {
+		if m == "windash" {
+			use_windash = true
+			continue
+		}
+		without_windash = append(without_windash, m)
+	}
+	modifiers = without_windash
+
 	for i := 0; i < len(modifiers); i++ {
 		modifier_name := modifiers[i]
 
@@ -265,6 +361,17 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 	// If no modifiers are specified we use the default one.
 	if len(res) == 0 {
 		res = append(res, AnyComparator{defaultModifier{}})
+	}
+
+	if use_windash {
+		for i, m := range res {
+			switch t := m.(type) {
+			case AnyComparator:
+				res[i] = AnyComparator{comp: windashComparator{comp: t.comp}}
+			case AllComparator:
+				res[i] = AllComparator{comp: windashComparator{comp: t.comp}}
+			}
+		}
 	}
 
 	return res, nil
