@@ -66,12 +66,12 @@ func (self *serverLogger) Close() {
 }
 
 func (self *serverLogger) Printf(scope types.Scope, format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	if !utils.ShouldLog(scope, msg) {
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
 		return
 	}
 
-	level, msg := logging.SplitIntoLevelAndLog(msg)
+	level, msg := logging.SplitIntoLevelAndLog(raw_msg)
 	msg = artifacts.DeobfuscateString(self.config_obj, msg)
 
 	self.writer.Write(ordereddict.NewDict().
@@ -89,7 +89,7 @@ func (self *serverLogger) Printf(scope types.Scope, format string, args ...inter
 		if level == "ERROR" || defaultLogErrorRegex.MatchString(msg) {
 			self.query_context.UpdateStatus(func(s *crypto_proto.VeloStatus) {
 				s.Status = crypto_proto.VeloStatus_GENERIC_ERROR
-				s.ErrorMessage = msg
+				s.ErrorMessage = raw_msg
 			})
 		}
 	}

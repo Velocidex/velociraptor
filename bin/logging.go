@@ -19,12 +19,12 @@ type LogWriter struct {
 }
 
 func (self *LogWriter) Printf(scope types.Scope, format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	if !utils.ShouldLog(scope, msg) {
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
 		return
 	}
 
-	level, msg := logging.SplitIntoLevelAndLog(msg)
+	level, msg := logging.SplitIntoLevelAndLog(raw_msg)
 	if level == "ERROR" {
 		self.Error = errors.New(msg)
 	}
@@ -37,17 +37,17 @@ type StdoutLogWriter struct {
 }
 
 func (self *StdoutLogWriter) Printf(scope types.Scope, format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	if !utils.ShouldLog(scope, msg) {
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
 		return
 	}
 
-	level, msg := logging.SplitIntoLevelAndLog(msg)
+	level, msg := logging.SplitIntoLevelAndLog(raw_msg)
 	if level == "ERROR" {
 		self.Error = errors.New(msg)
 	}
 
-	fmt.Print(msg)
+	fmt.Print(raw_msg)
 }
 
 func Prelog(format string, v ...interface{}) {

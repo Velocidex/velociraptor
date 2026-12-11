@@ -63,12 +63,12 @@ func newNotebookCellLogger(
 }
 
 func (self *notebookCellLogger) Printf(scope types.Scope, format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	if !utils.ShouldLog(scope, msg) {
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
 		return
 	}
 
-	level, msg := logging.SplitIntoLevelAndLog(msg)
+	level, msg := logging.SplitIntoLevelAndLog(raw_msg)
 	self.rs_writer.Write(ordereddict.NewDict().
 		Set("Timestamp", utils.GetTime().Now().UTC().UnixNano()/1000).
 		Set("Level", level).
@@ -86,7 +86,7 @@ func (self *notebookCellLogger) Printf(scope types.Scope, format string, args ..
 	// all the log messages.
 	self.mu.Lock()
 	if len(self.messages) < 10 {
-		snippet := msg
+		snippet := raw_msg
 		if len(snippet) > 1000 {
 			snippet = snippet[:100] + " ..."
 		}
@@ -98,7 +98,7 @@ func (self *notebookCellLogger) Printf(scope types.Scope, format string, args ..
 		// Make sure errors are always shown in the snippet even if
 		// they get pushed out by earlier messages
 		if level == "ERROR" {
-			self.messages = append(self.messages, msg)
+			self.messages = append(self.messages, raw_msg)
 			self.messages = self.messages[1:]
 		}
 	}
