@@ -89,7 +89,7 @@ func (self *serverLogger) Printf(scope types.Scope, format string, args ...inter
 		if level == "ERROR" || defaultLogErrorRegex.MatchString(msg) {
 			self.query_context.UpdateStatus(func(s *crypto_proto.VeloStatus) {
 				s.Status = crypto_proto.VeloStatus_GENERIC_ERROR
-				s.ErrorMessage = raw_msg
+				s.ErrorMessage = msg
 			})
 		}
 	}
