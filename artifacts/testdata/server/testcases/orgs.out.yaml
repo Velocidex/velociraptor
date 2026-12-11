@@ -14,7 +14,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "Org not found" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: user_create: Org not found\n"
+  "Log": "user_create: Org not found"
  }
 ]
 
@@ -525,7 +525,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
+  "Log": "ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied"
  }
 ]
 
@@ -542,7 +542,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
+  "Log": "ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied"
  }
 ]
 
@@ -577,7 +577,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied\n"
+  "Log": "ERROR:query: User OrgUser does not have access to org root (READ_RESULTS): PermissionDenied"
  }
 ]
 
@@ -592,7 +592,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "User ReaderUser does not have access to org ORGID2" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:query: User ReaderUser does not have access to org ORGID2 (READ_RESULTS): PermissionDenied\n"
+  "Log": "ERROR:query: User ReaderUser does not have access to org ORGID2 (READ_RESULTS): PermissionDenied"
  }
 ]
 
@@ -751,7 +751,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied.+COLLECT_CLIENT" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: collect_client: PermissionDenied: User OrgUser is not allowed to launch flows COLLECT_CLIENT.\n"
+  "Log": "collect_client: PermissionDenied: User OrgUser is not allowed to launch flows COLLECT_CLIENT."
  }
 ]
 
@@ -854,7 +854,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied.+COLLECT_CLIENT" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: collect_client: PermissionDenied: User BasicUser is not allowed to launch flows COLLECT_CLIENT.\n"
+  "Log": "collect_client: PermissionDenied: User BasicUser is not allowed to launch flows COLLECT_CLIENT."
  }
 ]
 
@@ -909,7 +909,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:query: User OrgUser (ORGID) impersonation to OrgAdmin (root): PermissionDenied\n"
+  "Log": "ERROR:query: User OrgUser (ORGID) impersonation to OrgAdmin (root): PermissionDenied"
  }
 ]
 

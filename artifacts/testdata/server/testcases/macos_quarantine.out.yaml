@@ -148,7 +148,7 @@ WHERE Log =~ "failed connection test. Removing quarantine policy."
 
 Output: [
  {
-  "Log": "Velociraptor: ERROR:com.apple/velociraptor.quarantine failed connection test. Removing quarantine policy.\n"
+  "Log": "ERROR:com.apple/velociraptor.quarantine failed connection test. Removing quarantine policy."
  }
 ]
 
@@ -201,7 +201,7 @@ WHERE Log =~ "PF quarantine rule validation failed|PF quarantine installation fa
 
 Output: [
  {
-  "Log": "Velociraptor: ERROR:PF quarantine rule validation failed: synthetic pfctl failure\n"
+  "Log": "ERROR:PF quarantine rule validation failed: synthetic pfctl failure"
  }
 ]
 

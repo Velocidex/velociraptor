@@ -15,13 +15,13 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "I Ran with" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: Running query LET Cache(X) = cache( name=\"MemoryCache\", func=log(message=\"I Ran with %v\", args=X, dedup= -1) \u0026\u0026 (X + 5), key=X, period=999999, max_size=100)\n"
+  "Log": "Running query LET Cache(X) = cache( name=\"MemoryCache\", func=log(message=\"I Ran with %v\", args=X, dedup= -1) \u0026\u0026 (X + 5), key=X, period=999999, max_size=100)"
  },
  {
-  "Log": "Velociraptor: DEFAULT:I Ran with 5\n"
+  "Log": "DEFAULT:I Ran with 5"
  },
  {
-  "Log": "Velociraptor: DEFAULT:I Ran with 10\n"
+  "Log": "DEFAULT:I Ran with 10"
  }
 ]
 
@@ -45,13 +45,13 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "I Ran with" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: Running query LET FileCache(X) = cache( filename=File, name=\"FileCache\", func=log(message=\"I Ran with %v\", args=X, dedup= -1) \u0026\u0026 (X + 5), key=X, period=999999, max_size=100)\n"
+  "Log": "Running query LET FileCache(X) = cache( filename=File, name=\"FileCache\", func=log(message=\"I Ran with %v\", args=X, dedup= -1) \u0026\u0026 (X + 5), key=X, period=999999, max_size=100)"
  },
  {
-  "Log": "Velociraptor: DEFAULT:I Ran with 5\n"
+  "Log": "DEFAULT:I Ran with 5"
  },
  {
-  "Log": "Velociraptor: DEFAULT:I Ran with 10\n"
+  "Log": "DEFAULT:I Ran with 10"
  }
 ]
 
