@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	vsql "www.velocidex.com/golang/velociraptor/vql/parsers/sql"
@@ -67,7 +67,7 @@ func (self *TestSuite) TestSQLite() {
 	builder := services.ScopeBuilder{
 		Config:     self.ConfigObj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     log.New(log_buffer, "vql: ", 0),
+		Logger:     utils.WriteLogger{Writer: log_buffer, Prefix: "vql: "},
 		Env:        ordereddict.NewDict(),
 	}
 

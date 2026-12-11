@@ -99,7 +99,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "forbids connection to http://www.microsoft.com/" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: http_client: HTTP Secret URL regex http://127.0.0.1:8006/get.+ forbids connection to http://www.microsoft.com/\n"
+  "Log": "http_client: HTTP Secret URL regex http://127.0.0.1:8006/get.+ forbids connection to http://www.microsoft.com/"
  }
 ]
 

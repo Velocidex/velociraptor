@@ -12,7 +12,7 @@ Output: []
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "execve. Secrets are enforced" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:execve: Secrets are enforced - you must specify a secret name\n"
+  "Log": "ERROR:execve: Secrets are enforced - you must specify a secret name"
  }
 ]
 

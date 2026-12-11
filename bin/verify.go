@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"path/filepath"
 
 	"github.com/Velocidex/ordereddict"
@@ -67,7 +66,7 @@ func doVerify() error {
 	builder := services.ScopeBuilder{
 		Config:     sm.Config,
 		ACLManager: acl_managers.NewRoleACLManager(sm.Config, "administrator"),
-		Logger:     log.New(artifact_logger, "", 0),
+		Logger:     artifact_logger,
 		Env: ordereddict.NewDict().
 			Set("Artifacts", artifact_paths).
 			Set("MaxLength", *verify_max_length).
@@ -75,6 +74,11 @@ func doVerify() error {
 	}
 
 	query := `
+        LET MaybeWarn(Path) = if(condition=stat(filename=Path).Size > MaxLength,
+          then=log(level="ERROR", message="<red>Artifact %v larger than MaxLength %v</>: truncating artifact. Use the --max_length flag to increase artifact size limit",
+                   args=[Path, MaxLength]),
+          else=TRUE)
+
         LET Globs = SELECT if(condition=stat(filename=_value).IsDir,
                               then=_value + "/**/*.yaml",
                               else=_value) AS Glob
@@ -88,7 +92,7 @@ func doVerify() error {
 			artifact_set(definition=read_file(filename=OSPath, length=MaxLength),
                          repository="local") AS Definition
 		FROM glob(globs=Globs.Glob)
-        WHERE NOT IsDir
+        WHERE NOT IsDir AND MaybeWarn(Path=OSPath)
 
 		-- Verify artifacts from local repository
 		SELECT Filename,

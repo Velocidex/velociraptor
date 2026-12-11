@@ -5,7 +5,6 @@ package file
 
 import (
 	"context"
-	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,6 +16,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/config"
 	"www.velocidex.com/golang/velociraptor/glob"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
@@ -63,7 +63,7 @@ func (self *AccessorLinuxTestSuite) TestLinuxSymlinks() {
 
 	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
 		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
-	scope.SetLogger(log.New(os.Stderr, " ", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	root_path := accessors.MustNewLinuxOSPath("")
 	tmp_path := accessors.MustNewLinuxOSPath(tmpdir)

@@ -5,25 +5,25 @@
    "FooVar": "HelloFooVar"
   }
  ],
- "log.json.index": "\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\ufffd\u0000\u0000\u0000\u0000\u0001\u0000\u0000\ufffd\u0000\u0000\u0000\u0000\u0001\u0000\u0000",
+ "log.json.index": "\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000~\u0000\u0000\u0000\u0000\u0001\u0000\u0000\ufffd\u0000\u0000\u0000\u0000\u0001\u0000\u0000",
  "log.json": [
   {
    "_ts": 1602103388,
    "client_time": 1602103388,
    "level": "DEFAULT",
-   "message": "Starting collection of Custom.TestArtifactDependent\n"
+   "message": "Starting collection of Custom.TestArtifactDependent"
   },
   {
    "_ts": 1602103388,
    "client_time": 1602103388,
    "level": "DEFAULT",
-   "message": "Collected 1 rows for Custom.TestArtifactDependent\n"
+   "message": "Collected 1 rows for Custom.TestArtifactDependent"
   },
   {
    "_ts": 1602103388,
    "client_time": 1602103388,
    "level": "DEBUG",
-   "message": "Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":0,\"ProtocolSearch\":0,\"ScopeCopy\":3}\n"
+   "message": "Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":0,\"ProtocolSearch\":0,\"ScopeCopy\":3}"
   }
  ],
  "requests.json": "{\n \"items\": [\n  {\n   \"session_id\": \"F.1234\",\n   \"request_id\": 1,\n   \"VQLClientAction\": {\n    \"query_id\": 1,\n    \"total_queries\": 1,\n    \"env\": [\n     {\n      \"key\": \"FooVar\",\n      \"value\": \"HelloFooVar\"\n     }\n    ],\n    \"Query\": [\n     {\n      \"Name\": \"Custom.TestArtifactDependent\",\n      \"VQL\": \"SELECT FooVar FROM scope()\"\n     }\n    ],\n    \"max_row\": 1000\n   }\n  }\n ]\n}",

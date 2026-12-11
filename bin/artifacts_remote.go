@@ -226,7 +226,7 @@ func callAPIWithRequest(ctx context.Context,
 		}
 
 		if response.Log != "" {
-			logger.Write([]byte(response.Log))
+			logger.Printf(nil, "%s", response.Log)
 			continue
 		}
 

@@ -3,6 +3,7 @@ package server_monitoring
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/artifacts"
@@ -14,6 +15,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/result_sets/timed"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 type serverLogger struct {
@@ -24,14 +26,19 @@ type serverLogger struct {
 	principal    string
 }
 
-func (self *serverLogger) Write(b []byte) (int, error) {
-	level, msg := logging.SplitIntoLevelAndLog(b)
+func (self *serverLogger) Printf(scope types.Scope, format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, msg) {
+		return
+	}
+
+	level, msg := logging.SplitIntoLevelAndLog(msg)
 
 	writer, err := timed.NewTimedResultSetWriter(
 		self.config_obj, self.path_manager, nil,
 		utils.BackgroundWriter)
 	if err != nil {
-		return 0, err
+		return
 	}
 	defer writer.Close()
 
@@ -46,11 +53,9 @@ func (self *serverLogger) Write(b []byte) (int, error) {
 	if level == logging.ALERT {
 		err := self.processAlert(msg)
 		if err != nil {
-			return 0, err
+			return
 		}
 	}
-
-	return len(b), nil
 }
 
 func (self *serverLogger) processAlert(msg string) error {

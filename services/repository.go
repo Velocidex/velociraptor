@@ -27,7 +27,6 @@ package services
 
 import (
 	"context"
-	"log"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/artifacts"
@@ -36,6 +35,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/uploads"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
+	"www.velocidex.com/golang/vfilter/types"
 )
 
 type ArtifactOptions struct {
@@ -75,7 +75,7 @@ type ScopeBuilder struct {
 	ClientConfig *config_proto.ClientConfig
 	ACLManager   vql_subsystem.ACLManager
 	Uploader     uploads.Uploader
-	Logger       *log.Logger
+	Logger       types.Logger
 	Env          *ordereddict.Dict
 	Repository   Repository
 }

@@ -5,7 +5,6 @@ package kafka
 
 import (
 	"context"
-	"log"
 	"strings"
 	"testing"
 
@@ -54,7 +53,7 @@ func (self *KafkaSecretTestSuite) makeScope(logs *logBuffer) vfilter.Scope {
 	scope.AppendVars(ordereddict.NewDict().
 		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
 	vql_subsystem.CacheSet(scope, constants.SCOPE_SERVER_CONFIG, self.ConfigObj)
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	return scope
 }
 
@@ -137,7 +136,7 @@ func (self *KafkaSecretTestSuite) TestMustUseSecrets() {
 func TestSecretNeedsServer(t *testing.T) {
 	logs := &logBuffer{}
 	scope := newScope(nil)
-	scope.SetLogger(log.New(logs, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: logs})
 	runVQL(context.Background(), t, scope,
 		`SELECT * FROM kafka_upload(query={SELECT 1 AS A FROM scope()}, secret="x")`)
 	if !strings.Contains(logs.String(), "secrets may only be used on the server") {

@@ -169,7 +169,6 @@ func (self *NotebookWorker) ProcessUpdateRequest(
 		defer query_cancel()
 		defer remove_notification()
 		defer func() {
-			utils.GetTime().Sleep(time.Second)
 			runtime.GC()
 		}()
 

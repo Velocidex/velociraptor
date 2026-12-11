@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
@@ -73,7 +73,7 @@ func (self *StarlarkTestSuite) TestStarlarkInfiniteFunc() {
 	defer cancel()
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 
@@ -102,7 +102,7 @@ func (self *StarlarkTestSuite) TestStarlarkFunc() {
 
 	for i, test_case := range starlarkTestCases {
 		scope := vql_subsystem.MakeScope()
-		scope.SetLogger(log.New(os.Stderr, "", 0))
+		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 		defer scope.Close()
 

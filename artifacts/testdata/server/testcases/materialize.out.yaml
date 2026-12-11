@@ -78,7 +78,7 @@ WHERE Log =~ "Materialize of LET X: Expand larger than 2 rows, VQL will switch t
 
 Output: [
  {
-  "Log[:100]": "Velociraptor: WARN:Materialize of LET X: Expand larger than 2 rows, VQL will switch to tempfile back"
+  "Log[:100]": "WARN:Materialize of LET X: Expand larger than 2 rows, VQL will switch to tempfile backing on C:\\User"
  }
 ]
 

@@ -8,7 +8,7 @@ Output: []
 Query: SELECT *, mock_replay(plugin='execve') FROM test_read_logs() WHERE Log =~ "ERROR:nftables is not installed" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:nftables is not installed - quarantine not supported\n",
+  "Log": "ERROR:nftables is not installed - quarantine not supported",
   "mock_replay(plugin='execve')": [
    {
     "argv": [
@@ -334,7 +334,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "failed connection test. Removing quarantine table." AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:vrr_quarantine_table failed connection test. Removing quarantine table.\n"
+  "Log": "ERROR:vrr_quarantine_table failed connection test. Removing quarantine table."
  }
 ]
 
@@ -948,7 +948,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "forbidden connection test - connection to https://www.google.com could be established. Removing quarantine table." AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: ERROR:vrr_quarantine_table failed forbidden connection test - connection to https://www.google.com could be established. Removing quarantine table.\n"
+  "Log": "ERROR:vrr_quarantine_table failed forbidden connection test - connection to https://www.google.com could be established. Removing quarantine table."
  }
 ]
 

@@ -3,13 +3,14 @@ package csv
 import (
 	"context"
 	"fmt"
-	"log"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 	"www.velocidex.com/golang/vfilter/types"
@@ -67,7 +68,7 @@ func (self *CSVParserTestSuite) TestCSVParser() {
 		log_buffer := &strings.Builder{}
 
 		scope := vql_subsystem.MakeScope()
-		scope.SetLogger(log.New(log_buffer, "", 0))
+		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 		defer scope.Close()
 

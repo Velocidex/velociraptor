@@ -96,9 +96,9 @@
   "data": "{}",
   "cell_id": "NC.02",
   "messages": [
-   "DEFAULT:StringArg Should be Hello because default is overriden Hello\n",
-   "DEFAULT:Tool is available through local url https://localhost:8000/public/152038a5bc46cb8fc68ee6eac0269c6a3fba574c4a96a650ed26aa9b02b1cb64\n",
-   "DEBUG:Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":5,\"ProtocolSearch\":0,\"ScopeCopy\":3}\n"
+   "DEFAULT:StringArg Should be Hello because default is overriden Hello",
+   "DEFAULT:Tool is available through local url https://localhost:8000/public/152038a5bc46cb8fc68ee6eac0269c6a3fba574c4a96a650ed26aa9b02b1cb64",
+   "DEBUG:Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":5,\"ProtocolSearch\":0,\"ScopeCopy\":3}"
   ],
   "type": "vql",
   "env": [
@@ -209,8 +209,8 @@
   "data": "{}",
   "cell_id": "NC.02",
   "messages": [
-   "DEFAULT:StringArg should be Goodbye now: Goodbye\n",
-   "DEBUG:Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":4,\"ProtocolSearch\":0,\"ScopeCopy\":3}\n"
+   "DEFAULT:StringArg should be Goodbye now: Goodbye",
+   "DEBUG:Query Stats: {\"RowsScanned\":1,\"PluginsCalled\":1,\"FunctionsCalled\":4,\"ProtocolSearch\":0,\"ScopeCopy\":3}"
   ],
   "type": "vql",
   "current_version": "04",

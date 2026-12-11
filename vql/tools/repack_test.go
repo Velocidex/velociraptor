@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"io/ioutil"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,7 +69,7 @@ func (self *RepackTestSuite) TestRepackBinary() {
 	assert.NoError(self.T(), err)
 
 	scope := manager.BuildScope(builder)
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 
@@ -170,7 +169,7 @@ func (self *RepackTestSuite) TestRepackGenericContainer() {
 	assert.NoError(self.T(), err)
 
 	scope := manager.BuildScope(builder)
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 
@@ -290,7 +289,7 @@ func (self *RepackTestSuite) TestRepackMSI() {
 	assert.NoError(self.T(), err)
 
 	scope := manager.BuildScope(builder)
-	scope.SetLogger(log.New(os.Stderr, "", 0))
+	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	defer scope.Close()
 

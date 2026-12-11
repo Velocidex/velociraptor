@@ -17,7 +17,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied. While collecting artifact .+ COLLECT_BASIC" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: collect_client: PermissionDenied: While collecting artifact (BasicServerArtifact) permission denied COLLECT_BASIC\n"
+  "Log": "collect_client: PermissionDenied: While collecting artifact (BasicServerArtifact) permission denied COLLECT_BASIC"
  }
 ]
 
@@ -66,7 +66,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied. While collecting artifact .+ EXECVE" AND NOT Log =~ "SELECT"
 Output: [
  {
-  "Log": "Velociraptor: collect_client: PermissionDenied: While collecting artifact (BasicClientArtifact) permission denied EXECVE\n"
+  "Log": "collect_client: PermissionDenied: While collecting artifact (BasicClientArtifact) permission denied EXECVE"
  }
 ]
 

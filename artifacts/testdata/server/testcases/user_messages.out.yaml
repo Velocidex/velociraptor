@@ -13,7 +13,7 @@ Output: [
 Query: SELECT * FROM test_read_logs() WHERE NOT Log =~ "SELECT" AND Log =~ "notfounderror"
 Output: [
  {
-  "Log": "Velociraptor: user_message: NotFoundError: NoSuchUser\n"
+  "Log": "user_message: NotFoundError: NoSuchUser"
  }
 ]
 
