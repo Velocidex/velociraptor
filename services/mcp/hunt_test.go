@@ -144,7 +144,7 @@ func TestCreateHuntIsPausedTaggedAndLimited(t *testing.T) {
 	api := newHuntFake()
 	s := newHuntServer(api)
 	out, err := s.createHunt(context.Background(), CreateHuntIn{
-		Artifact:    "Windows.System.Pslist",
+		Artifacts:   []string{"Windows.System.Pslist"},
 		Description: "Look for odd processes",
 		Labels:      []string{"servers"},
 	})
@@ -173,21 +173,22 @@ func TestCreateHuntGuards(t *testing.T) {
 	s := newHuntServer(api)
 	ctx := context.Background()
 
-	_, err := s.createHunt(ctx, CreateHuntIn{Artifact: "Generic.Client.Info"})
+	_, err := s.createHunt(ctx, CreateHuntIn{Artifacts: []string{"Generic.Client.Info"}})
 	require.ErrorContains(t, err, "description are required")
 
-	_, err = s.createHunt(ctx, CreateHuntIn{Artifact: "Nope", Description: "x"})
+	_, err = s.createHunt(ctx, CreateHuntIn{Artifacts: []string{"Nope"}, Description: "x"})
 	require.ErrorContains(t, err, "no artifact")
 
-	_, err = s.createHunt(ctx, CreateHuntIn{Artifact: "MacOS.Sys.Pslist",
-		Description: "x", Parameters: map[string]string{"nope": "1"}})
+	_, err = s.createHunt(ctx, CreateHuntIn{Artifacts: []string{"MacOS.Sys.Pslist"},
+		Description: "x", Parameters: map[string]map[string]string{
+			"MacOS.Sys.Pslist": {"nope": "1"}}})
 	require.ErrorContains(t, err, "no parameter")
 
-	_, err = s.createHunt(ctx, CreateHuntIn{Artifact: "Windows.System.Pslist",
+	_, err = s.createHunt(ctx, CreateHuntIn{Artifacts: []string{"Windows.System.Pslist"},
 		Description: "x", OS: "linux"})
 	require.ErrorContains(t, err, "is for windows, but os is linux")
 
-	_, err = s.createHunt(ctx, CreateHuntIn{Artifact: "Generic.Client.Info",
+	_, err = s.createHunt(ctx, CreateHuntIn{Artifacts: []string{"Generic.Client.Info"},
 		Description: "x", OS: "plan9"})
 	require.ErrorContains(t, err, "unknown os")
 
@@ -198,10 +199,70 @@ func TestCreateHuntGenericArtifactTargetsAllClients(t *testing.T) {
 	api := newHuntFake()
 	s := newHuntServer(api)
 	out, err := s.createHunt(context.Background(), CreateHuntIn{
-		Artifact: "Generic.Client.Info", Description: "Inventory"})
+		Artifacts: []string{"Generic.Client.Info"}, Description: "Inventory"})
 	require.NoError(t, err)
 	assert.Nil(t, api.created[0].Condition.Os)
 	assert.Equal(t, "all clients", out.Hunt.Targets)
+}
+
+func TestCreateHuntWithSeveralArtifacts(t *testing.T) {
+	api := newHuntFake()
+	s := newHuntServer(api)
+	out, err := s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.Client.Info", "MacOS.Sys.Pslist",
+			"Generic.Client.Info", " "},
+		Parameters: map[string]map[string]string{
+			"MacOS.Sys.Pslist": {"processRegex": "ssh"}},
+		Description: "Inventory and processes",
+	})
+	require.NoError(t, err)
+	require.Len(t, api.created, 1)
+
+	// Repeated and empty names are dropped, in order.
+	req := api.created[0].StartRequest
+	assert.Equal(t, []string{"Generic.Client.Info", "MacOS.Sys.Pslist"}, req.Artifacts)
+	require.Len(t, req.Specs, 2)
+	assert.Equal(t, "Generic.Client.Info", req.Specs[0].Artifact)
+	assert.Empty(t, req.Specs[0].Parameters.Env)
+	assert.Equal(t, "MacOS.Sys.Pslist", req.Specs[1].Artifact)
+	require.Len(t, req.Specs[1].Parameters.Env, 1)
+	assert.Equal(t, "processRegex", req.Specs[1].Parameters.Env[0].Key)
+	assert.Equal(t, "ssh", req.Specs[1].Parameters.Env[0].Value)
+
+	// The one OS specific artifact decides the target.
+	assert.Equal(t, api_proto.HuntOsCondition_OSX, api.created[0].Condition.Os.Os)
+	assert.Contains(t, out.Note, "Targets darwin clients only, as MacOS.Sys.Pslist is written for darwin")
+}
+
+func TestCreateHuntSeveralArtifactsGuards(t *testing.T) {
+	api := newHuntFake()
+	s := newHuntServer(api)
+	ctx := context.Background()
+
+	// One hunt targets one OS.
+	_, err := s.createHunt(ctx, CreateHuntIn{
+		Artifacts:   []string{"Windows.System.Pslist", "MacOS.Sys.Pslist"},
+		Description: "x"})
+	require.ErrorContains(t, err, "one hunt can only target one OS")
+
+	// Every artifact is checked, not just the first.
+	_, err = s.createHunt(ctx, CreateHuntIn{
+		Artifacts:   []string{"Generic.Client.Info", "Nope"},
+		Description: "x"})
+	require.ErrorContains(t, err, "no artifact")
+
+	// Parameters must belong to an artifact in the hunt.
+	_, err = s.createHunt(ctx, CreateHuntIn{
+		Artifacts:   []string{"Generic.Client.Info"},
+		Parameters:  map[string]map[string]string{"MacOS.Sys.Pslist": {"processRegex": "x"}},
+		Description: "x"})
+	require.ErrorContains(t, err, "not in artifacts")
+
+	// Only empty names is no artifacts.
+	_, err = s.createHunt(ctx, CreateHuntIn{Artifacts: []string{" "}, Description: "x"})
+	require.ErrorContains(t, err, "artifacts and description are required")
+
+	assert.Empty(t, api.created)
 }
 
 // -------------------------------------------------------------- Start

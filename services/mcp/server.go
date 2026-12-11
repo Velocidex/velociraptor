@@ -131,9 +131,9 @@ get_artifact to choose what to collect, collect_artifact (when
 enabled) to start a collection, get_collection to follow it, and
 get_results to read its rows a page at a time.
 
-Hunts run one artifact on many clients. create_hunt (when enabled)
-makes a paused hunt; it runs only after start_hunt, which asks the
-user to confirm. Follow it with get_hunt, see each client's
+Hunts run one or more artifacts on many clients. create_hunt (when
+enabled) makes a paused hunt; it runs only after start_hunt, which
+asks the user to confirm. Follow it with get_hunt, see each client's
 collection with get_hunt_flows, and read rows with get_hunt_results
 or, for one client, get_results.
 

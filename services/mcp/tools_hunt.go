@@ -63,15 +63,15 @@ type HuntResultsIn struct {
 }
 
 type CreateHuntIn struct {
-	Artifact      string            `json:"artifact" jsonschema:"The artifact's full name, for example Windows.System.Pslist."`
-	Parameters    map[string]string `json:"parameters,omitempty" jsonschema:"Artifact parameters by name (see get_artifact). Omit to use the defaults."`
-	Description   string            `json:"description" jsonschema:"What the hunt is for, in a sentence. Shown in the GUI's hunt list."`
-	Labels        []string          `json:"labels,omitempty" jsonschema:"Only clients with any of these labels. Omit for all clients."`
-	ExcludeLabels []string          `json:"exclude_labels,omitempty" jsonschema:"Skip clients with any of these labels."`
-	OS            string            `json:"os,omitempty" jsonschema:"Only clients running this OS: windows, linux or darwin. Set from the artifact's name when omitted."`
-	HostnameRegex string            `json:"hostname_regex,omitempty" jsonschema:"Only clients whose hostname matches this regular expression."`
-	ExpiresHours  int               `json:"expires_hours,omitempty" jsonschema:"Hours until the hunt stops scheduling new clients. Omit for the server's default."`
-	ClientLimit   uint64            `json:"client_limit,omitempty" jsonschema:"Run on at most this many clients. Omit for no limit."`
+	Artifacts     []string                     `json:"artifacts" jsonschema:"The artifacts to collect, by full name, for example Windows.System.Pslist. One or more; each client runs all of them."`
+	Parameters    map[string]map[string]string `json:"parameters,omitempty" jsonschema:"Parameters for each artifact: artifact name, then parameter name and value (see get_artifact). Omit to use the defaults."`
+	Description   string                       `json:"description" jsonschema:"What the hunt is for, in a sentence. Shown in the GUI's hunt list."`
+	Labels        []string                     `json:"labels,omitempty" jsonschema:"Only clients with any of these labels. Omit for all clients."`
+	ExcludeLabels []string                     `json:"exclude_labels,omitempty" jsonschema:"Skip clients with any of these labels."`
+	OS            string                       `json:"os,omitempty" jsonschema:"Only clients running this OS: windows, linux or darwin. Set from the artifacts' names when omitted."`
+	HostnameRegex string                       `json:"hostname_regex,omitempty" jsonschema:"Only clients whose hostname matches this regular expression."`
+	ExpiresHours  int                          `json:"expires_hours,omitempty" jsonschema:"Hours until the hunt stops scheduling new clients. Omit for the server's default."`
+	ClientLimit   uint64                       `json:"client_limit,omitempty" jsonschema:"Run on at most this many clients. Omit for no limit."`
 }
 
 // ------------------------------------------------------------ Outputs
@@ -148,7 +148,7 @@ func (self *Server) addHuntReadTools(server *sdk.Server) {
 func (self *Server) addHuntTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "create_hunt",
-		Description: "Create a hunt that collects one artifact on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. " +
+		Description: "Create a hunt that collects one or more artifacts on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. " +
 			"Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
 		Annotations: changes("Create hunt", false),
 	}, wrap(self, "create_hunt", self.createHunt))
@@ -466,11 +466,24 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 
 func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 	CreateHuntOut, error) {
-	if in.Artifact == "" || strings.TrimSpace(in.Description) == "" {
-		return CreateHuntOut{}, fmt.Errorf("artifact and description are required")
+	artifacts := uniqueNames(in.Artifacts)
+	if len(artifacts) == 0 || strings.TrimSpace(in.Description) == "" {
+		return CreateHuntOut{}, fmt.Errorf("artifacts and description are required")
 	}
-	if err := self.checkArtifact(ctx, in.Artifact, in.Parameters); err != nil {
-		return CreateHuntOut{}, err
+	wanted := map[string]bool{}
+	for _, name := range artifacts {
+		wanted[name] = true
+	}
+	for name := range in.Parameters {
+		if !wanted[name] {
+			return CreateHuntOut{}, fmt.Errorf(
+				"parameters are given for %s, which is not in artifacts", name)
+		}
+	}
+	for _, name := range artifacts {
+		if err := self.checkArtifact(ctx, name, in.Parameters[name]); err != nil {
+			return CreateHuntOut{}, err
+		}
 	}
 
 	condition := &api_proto.HuntCondition{HostnameRegex: in.HostnameRegex}
@@ -481,23 +494,38 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 		condition.ExcludedLabels = &api_proto.HuntLabelCondition{Label: in.ExcludeLabels}
 	}
 
-	// Target the artifact's OS: on other clients it would return no
-	// rows, which reads like "nothing found".
+	// Target the artifacts' OS: on other clients they would return
+	// no rows, which reads like "nothing found". Generic. artifacts
+	// run anywhere; OS specific ones must all agree.
 	note := ""
-	want := artifactOS(in.Artifact)
 	os_name := strings.ToLower(strings.TrimSpace(in.OS))
 	if os_name == "macos" {
 		os_name = "darwin"
 	}
-	switch {
-	case os_name == "" && want != "":
+	want := ""
+	specific := []string{}
+	for _, name := range artifacts {
+		system := artifactOS(name)
+		if system == "" {
+			continue
+		}
+		if os_name != "" && system != os_name {
+			return CreateHuntOut{}, fmt.Errorf(
+				"%s is for %s, but os is %s; pick a %s or Generic. artifact",
+				name, system, os_name, osPrefix(os_name))
+		}
+		if want != "" && system != want {
+			return CreateHuntOut{}, fmt.Errorf(
+				"%s is for %s but %s is for %s; one hunt can only target one OS, "+
+					"so create one hunt per OS", specific[0], want, name, system)
+		}
+		want = system
+		specific = append(specific, name)
+	}
+	if os_name == "" && want != "" {
 		os_name = want
-		note = fmt.Sprintf("Targets %s clients only, as %s is written for %s. ",
-			want, in.Artifact, want)
-	case os_name != "" && want != "" && os_name != want:
-		return CreateHuntOut{}, fmt.Errorf(
-			"%s is for %s, but os is %s; pick a %s or Generic. artifact",
-			in.Artifact, want, os_name, osPrefix(os_name))
+		note = fmt.Sprintf("Targets %s clients only, as %s %s written for %s. ",
+			want, strings.Join(specific, ", "), isAre(len(specific)), want)
 	}
 	if os_name != "" {
 		os, err := huntOS(os_name)
@@ -510,7 +538,7 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 	hunt := &api_proto.Hunt{
 		HuntDescription: in.Description,
 		Tags:            []string{huntTag},
-		StartRequest:    self.collectorArgs(in.Artifact, in.Parameters),
+		StartRequest:    self.collectorArgsFor(artifacts, in.Parameters),
 		Condition:       condition,
 		ClientLimit:     in.ClientLimit,
 		State:           api_proto.Hunt_PAUSED,
@@ -622,4 +650,26 @@ func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 		return HuntOut{}, err
 	}
 	return self.getHunt(ctx, in)
+}
+
+// uniqueNames drops empty and repeated names, keeping the order.
+func uniqueNames(names []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
+}
+
+func isAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
 }

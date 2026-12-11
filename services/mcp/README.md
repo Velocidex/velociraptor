@@ -41,8 +41,10 @@ the question, for unattended agents only.
 
 `create_hunt` always creates a paused hunt, tagged `mcp`, which only
 needs `collect_client`: Velociraptor separates proposing a hunt from
-starting it. An artifact meant for one OS only targets clients running
-that OS. `start_hunt` needs the `start_hunt` permission and asks the
+starting it. A hunt can collect several artifacts, each with its own
+parameters. An artifact meant for one OS only targets clients running
+that OS, so a hunt's OS specific artifacts must all be for the same OS;
+`Generic.` artifacts can go with any of them. `start_hunt` needs the `start_hunt` permission and asks the
 user to confirm, saying how many clients the hunt will reach; a client
 that cannot ask, or a user who declines, means the hunt stays paused.
 `--start_hunt_without_confirmation` skips the question, for unattended

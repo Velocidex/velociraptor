@@ -175,26 +175,40 @@ func (self *Server) checkArtifact(ctx context.Context, name string,
 }
 
 // collectorArgs is the request for one artifact with its parameters,
-// carrying the operator's limits. Used for collections and hunts.
+// carrying the operator's limits.
 func (self *Server) collectorArgs(artifact string,
 	parameters map[string]string) *flows_proto.ArtifactCollectorArgs {
-	var env []*actions_proto.VQLEnv
-	names := make([]string, 0, len(parameters))
-	for name := range parameters {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		env = append(env, &actions_proto.VQLEnv{Key: name, Value: parameters[name]})
+	return self.collectorArgsFor([]string{artifact},
+		map[string]map[string]string{artifact: parameters})
+}
+
+// collectorArgsFor is the request for several artifacts, each with
+// its own parameters, carrying the operator's limits. Used for
+// collections and hunts.
+func (self *Server) collectorArgsFor(artifacts []string,
+	parameters map[string]map[string]string) *flows_proto.ArtifactCollectorArgs {
+	specs := []*flows_proto.ArtifactSpec{}
+	for _, artifact := range artifacts {
+		var env []*actions_proto.VQLEnv
+		names := make([]string, 0, len(parameters[artifact]))
+		for name := range parameters[artifact] {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			env = append(env, &actions_proto.VQLEnv{
+				Key: name, Value: parameters[artifact][name]})
+		}
+		specs = append(specs, &flows_proto.ArtifactSpec{
+			Artifact:   artifact,
+			Parameters: &flows_proto.ArtifactParameters{Env: env},
+		})
 	}
 
 	opts := self.opts
 	return &flows_proto.ArtifactCollectorArgs{
-		Artifacts: []string{artifact},
-		Specs: []*flows_proto.ArtifactSpec{{
-			Artifact:   artifact,
-			Parameters: &flows_proto.ArtifactParameters{Env: env},
-		}},
+		Artifacts:      artifacts,
+		Specs:          specs,
 		MaxRows:        opts.CollectMaxRows,
 		MaxUploadBytes: opts.CollectMaxUploadBytes,
 		Timeout:        opts.CollectTimeout,

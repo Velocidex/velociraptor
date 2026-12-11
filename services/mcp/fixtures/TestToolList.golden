@@ -237,13 +237,19 @@
    "readOnlyHint": false,
    "title": "Create hunt"
   },
-  "description": "Create a hunt that collects one artifact on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
+  "description": "Create a hunt that collects one or more artifacts on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
-    "artifact": {
-     "description": "The artifact's full name, for example Windows.System.Pslist.",
-     "type": "string"
+    "artifacts": {
+     "description": "The artifacts to collect, by full name, for example Windows.System.Pslist. One or more; each client runs all of them.",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
     },
     "client_limit": {
      "description": "Run on at most this many clients. Omit for no limit.",
@@ -283,19 +289,22 @@
      ]
     },
     "os": {
-     "description": "Only clients running this OS: windows, linux or darwin. Set from the artifact's name when omitted.",
+     "description": "Only clients running this OS: windows, linux or darwin. Set from the artifacts' names when omitted.",
      "type": "string"
     },
     "parameters": {
      "additionalProperties": {
-      "type": "string"
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
      },
-     "description": "Artifact parameters by name (see get_artifact). Omit to use the defaults.",
+     "description": "Parameters for each artifact: artifact name, then parameter name and value (see get_artifact). Omit to use the defaults.",
      "type": "object"
     }
    },
    "required": [
-    "artifact",
+    "artifacts",
     "description"
    ],
    "type": "object"
