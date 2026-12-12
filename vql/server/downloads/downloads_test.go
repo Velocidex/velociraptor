@@ -26,6 +26,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/result_sets"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
+	"www.velocidex.com/golang/velociraptor/services/scheduler"
 	"www.velocidex.com/golang/velociraptor/third_party/zip"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
@@ -96,6 +97,15 @@ sources:
 func (self *TestSuite) TestExportCollectionServerArtifact() {
 	defer utils.MockTime(utils.NewMockClock(time.Unix(10, 10)))()
 	defer utils.SetFlowIdForTests("F.1234")()
+
+	// Wait for the server artifact workers to register. Otherwise the
+	// scheduler sleeps until one is free, which advances the mock clock
+	// and changes every timestamp in the golden file.
+	scheduler_service, err := services.GetSchedulerService(self.ConfigObj)
+	assert.NoError(self.T(), err)
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		return scheduler_service.(*scheduler.Scheduler).AvailableWorkers() > 0
+	})
 
 	manager, _ := services.GetRepositoryManager(self.ConfigObj)
 	repository, err := manager.GetGlobalRepository(self.ConfigObj)
