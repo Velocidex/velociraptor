@@ -29,9 +29,10 @@ user.
 
 | Tier | Enabled by | Tools | Permissions needed |
 |---|---|---|---|
-| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results` | `reader` role |
+| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results`, `validate_vql` | `reader` role |
 | collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
 | hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
+| query | `--enable query` | `run_vql` | `reader` role plus `any_query`, on its own API user |
 
 `collect_artifact` refuses an artifact meant for another OS than the
 client. If the model sets `force`, the user is asked to confirm through
@@ -49,6 +50,20 @@ user to confirm, saying how many clients the hunt will reach; a client
 that cannot ask, or a user who declines, means the hunt stays paused.
 `--start_hunt_without_confirmation` skips the question, for unattended
 agents only.
+
+`validate_vql` checks VQL through the LSP endpoint without running
+it. `run_vql` runs VQL on the server like a notebook cell: it validates
+the query first and refuses one with errors, then returns at most
+`--page_rows` rows and stops the query there. The rows aren't stored,
+so there is no next page; the model is told to narrow the query
+instead. The query runs with the API user's own permissions, so with
+only `any_query` it can read and process data on the server but not
+run programs, write files, collect from clients or start hunts.
+
+Give the query tier its own API user. VQL has its own `collect_client()`
+and `hunt()` functions, so a user that has `any_query` together with
+`collect_client` or `start_hunt` can collect and start hunts through
+`run_vql`, without the hunt tier's confirmation.
 
 `get_hunt_results` returns a hunt's first 100 rows from all clients,
 which is all the API gives. For more, page through `get_hunt_flows`
@@ -77,11 +92,18 @@ velociraptor --config server.config.yaml acl grant mcp-alice \
 # Only to allow starting hunts as well:
 velociraptor --config server.config.yaml acl grant mcp-alice \
     '{"start_hunt": true}' --merge
+
+# For the query tier, a separate API user with only any_query:
+velociraptor --config server.config.yaml config api_client \
+    --name mcp-alice-query --role reader mcp-alice-query.api.yaml
+velociraptor --config server.config.yaml acl grant mcp-alice-query \
+    '{"any_query": true}' --merge
 ```
 
 `acl show mcp-alice` should list `read_results`, plus `collect_client`
 for the collect and hunt tiers and `start_hunt` to start hunts, and
-nothing else. Do not use the `investigator`
+nothing else. The query tier's user should list only `read_results`
+and `any_query`. Do not use the `investigator`
 or `administrator` roles: they allow far more, such as running
 arbitrary VQL and changing server settings.
 
@@ -146,7 +168,7 @@ On Windows, double the backslashes in JSON paths
 (`"C:\\Tools\\velociraptor.exe"`).
 
 In the client, let the read tools run without asking, and keep the
-collect and hunt tools on ask every time.
+collect, hunt and `run_vql` tools on ask every time.
 
 ### 4. Check it works
 
@@ -164,7 +186,7 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--enable` | none | Tiers to enable besides read: `collect`, `hunt` |
+| `--enable` | none | Tiers to enable besides read: `collect`, `hunt`, `query` |
 | `--log` | none | Write one JSON line per tool call to this file |
 | `--collect_max_rows` | 10000 | Row limit for each collection a model starts, and for each client in a hunt |
 | `--collect_max_upload` | 104857600 | Upload byte limit for each collection |
