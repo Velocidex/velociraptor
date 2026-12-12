@@ -522,7 +522,7 @@ func toolText(t *testing.T, res *sdk.CallToolResult) string {
 // review.
 func TestToolList(t *testing.T) {
 	session := connect(t, newFake(), Options{
-		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true}})
+		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true, TierQuery: true}})
 	res, err := session.ListTools(context.Background(), nil)
 	require.NoError(t, err)
 
@@ -540,11 +540,13 @@ func TestReadTierHidesCollectTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	assert.Len(t, names, 11)
+	assert.Len(t, names, 12)
 	assert.Contains(t, names, "get_hunt_results")
 	assert.Contains(t, names, "get_results")
+	assert.Contains(t, names, "validate_vql")
 	assert.NotContains(t, names, "collect_artifact")
 	assert.NotContains(t, names, "cancel_collection")
+	assert.NotContains(t, names, "run_vql")
 }
 
 // Errors reach the model as tool results it can read, not as
