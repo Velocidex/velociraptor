@@ -6,9 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/Velocidex/ordereddict"
-	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -20,7 +20,34 @@ var (
 	lambdaCacheTag     = "_LAMBDA"
 )
 
-type lambdaCache map[string]*vfilter.Lambda
+// Compiled lambdas by their text. One cache is shared by all the
+// goroutines of a query (every SELECT runs in its own), so it needs
+// a lock: Go stops the process on a concurrent map write.
+type LambdaCache struct {
+	mu    sync.Mutex
+	cache map[string]*vfilter.Lambda
+}
+
+func NewLambdaCache() *LambdaCache {
+	return &LambdaCache{
+		cache: make(map[string]*vfilter.Lambda),
+	}
+}
+
+func (self *LambdaCache) Get(in string) (*vfilter.Lambda, bool) {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
+	res, ok := self.cache[in]
+	return res, ok
+}
+
+func (self *LambdaCache) Set(in string, l *vfilter.Lambda) {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
+	self.cache[in] = l
+}
 
 // Currently a lambda function needs to be a string.
 func ParseLambda(ctx context.Context, scope types.Scope, args *ordereddict.Dict,
@@ -36,39 +63,46 @@ func ParseLambda(ctx context.Context, scope types.Scope, args *ordereddict.Dict,
 		return ParseLambda(ctx, scope, args, t.Reduce(ctx))
 
 	case string:
-		// Try to get precompiled lambda from cache.
-		cached := getCache(scope)
-		res, pres := cached[t]
-		if pres {
-			return res, nil
-		}
-
-		// Compile the lambda into the cache.
-		compiled, err := vfilter.ParseLambda(t)
+		lambda, err := CompileLambda(scope, t)
 		if err != nil {
 			return nil, err
 		}
-
-		cached[t] = compiled
-		vql_subsystem.CacheSet(scope, lambdaCacheTag, cached)
-
-		return compiled, nil
+		return lambda, nil
 
 	default:
 		return nil, fmt.Errorf("Got field type %T: %w", value, invalidLambdaError)
 	}
 }
 
-func getCache(scope vfilter.Scope) lambdaCache {
-	cached_any := vql_subsystem.CacheGet(scope, lambdaCacheTag)
-	if utils.IsNil(cached_any) {
-		return make(lambdaCache)
+// Compile a lambda, or get it from the scope's cache if the query
+// compiled it before.
+func CompileLambda(scope vfilter.Scope, text string) (*vfilter.Lambda, error) {
+	cached := getCache(scope)
+	res, pres := cached.Get(text)
+	if pres {
+		return res, nil
 	}
-	cached, ok := cached_any.(lambdaCache)
+
+	compiled, err := vfilter.ParseLambda(text)
+	if err != nil {
+		return nil, err
+	}
+
+	cached.Set(text, compiled)
+	return compiled, nil
+}
+
+func getCache(scope vfilter.Scope) *LambdaCache {
+	cached, ok := vql_subsystem.CacheGet(scope, lambdaCacheTag).(*LambdaCache)
 	if ok {
 		return cached
 	}
-	return make(lambdaCache)
+
+	// Two goroutines may both get here and store a cache each. The
+	// first one's lambdas are then compiled again, which is harmless.
+	cached = NewLambdaCache()
+	vql_subsystem.CacheSet(scope, lambdaCacheTag, cached)
+	return cached
 }
 
 func init() {
