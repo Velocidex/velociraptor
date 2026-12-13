@@ -3,6 +3,7 @@ package vql
 import (
 	"context"
 	"runtime"
+	"sync"
 
 	"github.com/Velocidex/ordereddict"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
@@ -138,20 +139,39 @@ func _GetMyPlatform() string {
 	return runtime.GOOS + "_" + runtime.GOARCH
 }
 
+// The keys DeduplicatedLog() has logged. Several goroutines of a
+// query may log at once, so the map needs a lock.
+type DedupLogCache struct {
+	mu   sync.Mutex
+	seen map[string]bool
+}
+
+func NewDedupLogCache() *DedupLogCache {
+	return &DedupLogCache{
+		seen: make(map[string]bool),
+	}
+}
+
+// Mark the key as logged, and return whether it was logged before.
+func (self *DedupLogCache) Seen(key string) bool {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
+	seen := self.seen[key]
+	self.seen[key] = true
+	return seen
+}
+
 func DeduplicatedLog(scope vfilter.Scope, key string, fmt string, args ...interface{}) {
-	log_cache_any := CacheGet(scope, LOG_TAG)
-	log_cache, ok := log_cache_any.(map[string]bool)
+	log_cache, ok := CacheGet(scope, LOG_TAG).(*DedupLogCache)
 	if !ok {
-		log_cache = make(map[string]bool)
+		log_cache = NewDedupLogCache()
+		CacheSet(scope, LOG_TAG, log_cache)
 	}
 
-	_, ok = log_cache[key]
-	if !ok {
+	if !log_cache.Seen(key) {
 		scope.Log(fmt, args...)
 	}
-
-	log_cache[key] = true
-	CacheSet(scope, LOG_TAG, log_cache)
 }
 
 // Add unimplemented stubs for any plugins that are not available on
