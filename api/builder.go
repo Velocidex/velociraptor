@@ -807,7 +807,12 @@ func getTLSConfig(config_obj *config_proto.Config, in *tls.Config) error {
 	}
 
 	in.MinVersion = tls.VersionTLS13
+	// Since Go 1.24 this is the set of enabled key exchanges, the
+	// order is ignored. Enable the hybrid post quantum groups, so
+	// recorded traffic can not be decrypted later, and keep the NIST
+	// curves for clients that do not offer them.
 	in.CurvePreferences = []tls.CurveID{
+		tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024,
 		tls.CurveP521, tls.CurveP384, tls.CurveP256}
 	in.ClientSessionCache = tls.NewLRUClientSessionCache(int(expected_clients))
 
