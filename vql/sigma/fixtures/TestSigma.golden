@@ -2207,5 +2207,698 @@
    },
    "Details": null
   }
- ]
+ ],
+ "fieldref compares two fields of the event": [
+  {
+   "Foo": "C:\\Windows\\*",
+   "Bar": "C:\\Windows\\*",
+   "Row": 11,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "Foo": "a*c",
+   "Bar": "a*c",
+   "Row": 9,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "Foo": "abc",
+   "Bar": "ABC",
+   "Row": 1,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "Foo": 5,
+   "Bar": 5,
+   "Row": 6,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with a nested field and the default mapping": [
+  {
+   "Foo": {
+    "Name": "x"
+   },
+   "Bar": {
+    "Name": "x"
+   },
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref nested",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo.Name",
+          "modifiers": [
+           "fieldref"
+          ],
+          "values": [
+           "Bar.Name"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with a field mapping": [
+  {
+   "EventData": {
+    "SubjectUserName": "bob",
+    "TargetUserName": "BOB"
+   },
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref mapping",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "SubjectUser",
+          "modifiers": [
+           "fieldref"
+          ],
+          "values": [
+           "TargetUser"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with contains, startswith, endswith and all": [
+  {
+   "Path": "C:\\Dir\\Name",
+   "Name": "name",
+   "Dir": "c:\\dir",
+   "Row": 1,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "all_refs": true,
+     "contains": true,
+     "endswith": true,
+     "startswith": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref string comparisons",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "all_refs": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "contains",
+           "all"
+          ],
+          "values": [
+           "Name",
+           "Dir"
+          ]
+         }
+        ]
+       ]
+      },
+      "contains": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "contains"
+          ],
+          "values": [
+           "Name"
+          ]
+         }
+        ]
+       ]
+      },
+      "endswith": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "endswith"
+          ],
+          "values": [
+           "Name"
+          ]
+         }
+        ]
+       ]
+      },
+      "startswith": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "startswith"
+          ],
+          "values": [
+           "Dir"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "contains"
+        },
+        {
+         "Name": "startswith"
+        },
+        {
+         "Name": "endswith"
+        },
+        {
+         "Name": "all_refs"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "Path": "Dir_x",
+   "Name": "other",
+   "Dir": "Dir",
+   "Row": 3,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "all_refs": false,
+     "contains": false,
+     "endswith": false,
+     "startswith": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref string comparisons",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "all_refs": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "contains",
+           "all"
+          ],
+          "values": [
+           "Name",
+           "Dir"
+          ]
+         }
+        ]
+       ]
+      },
+      "contains": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "contains"
+          ],
+          "values": [
+           "Name"
+          ]
+         }
+        ]
+       ]
+      },
+      "endswith": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "endswith"
+          ],
+          "values": [
+           "Name"
+          ]
+         }
+        ]
+       ]
+      },
+      "startswith": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "startswith"
+          ],
+          "values": [
+           "Dir"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "contains"
+        },
+        {
+         "Name": "startswith"
+        },
+        {
+         "Name": "endswith"
+        },
+        {
+         "Name": "all_refs"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "Path": "x_Name_y",
+   "Name": "Name",
+   "Dir": "other",
+   "Row": 2,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "all_refs": false,
+     "contains": true,
+     "endswith": false,
+     "startswith": false
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref string comparisons",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "all_refs": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "contains",
+           "all"
+          ],
+          "values": [
+           "Name",
+           "Dir"
+          ]
+         }
+        ]
+       ]
+      },
+      "contains": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "contains"
+          ],
+          "values": [
+           "Name"
+          ]
+         }
+        ]
+       ]
+      },
+      "endswith": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "endswith"
+          ],
+          "values": [
+           "Name"
+          ]
+         }
+        ]
+       ]
+      },
+      "startswith": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "fieldref",
+           "startswith"
+          ],
+          "values": [
+           "Dir"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "contains"
+        },
+        {
+         "Name": "startswith"
+        },
+        {
+         "Name": "endswith"
+        },
+        {
+         "Name": "all_refs"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with a numeric comparison": [
+  {
+   "Foo": 10,
+   "Bar": 9,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref numeric",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref",
+           "gt"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with an unsupported modifier": []
 }

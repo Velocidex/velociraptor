@@ -27,3 +27,6 @@ freelist
 rpc
 mcp
 windash
+
+startswith
+endswith

@@ -296,6 +296,55 @@ func coerceString(in interface{}) string {
 	}
 }
 
+// FieldRef is not a real modifier: the values of the rule are names of
+// fields of the event and are replaced by the values of those fields
+// before the remaining modifiers compare them to the field. See
+// ResolveFieldRef.
+const FieldRef = "fieldref"
+
+// The modifiers that can follow fieldref. The string comparisons
+// treat the values as literals, as they come from an event and not
+// from the rule.
+var fieldRefStringModifiers = map[string]bool{
+	"contains": true, "startswith": true, "endswith": true, "all": true,
+}
+
+var fieldRefNumericModifiers = map[string]bool{
+	"gt": true, "gte": true, "lt": true, "lte": true,
+}
+
+// ResolveFieldRef checks the modifiers that go with fieldref and
+// returns a function that makes a value read from the event usable
+// as an expected value. The string comparisons would otherwise
+// interpret the wildcards and escapes of a rule in the value of the
+// event.
+func ResolveFieldRef(modifiers []string) (func(value any) any, error) {
+	numeric := false
+	for _, m := range modifiers {
+		switch {
+		case m == FieldRef:
+		case fieldRefNumericModifiers[m]:
+			numeric = true
+		case fieldRefStringModifiers[m]:
+		default:
+			return nil, fmt.Errorf(
+				"modifier %s can not be combined with fieldref", m)
+		}
+	}
+
+	if numeric {
+		return func(value any) any { return value }, nil
+	}
+
+	return func(value any) any {
+		str, ok := value.(string)
+		if !ok {
+			return value
+		}
+		return escapeWildcards(str)
+	}, nil
+}
+
 func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 	// windash changes the expected value of the comparator, so it
 	// is applied to the comparator wherever it appears in the list.
@@ -304,6 +353,11 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 	for _, m := range modifiers {
 		if m == "windash" {
 			use_windash = true
+			continue
+		}
+
+		// Handled by the evaluator, see FieldRef.
+		if m == FieldRef {
 			continue
 		}
 		without_windash = append(without_windash, m)
