@@ -19,6 +19,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/paths"
+	"www.velocidex.com/golang/velociraptor/paths/artifacts"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/client_info"
 	"www.velocidex.com/golang/velociraptor/services/indexing"
@@ -217,6 +218,105 @@ func (self *ClientInfoTestSuite) TestMasterMinion() {
 
 		return client_info.IpAddress == "127.0.0.1"
 	})
+}
+
+// A minion forwards the client version to the master only when it
+// changes.
+func (self *ClientInfoTestSuite) TestMasterMinionClientVersion() {
+	master_client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	// Count the mutations that carry a version for our client.
+	var mu sync.Mutex
+	version_mutations := 0
+	err = journal.WatchQueueWithCB(self.Ctx, self.ConfigObj, self.Wg,
+		artifacts.CLIENT_INFO_SYNC, "TestMasterMinionClientVersion",
+		func(ctx context.Context, config_obj *config_proto.Config,
+			row *ordereddict.Dict) error {
+			mutation_any, _ := row.Get("Mutation")
+			mutation, ok := mutation_any.(*ordereddict.Dict)
+			if !ok {
+				return nil
+			}
+			versions_any, pres := mutation.Get("ClientVersion")
+			if !pres {
+				return nil
+			}
+			versions, ok := versions_any.(*ordereddict.Dict)
+			if !ok {
+				return nil
+			}
+			if _, pres := versions.Get(self.client_id); pres {
+				mu.Lock()
+				version_mutations++
+				mu.Unlock()
+			}
+			return nil
+		})
+	assert.NoError(self.T(), err)
+
+	count := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return version_mutations
+	}
+
+	minion_config := proto.Clone(self.ConfigObj).(*config_proto.Config)
+	minion_config.Frontend.IsMinion = true
+	minion_config.Frontend.Resources.MinionBatchWaitTimeMs = 1
+	minion_config.Frontend.Resources.ClientInfoWriteTime = 1
+	minion_config.Frontend.Resources.ClientInfoSyncTime = 1
+
+	minion_client_info_manager, err := client_info.NewClientInfoManager(
+		self.Ctx, self.Sm.Wg, minion_config)
+	assert.NoError(self.T(), err)
+
+	err = minion_client_info_manager.(*client_info.ClientInfoManager).Start(
+		self.Ctx, minion_config, self.Sm.Wg)
+	assert.NoError(self.T(), err)
+
+	update := func(version, build_time, build_url string) {
+		err := minion_client_info_manager.UpdateStats(
+			context.Background(), self.client_id, &services.Stats{
+				ClientVersion: version,
+				BuildTime:     build_time,
+				BuildUrl:      build_url,
+			})
+		assert.NoError(self.T(), err)
+	}
+
+	master_has := func(version, build_time, build_url string) bool {
+		client_info, err := master_client_info_manager.Get(
+			context.Background(), self.client_id)
+		assert.NoError(self.T(), err)
+		return client_info.ClientVersion == version &&
+			client_info.BuildTime == build_time &&
+			client_info.BuildUrl == build_url
+	}
+
+	// A new version reaches the master.
+	update("0.78.0", "t1", "u1")
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		return master_has("0.78.0", "t1", "u1")
+	})
+	assert.Equal(self.T(), 1, count())
+
+	// Let the minion reload a master snapshot that has the version,
+	// as it would in a real deployment.
+	time.Sleep(3 * time.Second)
+
+	// The same version is reported again: nothing more is sent.
+	update("0.78.0", "t1", "u1")
+	update("0.78.0", "t1", "u1")
+	time.Sleep(3 * time.Second)
+	assert.Equal(self.T(), 1, count())
+
+	// An upgrade is sent once.
+	update("0.78.1", "t2", "u2")
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		return master_has("0.78.1", "t2", "u2")
+	})
+	assert.Equal(self.T(), 2, count())
 }
 
 // The server is not a real client and has no client record, but it
