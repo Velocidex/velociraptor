@@ -636,6 +636,37 @@ func (self *ServerTestSuite) TestMonitoring() {
 	assert.Equal(self.T(), 1, rows)
 }
 
+// The periodic Server.Internal.ClientInfo update sets the client
+// version in the client record.
+func (self *ServerTestSuite) TestClientInfoUpdatesVersion() {
+	runner := flows.NewFlowRunner(self.Ctx, self.ConfigObj)
+	err := runner.ProcessSingleMessage(self.Ctx,
+		&crypto_proto.VeloMessage{
+			Source:    self.client_id,
+			SessionId: constants.MONITORING_WELL_KNOWN_FLOW,
+			VQLResponse: &actions_proto.VQLResponse{
+				// Same field names the client sends (http_comms/comms.go).
+				JSONLResponse: `{"hostname": "host1", "client_version": "0.78.0", "build_time": "2026-12-01T00:00:00Z", "build_url": "https://example.com/build/1"}` + "\n",
+				TotalRows:     1,
+				Query: &actions_proto.VQLRequest{
+					Name: "Server.Internal.ClientInfo",
+				},
+			},
+		})
+	assert.NoError(self.T(), err)
+	runner.Close(self.Ctx)
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	client_info, err := client_info_manager.Get(self.Ctx, self.client_id)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), "host1", client_info.Hostname)
+	assert.Equal(self.T(), "0.78.0", client_info.ClientVersion)
+	assert.Equal(self.T(), "2026-12-01T00:00:00Z", client_info.BuildTime)
+	assert.Equal(self.T(), "https://example.com/build/1", client_info.BuildUrl)
+}
+
 // Sending the message to a well known flow is rejected depending on
 // the flow.
 func (self *ServerTestSuite) TestMonitoringWellKnownFlow() {
