@@ -18,12 +18,13 @@ import (
 type fakeHunts struct {
 	*fakeAPI
 
-	hunts     map[string]*api_proto.Hunt
-	created   []*api_proto.Hunt
-	mutations []*api_proto.HuntMutation
-	estimate  uint64
-	results   *api_proto.GetTableResponse
-	flows     *api_proto.GetTableResponse
+	hunts       map[string]*api_proto.Hunt
+	created     []*api_proto.Hunt
+	mutations   []*api_proto.HuntMutation
+	estimate    uint64
+	estimateErr error
+	results     *api_proto.GetTableResponse
+	flows       *api_proto.GetTableResponse
 }
 
 func newHuntFake() *fakeHunts {
@@ -66,6 +67,9 @@ func (self *fakeHunts) ListHunts(ctx context.Context, in *api_proto.ListHuntsReq
 
 func (self *fakeHunts) EstimateHunt(ctx context.Context, in *api_proto.HuntEstimateRequest,
 	opts ...grpc.CallOption) (*api_proto.HuntStats, error) {
+	if self.estimateErr != nil {
+		return nil, self.estimateErr
+	}
 	return &api_proto.HuntStats{TotalClientsScheduled: self.estimate}, nil
 }
 
@@ -461,4 +465,41 @@ func TestStartHuntDescribesConfirmation(t *testing.T) {
 	assert.True(t, *unattended.Annotations.DestructiveHint)
 	assert.Contains(t, unattended.Description, "without asking")
 	assert.NotContains(t, unattended.Description, "asked to confirm")
+}
+
+func TestHuntFlowsAndResultsSurfaceBackendErrors(t *testing.T) {
+	api := newHuntFake()
+	api.flows = &api_proto.GetTableResponse{
+		Error: &api_proto.Error{
+			Code: api_proto.ErrorCode_ERROR,
+			Str:  "hunt index unavailable",
+		},
+	}
+	s := newHuntServer(api)
+	_, err := s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.ErrorContains(t, err, "hunt index unavailable")
+
+	api.results = &api_proto.GetTableResponse{
+		Error: &api_proto.Error{
+			Code: api_proto.ErrorCode_ERROR,
+			Str:  "hunt result table unreadable",
+		},
+	}
+	_, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation",
+	})
+	require.ErrorContains(t, err, "hunt result table unreadable")
+}
+
+func TestCreateHuntEstimateFailureDoesNotOrphanHunt(t *testing.T) {
+	api := newHuntFake()
+	api.estimateErr = fmt.Errorf("estimate rpc timeout")
+	s := newHuntServer(api)
+
+	_, err := s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts:   []string{"Generic.Client.Info"},
+		Description: "Should not orphan hunt",
+	})
+	require.ErrorContains(t, err, "estimate rpc timeout")
+	assert.Empty(t, api.created, "CreateHunt must not run if EstimateHunt fails")
 }
