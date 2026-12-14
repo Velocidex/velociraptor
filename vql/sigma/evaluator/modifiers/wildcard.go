@@ -29,6 +29,19 @@ const (
 	matchEndsWith
 )
 
+// Escape the characters that are special in a Sigma string so it
+// matches literally.
+func escapeWildcards(value string) string {
+	var sb strings.Builder
+	for _, c := range value {
+		if c == '\\' || c == '*' || c == '?' {
+			sb.WriteRune('\\')
+		}
+		sb.WriteRune(c)
+	}
+	return sb.String()
+}
+
 type sigmaPattern struct {
 	// The unescaped value in lower case. Used when the value has no
 	// wildcards.
