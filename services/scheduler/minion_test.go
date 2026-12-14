@@ -79,7 +79,7 @@ func (self *MinionSchedulerTestSuite) startAPIServer() {
 }
 
 func (self *MinionSchedulerTestSuite) TestNotebookMinionScheduler() {
-	closer := utils.MockTime(utils.NewMockClock(time.Unix(10, 10)))
+	closer := utils.MockTime(utils.NewMockClock(time.Unix(1797290052, 10)))
 	defer closer()
 
 	self.startAPIServer()
@@ -98,8 +98,9 @@ func (self *MinionSchedulerTestSuite) TestNotebookMinionScheduler() {
 	// running in the background throughout.
 	go func() {
 		minion_worker := &notebook.NotebookWorker{}
-		minion_worker.RegisterWorker(self.Ctx, self.ConfigObj,
+		err := minion_worker.RegisterWorker(self.Ctx, self.ConfigObj,
 			"Test", minion_scheduler)
+		assert.NoError(self.T(), err)
 	}()
 
 	notebook_manager, err := services.GetNotebookManager(self.ConfigObj)

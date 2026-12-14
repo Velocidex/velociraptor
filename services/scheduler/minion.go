@@ -73,8 +73,10 @@ func (self *MinionScheduler) RegisterWorker(
 		for {
 			req, err := stream.Recv()
 			if err != nil {
+				logger.Error("MinionScheduler: %v\n", err)
 				return
 			}
+
 			start := utils.GetTime().Now()
 			select {
 			case <-ctx.Done():
