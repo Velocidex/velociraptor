@@ -2,10 +2,12 @@ package evaluator
 
 import (
 	"context"
+	"fmt"
 	"path"
 	"reflect"
 	"strings"
 
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/sigma/evaluator/modifiers"
 	"www.velocidex.com/golang/vfilter/types"
 
@@ -123,16 +125,23 @@ eventMatcher:
 				return false, err
 			}
 
+			expected := fieldMatcher.Values
+			if utils.InString(fieldMatcher.Modifiers, modifiers.FieldRef) {
+				expected, err = self.getReferencedValues(
+					ctx, scope, fieldMatcher, event)
+				if err != nil {
+					return false, err
+				}
+			}
+
 			// Get all relevant modifiers
-			modifiers, err := modifiers.GetModifiers(fieldMatcher.Modifiers)
+			mods, err := modifiers.GetModifiers(fieldMatcher.Modifiers)
 			if err != nil {
 				return false, err
 			}
 
 			// Match using these modifiers
-			if !self.applyModifiers(
-				ctx, scope,
-				fieldMatcher.Values, modifiers, values) {
+			if !self.applyModifiers(ctx, scope, expected, mods, values) {
 
 				// this field didn't match so the overall matcher
 				// doesn't match, try the next EventMatcher
@@ -146,6 +155,35 @@ eventMatcher:
 
 	// None of the event matchers explicitly matched
 	return false, nil
+}
+
+// With the fieldref modifier the values of the rule are the names of
+// other fields of the event, compared to the field in place of the
+// values.
+func (self *VQLRuleEvaluator) getReferencedValues(
+	ctx context.Context, scope types.Scope,
+	field_matcher sigma.FieldMatcher, event *Event) ([]interface{}, error) {
+
+	as_expected, err := modifiers.ResolveFieldRef(field_matcher.Modifiers)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []interface{}
+	for _, name := range field_matcher.Values {
+		values, err := self.GetFieldValuesFromEvent(
+			ctx, scope, fmt.Sprintf("%v", name), event)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, value := range values {
+			if !utils.IsNil(value) {
+				result = append(result, as_expected(value))
+			}
+		}
+	}
+	return result, nil
 }
 
 func (self *VQLRuleEvaluator) applyModifiers(
