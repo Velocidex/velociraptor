@@ -7,6 +7,7 @@ import (
 	"time"
 
 	kingpin "github.com/alecthomas/kingpin/v2"
+	"github.com/charmbracelet/x/term"
 	"github.com/grongor/panicwatch"
 	"www.velocidex.com/golang/velociraptor/config"
 	"www.velocidex.com/golang/velociraptor/constants"
@@ -25,6 +26,11 @@ func writeLogOnPanic() error {
 	if err != nil {
 		logging.FlushPrelogs(config.GetDefaultConfig())
 		return fmt.Errorf("Unable to load config file: %w", err)
+	}
+
+	if term.IsTerminal(uintptr(os.Stdout.Fd())) {
+		logging.Prelog("<yellow>Disabling panic guard</> because I am attached to a terminal")
+		return nil
 	}
 
 	if config_obj.Logging != nil &&

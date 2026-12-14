@@ -622,18 +622,18 @@ func (self *logWriter) Count() int {
 }
 
 func (self *logWriter) Printf(scope types.Scope, format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	if !utils.ShouldLog(scope, msg) {
+	raw_msg := fmt.Sprintf(format, args...)
+	if !utils.ShouldLog(scope, raw_msg) {
 		return
 	}
 
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
-	self.parent_scope.Log(msg)
+	self.parent_scope.Log("%s", raw_msg)
 	self.count++
 
-	level, msg := logging.SplitIntoLevelAndLog(msg)
+	level, msg := logging.SplitIntoLevelAndLog(raw_msg)
 	now := int(Clock.Now().Unix())
 	_, _ = self.log_file.WriteJSONL([]byte(json.Format(
 		`{"_ts":%d,"client_time":%d,"level":%q,"message":%q}`,

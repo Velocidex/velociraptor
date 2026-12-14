@@ -78,6 +78,9 @@ func WatchQueueWithCB(ctx context.Context,
 
 		for {
 			select {
+			case <-ctx.Done():
+				return
+
 			case row, ok := <-qm_chan:
 				if !ok {
 					return
@@ -95,9 +98,6 @@ func WatchQueueWithCB(ctx context.Context,
 						"Error":    err.Error(),
 					}).Debug("Event Processor Error")
 				}
-
-			case <-ctx.Done():
-				return
 			}
 		}
 	}()

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/vfilter"
 )
 
@@ -52,11 +53,6 @@ func TestUploadS3ReportsPathWithoutLocation(t *testing.T) {
 			CredentialsSecret: "secret",
 			UsePathStyle:      true,
 		}, uint64(len(data)))
-	if err != nil {
-		t.Fatalf("upload failed: %v", err)
-	}
-
-	if response.Path != "s3://bucket/collection.zip" {
-		t.Fatalf("unexpected Path %q", response.Path)
-	}
+	assert.NoError(t, err, "upload failed")
+	assert.Equal(t, response.Path, "s3://bucket/collection.zip")
 }

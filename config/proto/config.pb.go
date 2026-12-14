@@ -1209,13 +1209,15 @@ func (x *APIConfig) GetPinnedGwName() string {
 
 // Configuration to be consumed by api clients.
 type ApiClientConfig struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	CaCertificate       string                 `protobuf:"bytes,1,opt,name=ca_certificate,json=caCertificate,proto3" json:"ca_certificate,omitempty"`
-	ClientCert          string                 `protobuf:"bytes,2,opt,name=client_cert,json=clientCert,proto3" json:"client_cert,omitempty"`
-	ClientPrivateKey    string                 `protobuf:"bytes,3,opt,name=client_private_key,json=clientPrivateKey,proto3" json:"client_private_key,omitempty"`
-	ApiConnectionString string                 `protobuf:"bytes,4,opt,name=api_connection_string,json=apiConnectionString,proto3" json:"api_connection_string,omitempty"`
-	Name                string                 `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
-	PinnedServerName    string                 `protobuf:"bytes,6,opt,name=pinned_server_name,json=pinnedServerName,proto3" json:"pinned_server_name,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaCertificate string                 `protobuf:"bytes,1,opt,name=ca_certificate,json=caCertificate,proto3" json:"ca_certificate,omitempty"`
+	ClientCert    string                 `protobuf:"bytes,2,opt,name=client_cert,json=clientCert,proto3" json:"client_cert,omitempty"`
+	// The fingerprint calculated from client_cert above
+	ClientCertFingerprint string `protobuf:"bytes,8,opt,name=client_cert_fingerprint,json=clientCertFingerprint,proto3" json:"client_cert_fingerprint,omitempty"`
+	ClientPrivateKey      string `protobuf:"bytes,3,opt,name=client_private_key,json=clientPrivateKey,proto3" json:"client_private_key,omitempty"`
+	ApiConnectionString   string `protobuf:"bytes,4,opt,name=api_connection_string,json=apiConnectionString,proto3" json:"api_connection_string,omitempty"`
+	Name                  string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	PinnedServerName      string `protobuf:"bytes,6,opt,name=pinned_server_name,json=pinnedServerName,proto3" json:"pinned_server_name,omitempty"`
 	// This is 4mb by default but you can increase it if you like.
 	MaxGrpcRecvSize uint64 `protobuf:"varint,7,opt,name=max_grpc_recv_size,json=maxGrpcRecvSize,proto3" json:"max_grpc_recv_size,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -1262,6 +1264,13 @@ func (x *ApiClientConfig) GetCaCertificate() string {
 func (x *ApiClientConfig) GetClientCert() string {
 	if x != nil {
 		return x.ClientCert
+	}
+	return ""
+}
+
+func (x *ApiClientConfig) GetClientCertFingerprint() string {
+	if x != nil {
+		return x.ClientCertFingerprint
 	}
 	return ""
 }
@@ -5459,11 +5468,12 @@ const file_config_proto_rawDesc = "" +
 	"\tbind_port\x18\x02 \x01(\rB\x18\xe2\xfc\xe3\xc4\x01\x12\x12\x10Port to bind to.R\bbindPort\x12b\n" +
 	"\vbind_scheme\x18\x03 \x01(\tBA\xe2\xfc\xe3\xc4\x01;\x123A scheme for the listening socket (e.g. tcp, unix).2\x04unixR\n" +
 	"bindScheme\x12\xcc\x01\n" +
-	"\x0epinned_gw_name\x18\x04 \x01(\tB\xa5\x01\xe2\xfc\xe3\xc4\x01\x9e\x01\x12\x9b\x01Gateway certificate will carry this common name. Note that this name is special because it allows auth bypass for internal gateway calls. Default (GRPC_GW)R\fpinnedGwName\"\xf9\x04\n" +
+	"\x0epinned_gw_name\x18\x04 \x01(\tB\xa5\x01\xe2\xfc\xe3\xc4\x01\x9e\x01\x12\x9b\x01Gateway certificate will carry this common name. Note that this name is special because it allows auth bypass for internal gateway calls. Default (GRPC_GW)R\fpinnedGwName\"\xb1\x05\n" +
 	"\x0fApiClientConfig\x12a\n" +
 	"\x0eca_certificate\x18\x01 \x01(\tB:\xe2\xfc\xe3\xc4\x014\x122The CA certificate used to verify API connections.R\rcaCertificate\x12\x97\x01\n" +
 	"\vclient_cert\x18\x02 \x01(\tBv\xe2\xfc\xe3\xc4\x01p\x12nA client certificate that belongs to this client. Generated from the 'velociraptor config api_client' command.R\n" +
-	"clientCert\x12]\n" +
+	"clientCert\x126\n" +
+	"\x17client_cert_fingerprint\x18\b \x01(\tR\x15clientCertFingerprint\x12]\n" +
 	"\x12client_private_key\x18\x03 \x01(\tB/\xe2\xfc\xe3\xc4\x01)\x12'Private key to go with the client_cert.R\x10clientPrivateKey\x12n\n" +
 	"\x15api_connection_string\x18\x04 \x01(\tB:\xe2\xfc\xe3\xc4\x014\x122Location where the api endpoint will be available.R\x13apiConnectionString\x12?\n" +
 	"\x04name\x18\x05 \x01(\tB+\xe2\xfc\xe3\xc4\x01%\x12#The CommonName for this API client.R\x04name\x12,\n" +

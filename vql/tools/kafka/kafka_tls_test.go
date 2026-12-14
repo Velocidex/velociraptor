@@ -20,6 +20,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/twmb/franz-go/pkg/kfake"
+	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 )
 
 // A test CA and a broker certificate it signed, valid for 127.0.0.1
@@ -46,9 +47,8 @@ func newTestPKI(t *testing.T) testPKI {
 	t.Helper()
 	newCA := func(name string) (*x509.Certificate, *ecdsa.PrivateKey, string) {
 		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+
 		tmpl := &x509.Certificate{
 			SerialNumber:          big.NewInt(1),
 			Subject:               pkix.Name{CommonName: name},
@@ -59,9 +59,8 @@ func newTestPKI(t *testing.T) testPKI {
 			KeyUsage:              x509.KeyUsageCertSign,
 		}
 		der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+
 		cert, _ := x509.ParseCertificate(der)
 		return cert, key, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 	}
@@ -71,9 +70,8 @@ func newTestPKI(t *testing.T) testPKI {
 
 	newClient := func(issuer *x509.Certificate, issuerKey *ecdsa.PrivateKey) (string, string) {
 		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+
 		tmpl := &x509.Certificate{
 			SerialNumber: big.NewInt(3),
 			Subject:      pkix.Name{CommonName: "velociraptor"},
@@ -83,13 +81,11 @@ func newTestPKI(t *testing.T) testPKI {
 			ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 		}
 		der, err := x509.CreateCertificate(rand.Reader, tmpl, issuer, &key.PublicKey, issuerKey)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+
 		keyDER, err := x509.MarshalPKCS8PrivateKey(key)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+
 		return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
 			string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
 	}
@@ -97,9 +93,8 @@ func newTestPKI(t *testing.T) testPKI {
 	otherClientCert, otherClientKey := newClient(otherCA, otherKey)
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
+
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(2),
 		Subject:      pkix.Name{CommonName: "localhost"},
@@ -111,9 +106,8 @@ func newTestPKI(t *testing.T) testPKI {
 		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca, &key.PublicKey, caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
+
 	serverCert := tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 	clientCAs := x509.NewCertPool()
 	clientCAs.AddCert(ca)
@@ -145,9 +139,7 @@ func TestTLS(t *testing.T) {
 	c, err := kfake.NewCluster(kfake.NumBrokers(1),
 		kfake.SeedTopics(1, "vr.events"),
 		kfake.TLS(pki.Server))
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	defer c.Close()
 
 	sasl, err := kfake.NewCluster(kfake.NumBrokers(1),
@@ -155,9 +147,7 @@ func TestTLS(t *testing.T) {
 		kfake.TLS(pki.Server),
 		kfake.EnableSASL(),
 		kfake.Superuser("SCRAM-SHA-256", "vr", "s3cret"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	defer sasl.Close()
 
 	for _, tc := range []struct {
@@ -181,9 +171,8 @@ func TestTLS(t *testing.T) {
 SELECT * FROM kafka_upload(
   query={ SELECT * FROM test_rows(count=10) },
   brokers=Brokers, topic="vr.events", timeout=3, `+tc.extra+`)`)
-			if len(rows) == 0 {
-				t.Fatal("no result rows")
-			}
+			assert.Equal(t, len(rows), 0, "no result rows")
+
 			sent, failed := totals(rows)
 			if sent != tc.sent || failed != tc.failed {
 				e, _ := rows[0].Get("Error")
