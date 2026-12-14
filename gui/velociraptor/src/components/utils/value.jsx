@@ -52,13 +52,13 @@ export default class VeloValueRenderer extends React.Component {
 
     // If the cell contains something that looks like a timestamp,
     // format it as such.
-    maybeFormatTime = x => {
-        let parts = x.split(timestamp_regex);
-        return _.map(parts, (x, idx)=>{
-            if (timestamp_regex.test(x)) {
-                return <VeloTimestamp key={idx} iso={x} />;
+    maybeFormatTime = value => {
+        let parts = value.split(timestamp_regex);
+        return _.map(parts, (part, idx)=>{
+            if (timestamp_regex.test(part)) {
+                return <VeloTimestamp key={idx} iso={part} embedded={part !== value} />;
             }
-            return x;
+            return part;
         });
     }
 
