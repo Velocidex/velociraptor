@@ -38,10 +38,23 @@ func EncOptsFromScope(scope vfilter.Scope) *json.EncOpts {
 				cb = func(v interface{}, opts *json.EncOpts) ([]byte, error) {
 					switch t := v.(type) {
 					case time.Time:
+						// The zero value is always encoded as UTC so
+						// we can treat the string
+						// 0001-01-01T00:00:00Z as a literal
+						// representation of the zero value.
+						if t.IsZero() {
+							return t.UTC().MarshalJSON()
+						}
+
 						// Marshal the time in the desired timezone.
 						return t.In(l).MarshalJSON()
 
 					case *time.Time:
+						// The zero value is always encoded as UTC
+						if t.IsZero() {
+							return t.UTC().MarshalJSON()
+						}
+
 						return t.In(l).MarshalJSON()
 
 					}

@@ -64,7 +64,9 @@
     },
     "jest": {
         "verbose": true,
-        "transform": {},
+        "transform": {
+            "^.+\\.jsx$": ["babel-jest", {"presets": ["@babel/preset-react"]}]
+        },
         "extensionsToTreatAsEsm": [
             ".jsx"
         ],

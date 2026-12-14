@@ -108,10 +108,15 @@ class VeloTimestamp extends Component {
     static propTypes = {
         usec: PropTypes.any,
         iso: PropTypes.any,
+        embedded: PropTypes.bool,
     }
 
     render() {
         let value = this.props.iso || this.props.usec;
+        // Go serializes an unset time this way, for example a running process's EndTime.
+        if (!this.props.embedded && value === "0001-01-01T00:00:00Z") {
+            return null;
+        }
         let ts = ToStandardTime(value);
         if (_.isNaN(ts)) {
             return <></>;
