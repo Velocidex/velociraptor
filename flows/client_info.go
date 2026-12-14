@@ -57,9 +57,6 @@ func (self *ClientFlowRunner) maybeProcessClientInfo(
 			update(&old_client_info.Architecture, &client_info.Architecture)
 			update(&old_client_info.Fqdn, &client_info.Fqdn)
 			update(&old_client_info.ClientName, &client_info.ClientName)
-			update(&old_client_info.ClientVersion, &client_info.ClientVersion)
-			update(&old_client_info.BuildUrl, &client_info.BuildUrl)
-			update(&old_client_info.BuildTime, &client_info.BuildTime)
 
 			// Nothing to do ignore the update.
 			if !dirty {
@@ -80,6 +77,17 @@ func (self *ClientFlowRunner) maybeProcessClientInfo(
 
 			return old_client_info, nil
 		})
+	if err != nil {
+		return err
+	}
+
+	// The version goes through UpdateStats so that on a minion a
+	// changed version is also forwarded to the master.
+	err = client_info_manager.UpdateStats(ctx, client_id, &services.Stats{
+		ClientVersion: client_info.ClientVersion,
+		BuildTime:     client_info.BuildTime,
+		BuildUrl:      client_info.BuildUrl,
+	})
 	if err != nil {
 		return err
 	}

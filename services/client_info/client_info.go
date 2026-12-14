@@ -149,6 +149,20 @@ func (self *ClientInfoManager) UpdateStats(
 				changed = true
 			}
 
+			// The version only changes when the client is
+			// upgraded, so this is rarely sent to the master.
+			if stats.ClientVersion != "" &&
+				(stats.ClientVersion != record.ClientVersion ||
+					stats.BuildTime != record.BuildTime ||
+					stats.BuildUrl != record.BuildUrl) {
+				self.mutation_manager.AddClientVersion(client_id,
+					stats.ClientVersion, stats.BuildTime, stats.BuildUrl)
+				record.ClientVersion = stats.ClientVersion
+				record.BuildTime = stats.BuildTime
+				record.BuildUrl = stats.BuildUrl
+				changed = true
+			}
+
 			if !changed {
 				return nil, nil
 			}
@@ -544,6 +558,37 @@ func (self *ClientInfoManager) ProcessPing(
 					return client_info, nil
 				})
 
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	client_versions, pres := getDict(mutation, "ClientVersion")
+	if pres {
+		for _, client_id := range client_versions.Keys() {
+			value, pres := getDict(client_versions, client_id)
+			if !pres {
+				continue
+			}
+			version, _ := value.GetString("ClientVersion")
+			build_time, _ := value.GetString("BuildTime")
+			build_url, _ := value.GetString("BuildUrl")
+
+			err := self.storage.Modify(ctx, self.config_obj, client_id,
+				func(client_info *services.ClientInfo) (*services.ClientInfo, error) {
+					// The master may not know a newly enrolled
+					// client yet. Skip it rather than dropping the
+					// rest of the mutation.
+					if client_info == nil {
+						return nil, nil
+					}
+
+					client_info.ClientVersion = version
+					client_info.BuildTime = build_time
+					client_info.BuildUrl = build_url
+					return client_info, nil
+				})
 			if err != nil {
 				return err
 			}
