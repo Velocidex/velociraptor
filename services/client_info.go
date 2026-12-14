@@ -49,6 +49,12 @@ type Stats struct {
 	LastHuntTimestamp     uint64 `json:"LastHuntTimestamp,omitempty"`
 	LastEventTableVersion uint64 `json:"LastEventTableVersion,omitempty"`
 	IpAddress             string `json:"IpAddress,omitempty"`
+
+	// The client binary's version. Minions only forward these to
+	// the master when they change.
+	ClientVersion string `json:"ClientVersion,omitempty"`
+	BuildTime     string `json:"BuildTime,omitempty"`
+	BuildUrl      string `json:"BuildUrl,omitempty"`
 }
 
 func GetClientInfoManager(config_obj *config_proto.Config) (ClientInfoManager, error) {
