@@ -313,7 +313,7 @@ func (self ScheduleHuntFunction) Info(scope vfilter.Scope, type_map *vfilter.Typ
 		Name:     "hunt",
 		Doc:      "Launch an artifact collection against a client.",
 		ArgType:  type_map.AddType(scope, &ScheduleHuntFunctionArg{}),
-		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.START_HUNT, acls.ORG_ADMIN).Build(),
+		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.START_HUNT).Build(),
 		Version:  4,
 	}
 }
