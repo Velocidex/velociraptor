@@ -73,7 +73,13 @@ and `hunt()` functions, so a user that has `any_query` together with
 
 `get_hunt_results` returns a hunt's first 100 rows from all clients,
 which is all the API gives. For more, page through `get_hunt_flows`
-and read each client's rows with `get_results`.
+and read each client's rows with `get_results`; with the query tier
+enabled, the model is pointed at `run_vql` and `hunt_results()`
+instead.
+
+`find_clients`, `list_collections` and `list_hunts` page with
+`start_row`: each reply gives the total and, while there is more,
+`next_start_row`.
 
 Collections and hunts a model starts are limited by `--collect_max_rows`,
 `--collect_max_upload`, `--collect_timeout` and `--collect_cpu_limit`.

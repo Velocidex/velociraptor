@@ -462,12 +462,30 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 10)
 	assert.Contains(t, out.Note, "first 100 rows only")
+	assert.Contains(t, out.Note, "get_hunt_flows")
+	assert.NotContains(t, out.Note, "run_vql")
 
 	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
 		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 50)
 	assert.Equal(t, uint64(50), out.NextStartRow)
+}
+
+// With the query tier, the model can read all of a hunt's rows.
+func TestHuntResultsPointsAtRunVQL(t *testing.T) {
+	api := newHuntFake()
+	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	s := newHuntServer(api)
+	s.opts.Tiers = map[string]bool{TierQuery: true}
+
+	out, err := s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation",
+		StartRow: 90, Rows: 20})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "first 100 rows only")
+	assert.Contains(t, out.Note, `run_vql with SELECT * FROM hunt_results(hunt_id="H.RUNNING", `+
+		`artifact="Generic.Client.Info/BasicInformation")`)
 }
 
 func TestHuntResultsUnknownSetListsTheRightOnes(t *testing.T) {

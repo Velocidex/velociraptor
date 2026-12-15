@@ -500,8 +500,17 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 
 	switch {
 	case len(all) >= huntResultsCap && out.NextStartRow == 0:
-		out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, page through "+
-			"get_hunt_flows and read each client with get_results.", huntResultsCap)
+		if self.opts.Tiers[TierQuery] {
+			// The API stops at 100 rows (api/hunts.go); hunt_results()
+			// has no such limit.
+			out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, use run_vql with "+
+				"SELECT * FROM hunt_results(hunt_id=%q, artifact=%q), filtered with WHERE "+
+				"(run_vql returns one page of rows), or page through get_hunt_flows and read "+
+				"each client with get_results.", huntResultsCap, in.HuntID, in.Artifact)
+		} else {
+			out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, page through "+
+				"get_hunt_flows and read each client with get_results.", huntResultsCap)
+		}
 	case len(all) == 0:
 		known := false
 		for _, s := range sources {

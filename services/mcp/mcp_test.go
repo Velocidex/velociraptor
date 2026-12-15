@@ -430,8 +430,11 @@ func TestCollectSendsLimitsAndParameters(t *testing.T) {
 
 func (self *fakeAPI) ListClients(ctx context.Context, in *api_proto.SearchClientsRequest,
 	opts ...grpc.CallOption) (*api_proto.SearchClientsResponse, error) {
+	if in.Offset != 0 {
+		panic("find_clients must slice pages itself: the index search's offset is off by one")
+	}
 	out := &api_proto.SearchClientsResponse{Total: 100}
-	for i := 0; i < int(in.Limit); i++ {
+	for i := 0; i < int(in.Limit) && i < 100; i++ {
 		out.Items = append(out.Items, &api_proto.ApiClient{
 			ClientId: fmt.Sprintf("C.%016d", i),
 			Labels:   []string{strings.Repeat("label", 60)},
@@ -548,6 +551,104 @@ func TestEveryListStaysUnderTheCap(t *testing.T) {
 	if jsonSize(clients) > limit || clients.Note == "" || len(clients.Clients) == 0 {
 		t.Errorf("find_clients: %d bytes, %d shown", jsonSize(clients), len(clients.Clients))
 	}
+}
+
+func TestGetArtifactShowsImpliedPermissions(t *testing.T) {
+	api := newFake()
+	api.artifacts["Custom.Tool"] = &artifacts_proto.Artifact{Name: "Custom.Tool",
+		RequiredPermissions: []string{"MACHINE_STATE"},
+		ImpliedPermissions:  []string{"EXECVE"}}
+	s := newTestServer(api)
+	out, err := s.getArtifact(context.Background(), ArtifactIn{Name: "Custom.Tool"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"MACHINE_STATE"}, out.RequiredPermissions)
+	assert.Equal(t, []string{"EXECVE"}, out.ImpliedPermissions)
+}
+
+func TestFindClientsPages(t *testing.T) {
+	s := newTestServer(newFake())
+	ctx := context.Background()
+
+	out, err := s.findClients(ctx, FindClientsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(100), out.Total)
+	require.Len(t, out.Clients, 5)
+	assert.Equal(t, uint64(5), out.NextStartRow)
+
+	out, err = s.findClients(ctx, FindClientsIn{Limit: 5, StartRow: out.NextStartRow})
+	require.NoError(t, err)
+	assert.Equal(t, fmt.Sprintf("C.%016d", 5), out.Clients[0].ClientID)
+
+	// The last page has no next_start_row.
+	out, err = s.findClients(ctx, FindClientsIn{Limit: 20, StartRow: 90})
+	require.NoError(t, err)
+	assert.Len(t, out.Clients, 10)
+	assert.Zero(t, out.NextStartRow)
+	assert.Empty(t, out.Note)
+
+	out, err = s.findClients(ctx, FindClientsIn{StartRow: 150})
+	require.NoError(t, err)
+	assert.Empty(t, out.Clients)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "start_row 150 is past the last client: there are 100")
+
+	_, err = s.findClients(ctx, FindClientsIn{StartRow: 9990, Limit: 20})
+	require.ErrorContains(t, err, "first 10000 clients only")
+}
+
+// The server's index search can send one client more than asked for.
+type extraClientAPI struct{ *fakeAPI }
+
+func (self extraClientAPI) ListClients(ctx context.Context, in *api_proto.SearchClientsRequest,
+	opts ...grpc.CallOption) (*api_proto.SearchClientsResponse, error) {
+	in.Limit++
+	return self.fakeAPI.ListClients(ctx, in, opts...)
+}
+
+func TestFindClientsKeepsToTheLimit(t *testing.T) {
+	api := extraClientAPI{newFake()}
+	s := &Server{get_api: func() api_proto.APIClient { return api }, opts: Options{}.withDefaults()}
+	out, err := s.findClients(context.Background(), FindClientsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Len(t, out.Clients, 5)
+	assert.Equal(t, uint64(5), out.NextStartRow)
+}
+
+func TestListCollectionsPages(t *testing.T) {
+	page := func(start, n int) *api_proto.GetTableResponse {
+		resp := &api_proto.GetTableResponse{Columns: []string{"FlowId", "State", "_Flow"}, TotalRows: 30}
+		for i := start; i < start+n; i++ {
+			resp.Rows = append(resp.Rows, flowRow(fmt.Sprintf("F.%d", i), "FINISHED", ""))
+		}
+		return resp
+	}
+	s := newTestServer(newFake())
+	ctx := context.Background()
+
+	flowsTable = page(0, 20)
+	out, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, int64(30), out.Total)
+	assert.Len(t, out.Collections, 20)
+	assert.Equal(t, uint64(20), out.NextStartRow)
+
+	flowsTable = page(20, 10)
+	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 20})
+	require.NoError(t, err)
+	assert.Len(t, out.Collections, 10)
+	assert.Zero(t, out.NextStartRow)
+
+	flowsTable = page(0, 0)
+	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 40})
+	require.NoError(t, err)
+	assert.Empty(t, out.Collections)
+	assert.Contains(t, out.Note, "start_row 40 is past the last collection: there are 30")
+
+	// The real server reports no total past the end.
+	flowsTable = &api_proto.GetTableResponse{}
+	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 500})
+	require.NoError(t, err)
+	assert.Equal(t, "start_row 500 is past the last collection.", out.Note)
 }
 
 func TestGetArtifactClipsHugeFields(t *testing.T) {

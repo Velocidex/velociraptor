@@ -452,7 +452,7 @@
    "readOnlyHint": true,
    "title": "Find clients"
   },
-  "description": "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen.",
+  "description": "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen. Page through them with start_row and next_start_row.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -463,6 +463,11 @@
     "query": {
      "description": "Search, as in the GUI search box: a hostname, a client ID, label:\u003cname\u003e, host:\u003cname\u003e, or all. Defaults to all.",
      "type": "string"
+    },
+    "start_row": {
+     "description": "First client to return (default 0). Use next_start_row from the previous page.",
+     "minimum": 0,
+     "type": "integer"
     }
    },
    "type": "object"
@@ -525,6 +530,10 @@
       "array"
      ]
     },
+    "next_start_row": {
+     "minimum": 0,
+     "type": "integer"
+    },
     "note": {
      "type": "string"
     },
@@ -546,7 +555,7 @@
    "readOnlyHint": true,
    "title": "Get artifact"
   },
-  "description": "One artifact's description, parameters (with defaults), sources and required permissions. Read this before collecting an artifact.",
+  "description": "One artifact's description, parameters (with defaults), sources, required permissions, and implied permissions (what it can do on a client beyond its collector's own permissions, such as EXECVE). Read this before collecting an artifact.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -569,6 +578,15 @@
     },
     "description": {
      "type": "string"
+    },
+    "implied_permissions": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
     },
     "name": {
      "type": "string"
@@ -1309,7 +1327,7 @@
    "readOnlyHint": true,
    "title": "List collections"
   },
-  "description": "Recent collections (flows) on a client, newest first, with their artifacts and state.",
+  "description": "Collections (flows) on a client, newest first, with their artifacts and state. Page through them with start_row and next_start_row.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -1319,6 +1337,11 @@
     },
     "limit": {
      "description": "Maximum number of collections to return, newest first (default 20, at most 100).",
+     "type": "integer"
+    },
+    "start_row": {
+     "description": "First collection to return (default 0). Use next_start_row from the previous page.",
+     "minimum": 0,
      "type": "integer"
     }
    },
@@ -1411,6 +1434,10 @@
       "null",
       "array"
      ]
+    },
+    "next_start_row": {
+     "minimum": 0,
+     "type": "integer"
     },
     "note": {
      "type": "string"

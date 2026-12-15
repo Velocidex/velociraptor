@@ -36,8 +36,9 @@ import (
 // ------------------------------------------------------------ Inputs
 
 type FindClientsIn struct {
-	Query string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a hostname, a client ID, label:<name>, host:<name>, or all. Defaults to all."`
-	Limit int    `json:"limit,omitempty" jsonschema:"Maximum number of clients to return (default 20, at most 100)."`
+	Query    string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a hostname, a client ID, label:<name>, host:<name>, or all. Defaults to all."`
+	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of clients to return (default 20, at most 100)."`
+	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First client to return (default 0). Use next_start_row from the previous page."`
 }
 
 type ClientIn struct {
@@ -57,6 +58,7 @@ type ArtifactIn struct {
 type ListCollectionsIn struct {
 	ClientID string `json:"client_id" jsonschema:"The client ID."`
 	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of collections to return, newest first (default 20, at most 100)."`
+	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First collection to return (default 0). Use next_start_row from the previous page."`
 }
 
 type CollectionIn struct {
@@ -90,9 +92,10 @@ type ClientSummary struct {
 }
 
 type FindClientsOut struct {
-	Total   uint64          `json:"total"`
-	Clients []ClientSummary `json:"clients"`
-	Note    string          `json:"note,omitempty"`
+	Total        uint64          `json:"total"`
+	Clients      []ClientSummary `json:"clients"`
+	NextStartRow uint64          `json:"next_start_row,omitempty"`
+	Note         string          `json:"note,omitempty"`
 }
 
 type ArtifactSummary struct {
@@ -126,15 +129,17 @@ type ArtifactOut struct {
 	Author              string              `json:"author,omitempty"`
 	Precondition        string              `json:"precondition,omitempty"`
 	RequiredPermissions []string            `json:"required_permissions,omitempty"`
+	ImpliedPermissions  []string            `json:"implied_permissions,omitempty"`
 	Parameters          []ArtifactParam     `json:"parameters,omitempty"`
 	Sources             []ArtifactSourceOut `json:"sources,omitempty"`
 	Note                string              `json:"note,omitempty"`
 }
 
 type ListCollectionsOut struct {
-	Total       int64           `json:"total"`
-	Collections []CollectionOut `json:"collections"`
-	Note        string          `json:"note,omitempty"`
+	Total        int64           `json:"total"`
+	Collections  []CollectionOut `json:"collections"`
+	NextStartRow uint64          `json:"next_start_row,omitempty"`
+	Note         string          `json:"note,omitempty"`
 }
 
 type CollectionOut struct {
@@ -170,7 +175,7 @@ type ResultsOut struct {
 func (self *Server) addReadTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "find_clients",
-		Description: "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen.",
+		Description: "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen. Page through them with start_row and next_start_row.",
 		Annotations: readOnly("Find clients"),
 	}, wrap(self, "find_clients", self.findClients))
 
@@ -188,13 +193,13 @@ func (self *Server) addReadTools(server *sdk.Server) {
 
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "get_artifact",
-		Description: "One artifact's description, parameters (with defaults), sources and required permissions. Read this before collecting an artifact.",
+		Description: "One artifact's description, parameters (with defaults), sources, required permissions, and implied permissions (what it can do on a client beyond its collector's own permissions, such as EXECVE). Read this before collecting an artifact.",
 		Annotations: readOnly("Get artifact"),
 	}, wrap(self, "get_artifact", self.getArtifact))
 
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "list_collections",
-		Description: "Recent collections (flows) on a client, newest first, with their artifacts and state.",
+		Description: "Collections (flows) on a client, newest first, with their artifacts and state. Page through them with start_row and next_start_row.",
 		Annotations: readOnly("List collections"),
 	}, wrap(self, "list_collections", self.listCollections))
 
@@ -289,15 +294,31 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	if query == "" {
 		query = "all"
 	}
+	limit := uint64(clamp(in.Limit, 20, 100))
+	if in.StartRow+limit > maxClientScan {
+		return FindClientsOut{}, fmt.Errorf(
+			"find_clients pages through the first %d clients only; narrow the search, "+
+				"for example with label:<name> or host:<name>", maxClientScan)
+	}
+	// Ask for every client up to the end of this page and slice it
+	// here: the index search skips one client too few for an offset
+	// and can send one more than the limit, and a bare hostname
+	// combines two searches that each apply the offset.
 	resp, err := self.api().ListClients(ctx, &api_proto.SearchClientsRequest{
 		Query: query,
-		Limit: uint64(clamp(in.Limit, 20, 100)),
+		Limit: in.StartRow + limit,
 	})
 	if err != nil {
 		return FindClientsOut{}, err
 	}
+	items := resp.GetItems()
+	if in.StartRow >= uint64(len(items)) {
+		items = nil
+	} else {
+		items = items[in.StartRow:min(uint64(len(items)), in.StartRow+limit)]
+	}
 	out := FindClientsOut{Total: resp.GetTotal(), Clients: []ClientSummary{}}
-	for _, c := range resp.GetItems() {
+	for _, c := range items {
 		out.Clients = append(out.Clients, summarizeClient(c))
 	}
 	shown, cut := fitList(out.Clients, self.opts.MaxReplyBytes, func(c []ClientSummary) int {
@@ -307,7 +328,30 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 		out.Clients = shown
 		out.Note = cutNote(len(shown), out.Total, "clients")
 	}
+	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Clients),
+		int64(out.Total), out.Note, "client")
 	return out, nil
+}
+
+// find_clients reads every client up to the end of the page it
+// returns, so it stops this deep.
+const maxClientScan = 10000
+
+// nextPage is the paging every list follows: next_start_row while
+// rows are left, and a note for a start_row past the end.
+func nextPage(start uint64, shown int, total int64, note, what string) (uint64, string) {
+	next := uint64(0)
+	if n := start + uint64(shown); int64(n) < total {
+		next = n
+	}
+	if shown == 0 && start > 0 {
+		note = fmt.Sprintf("start_row %d is past the last %s.", start, what)
+		// Past the end, some tables report no total at all.
+		if total > 0 {
+			note = fmt.Sprintf("start_row %d is past the last %s: there are %d.", start, what, total)
+		}
+	}
+	return next, note
 }
 
 func (self *Server) getClient(ctx context.Context, in ClientIn) (
@@ -415,6 +459,7 @@ func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
 		Author:              a.GetAuthor(),
 		Precondition:        a.GetPrecondition(),
 		RequiredPermissions: a.GetRequiredPermissions(),
+		ImpliedPermissions:  a.GetImpliedPermissions(),
 	}
 	for _, p := range a.GetParameters() {
 		// Hidden parameters are internal to the artifact.
@@ -492,18 +537,27 @@ func tableRows(resp *api_proto.GetTableResponse) []map[string]any {
 
 func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	ListCollectionsOut, error) {
+	limit := uint64(clamp(in.Limit, 20, 100))
 	resp, err := self.api().GetClientFlows(ctx, &api_proto.GetTableRequest{
 		ClientId: in.ClientID,
-		Rows:     uint64(clamp(in.Limit, 20, 100)),
+		StartRow: in.StartRow,
+		Rows:     limit,
 	})
 	if err != nil {
+		return ListCollectionsOut{}, err
+	}
+	if err := tableError(resp); err != nil {
 		return ListCollectionsOut{}, err
 	}
 	out := ListCollectionsOut{
 		Total:       resp.GetTotalRows(),
 		Collections: []CollectionOut{},
 	}
-	for _, r := range resp.GetRows() {
+	rows := resp.GetRows()
+	if uint64(len(rows)) > limit {
+		rows = rows[:limit]
+	}
+	for _, r := range rows {
 		out.Collections = append(out.Collections,
 			collectionFromRow(in.ClientID, resp.GetColumns(), r.GetJson()))
 	}
@@ -528,6 +582,8 @@ func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 		}
 		out.Note = strings.TrimSpace(out.Note + " " + note + ".")
 	}
+	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Collections),
+		out.Total, out.Note, "collection")
 	return out, nil
 }
 
