@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 )
@@ -25,6 +26,12 @@ type fakeHunts struct {
 	estimateErr error
 	results     *api_proto.GetTableResponse
 	flows       *api_proto.GetTableResponse
+
+	// order is the hunt index, newest first, as GetHuntTable pages
+	// through it. It can name hunts missing from hunts, like an index
+	// that lags behind the dispatcher.
+	order     []string
+	huntTable *api_proto.GetTableResponse
 }
 
 func newHuntFake() *fakeHunts {
@@ -45,6 +52,7 @@ func newHuntFake() *fakeHunts {
 			"H.STOPPED": {HuntId: "H.STOPPED", State: api_proto.Hunt_STOPPED},
 		},
 		estimate: 42,
+		order:    []string{"H.PAUSED", "H.RUNNING", "H.STOPPED"},
 	}
 }
 
@@ -56,11 +64,23 @@ func (self *fakeHunts) GetHunt(ctx context.Context, in *api_proto.GetHuntRequest
 	return nil, fmt.Errorf("hunt not found")
 }
 
-func (self *fakeHunts) ListHunts(ctx context.Context, in *api_proto.ListHuntsRequest,
-	opts ...grpc.CallOption) (*api_proto.ListHuntsResponse, error) {
-	out := &api_proto.ListHuntsResponse{Total: int64(len(self.hunts))}
-	for _, id := range []string{"H.PAUSED", "H.RUNNING", "H.STOPPED"} {
-		out.Items = append(out.Items, self.hunts[id])
+// GetHuntTable pages through order like the real hunt table: the
+// GUI's columns, only HuntId filled in, and the real total.
+func (self *fakeHunts) GetHuntTable(ctx context.Context, in *api_proto.GetTableRequest,
+	opts ...grpc.CallOption) (*api_proto.GetTableResponse, error) {
+	if self.huntTable != nil {
+		return self.huntTable, nil
+	}
+	out := &api_proto.GetTableResponse{
+		Columns: []string{"State", "Tags", "HuntId", "Description",
+			"Created", "Started", "Expires", "Scheduled", "Creator"},
+		TotalRows: int64(len(self.order)),
+	}
+	for i := in.StartRow; i < uint64(len(self.order)) &&
+		uint64(len(out.Rows)) < in.Rows; i++ {
+		data, _ := json.Marshal([]any{
+			"", nil, self.order[i], "", 0, 0, 0, 0, ""})
+		out.Rows = append(out.Rows, &api_proto.Row{Json: string(data)})
 	}
 	return out, nil
 }
@@ -76,9 +96,9 @@ func (self *fakeHunts) EstimateHunt(ctx context.Context, in *api_proto.HuntEstim
 func (self *fakeHunts) CreateHunt(ctx context.Context, in *api_proto.Hunt,
 	opts ...grpc.CallOption) (*api_proto.StartFlowResponse, error) {
 	self.created = append(self.created, in)
-	h := *in
+	h := proto.Clone(in).(*api_proto.Hunt)
 	h.HuntId = "H.NEW"
-	self.hunts["H.NEW"] = &h
+	self.hunts["H.NEW"] = h
 	return &api_proto.StartFlowResponse{FlowId: "H.NEW"}, nil
 }
 
@@ -361,6 +381,66 @@ func TestListHunts(t *testing.T) {
 	require.Len(t, out.Hunts, 3)
 	assert.Equal(t, "paused", out.Hunts[0].State)
 	assert.Equal(t, uint64(4), out.Hunts[1].ClientsScheduled)
+	assert.Equal(t, int64(3), out.Total)
+	assert.Zero(t, out.NextStartRow)
+	assert.Empty(t, out.Note)
+}
+
+func TestListHuntsPages(t *testing.T) {
+	api := newHuntFake()
+	for i := 0; i < 30; i++ {
+		id := fmt.Sprintf("H.MANY%02d", i)
+		api.hunts[id] = &api_proto.Hunt{HuntId: id, State: api_proto.Hunt_STOPPED}
+		api.order = append(api.order, id)
+	}
+	s := newHuntServer(api)
+
+	out, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.NoError(t, err)
+	require.Len(t, out.Hunts, 20)
+	assert.Equal(t, int64(33), out.Total)
+	assert.Equal(t, uint64(20), out.NextStartRow)
+	assert.Equal(t, "H.PAUSED", out.Hunts[0].HuntID)
+
+	out, err = s.listHunts(context.Background(), ListHuntsIn{StartRow: 20})
+	require.NoError(t, err)
+	require.Len(t, out.Hunts, 13)
+	assert.Equal(t, "H.MANY17", out.Hunts[0].HuntID)
+	assert.Zero(t, out.NextStartRow)
+}
+
+func TestListHuntsSkipsVanishedHunts(t *testing.T) {
+	api := newHuntFake()
+	api.order = []string{"H.PAUSED", "H.GONE", "H.RUNNING"}
+	s := newHuntServer(api)
+
+	out, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.NoError(t, err)
+	require.Len(t, out.Hunts, 2)
+	assert.Equal(t, "H.PAUSED", out.Hunts[0].HuntID)
+	assert.Equal(t, "H.RUNNING", out.Hunts[1].HuntID)
+}
+
+func TestListHuntsPastTheEnd(t *testing.T) {
+	s := newHuntServer(newHuntFake())
+	out, err := s.listHunts(context.Background(), ListHuntsIn{StartRow: 10})
+	require.NoError(t, err)
+	assert.Empty(t, out.Hunts)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "past the last hunt")
+}
+
+func TestListHuntsSurfacesBackendErrors(t *testing.T) {
+	api := newHuntFake()
+	api.huntTable = &api_proto.GetTableResponse{
+		Error: &api_proto.Error{
+			Code: api_proto.ErrorCode_ERROR,
+			Str:  "hunt index unreadable",
+		},
+	}
+	s := newHuntServer(api)
+	_, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.ErrorContains(t, err, "hunt index unreadable")
 }
 
 func TestGetHuntUnknownIsAnError(t *testing.T) {

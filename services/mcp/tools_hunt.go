@@ -41,7 +41,8 @@ const huntTag = "mcp"
 // ------------------------------------------------------------- Inputs
 
 type ListHuntsIn struct {
-	Limit int `json:"limit,omitempty" jsonschema:"Maximum number of hunts to return, newest first (default 20, at most 100)."`
+	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of hunts to return, newest first (default 20, at most 100)."`
+	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First hunt to return (default 0). Use next_start_row from the previous page."`
 }
 
 type HuntIn struct {
@@ -104,9 +105,10 @@ type HuntOut struct {
 }
 
 type ListHuntsOut struct {
-	Total int64         `json:"total"`
-	Hunts []HuntSummary `json:"hunts"`
-	Note  string        `json:"note,omitempty"`
+	Total        int64         `json:"total"`
+	Hunts        []HuntSummary `json:"hunts"`
+	NextStartRow uint64        `json:"next_start_row,omitempty"`
+	Note         string        `json:"note,omitempty"`
 }
 
 type CreateHuntOut struct {
@@ -121,7 +123,7 @@ type CreateHuntOut struct {
 func (self *Server) addHuntReadTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "list_hunts",
-		Description: "Recent hunts, newest first, with their state, artifacts and how many clients have run them.",
+		Description: "Hunts, newest first, with their state, artifacts and how many clients have run them. Archived hunts are left out. Page through them with start_row and next_start_row.",
 		Annotations: readOnly("List hunts"),
 	}, wrap(self, "list_hunts", self.listHunts))
 
@@ -312,22 +314,60 @@ func (self *Server) estimate(ctx context.Context, c *api_proto.HuntCondition) (
 
 func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 	ListHuntsOut, error) {
-	resp, err := self.api().ListHunts(ctx, &api_proto.ListHuntsRequest{
-		Count: uint64(clamp(in.Limit, 20, 100)),
+	// GetHuntTable is what the GUI's hunt list uses: it pages through
+	// the hunt index (newest first, archived hunts left out) and
+	// reports the real total. Its rows only carry a few columns, so
+	// each hunt's details come from GetHunt, which reads the hunt
+	// dispatcher's in-memory copy.
+	resp, err := self.api().GetHuntTable(ctx, &api_proto.GetTableRequest{
+		StartRow: in.StartRow,
+		Rows:     uint64(clamp(in.Limit, 20, 100)),
 	})
 	if err != nil {
 		return ListHuntsOut{}, err
 	}
-	out := ListHuntsOut{Total: resp.GetTotal(), Hunts: []HuntSummary{}}
-	for _, h := range resp.GetItems() {
+	if err := tableError(resp); err != nil {
+		return ListHuntsOut{}, err
+	}
+
+	out := ListHuntsOut{Total: resp.GetTotalRows(), Hunts: []HuntSummary{}}
+	rows := tableRows(resp)
+	for _, row := range rows {
+		hunt_id, _ := row["HuntId"].(string)
+		if hunt_id == "" {
+			continue
+		}
+		h, err := self.api().GetHunt(ctx, &api_proto.GetHuntRequest{
+			HuntId: hunt_id,
+		})
+		if err != nil {
+			if ctx.Err() != nil {
+				return ListHuntsOut{}, ctx.Err()
+			}
+			// The hunt went away between the two calls, for example
+			// it was archived: leave it out.
+			continue
+		}
+		if h.GetHuntId() == "" {
+			continue
+		}
 		out.Hunts = append(out.Hunts, summarizeHunt(h))
 	}
+
+	next := in.StartRow + uint64(len(rows))
 	shown, cut := fitList(out.Hunts, self.opts.MaxReplyBytes, func(h []HuntSummary) int {
 		return jsonSize(ListHuntsOut{Total: out.Total, Hunts: h}) + 200
 	})
 	if cut {
 		out.Hunts = shown
 		out.Note = cutNote(len(shown), out.Total, "hunts")
+		next = in.StartRow + uint64(len(shown))
+	}
+	if int64(next) < out.Total {
+		out.NextStartRow = next
+	}
+	if len(rows) == 0 && in.StartRow > 0 {
+		out.Note = fmt.Sprintf("start_row %d is past the last hunt.", in.StartRow)
 	}
 	return out, nil
 }

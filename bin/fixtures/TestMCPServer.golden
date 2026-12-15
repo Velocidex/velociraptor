@@ -1015,12 +1015,17 @@ Test Case 3 List tools (read tier):
      "readOnlyHint": true,
      "title": "List hunts"
     },
-    "description": "Recent hunts, newest first, with their state, artifacts and how many clients have run them.",
+    "description": "Hunts, newest first, with their state, artifacts and how many clients have run them. Archived hunts are left out. Page through them with start_row and next_start_row.",
     "inputSchema": {
      "additionalProperties": false,
      "properties": {
       "limit": {
        "description": "Maximum number of hunts to return, newest first (default 20, at most 100).",
+       "type": "integer"
+      },
+      "start_row": {
+       "description": "First hunt to return (default 0). Use next_start_row from the previous page.",
+       "minimum": 0,
        "type": "integer"
       }
      },
@@ -1115,6 +1120,10 @@ Test Case 3 List tools (read tier):
         "null",
         "array"
        ]
+      },
+      "next_start_row": {
+       "minimum": 0,
+       "type": "integer"
       },
       "note": {
        "type": "string"
