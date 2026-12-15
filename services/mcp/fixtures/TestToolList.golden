@@ -11,7 +11,7 @@
    "additionalProperties": false,
    "properties": {
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for a server artifact collection.",
      "type": "string"
     },
     "flow_id": {
@@ -144,6 +144,131 @@
    "type": "object"
   },
   "name": "collect_artifact",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "collection": {
+     "additionalProperties": false,
+     "properties": {
+      "artifacts": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "artifacts_with_results": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "client_id": {
+       "type": "string"
+      },
+      "created": {
+       "type": "string"
+      },
+      "creator": {
+       "type": "string"
+      },
+      "execution_ms": {
+       "type": "integer"
+      },
+      "flow_id": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "state": {
+       "type": "string"
+      },
+      "status": {
+       "type": "string"
+      },
+      "total_logs": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "total_rows": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "total_uploaded_bytes": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "total_uploaded_files": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "client_id",
+      "flow_id",
+      "state",
+      "artifacts",
+      "artifacts_with_results",
+      "total_rows",
+      "total_uploaded_files",
+      "total_uploaded_bytes",
+      "total_logs"
+     ],
+     "type": "object"
+    },
+    "limits": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "collection",
+    "limits"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "readOnlyHint": false,
+   "title": "Collect server artifact"
+  },
+  "description": "Run one server artifact on the Velociraptor server, with optional parameters, as a stored collection (as the GUI's Server Artifacts screen does). Returns the flow ID at once (or after wait_seconds); follow it with get_collection and read its rows with get_results, both with client_id server. It runs with this connection's permissions: the server checks COLLECT_SERVER and the artifact's required permissions. Some server artifacts change the server, for example deleting clients or flows: read the artifact with get_artifact first, and run one that changes anything only when the user asks for it. Row, upload, time and CPU limits are set by the operator.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "artifact": {
+     "description": "The server artifact's full name, for example Server.Utils.ListUsers (list_artifacts with type server).",
+     "type": "string"
+    },
+    "parameters": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Artifact parameters by name (see get_artifact). Omit to use the defaults.",
+     "type": "object"
+    },
+    "wait_seconds": {
+     "description": "Wait up to this many seconds (at most 30) for the collection to finish before returning. 0 returns at once.",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "artifact"
+   ],
+   "type": "object"
+  },
+  "name": "collect_server_artifact",
   "outputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -751,7 +876,7 @@
    "additionalProperties": false,
    "properties": {
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for a server artifact collection.",
      "type": "string"
     },
     "flow_id": {
@@ -1169,7 +1294,7 @@
      "type": "string"
     },
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for a server artifact collection.",
      "type": "string"
     },
     "columns": {
@@ -1332,7 +1457,7 @@
    "additionalProperties": false,
    "properties": {
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for server artifact collections.",
      "type": "string"
     },
     "limit": {

@@ -48,6 +48,7 @@ const (
 	TierCollect = "collect"
 	TierHunt    = "hunt"
 	TierQuery   = "query"
+	TierServer  = "server"
 )
 
 // Options configures the server. Zero values fall back to the
@@ -149,6 +150,10 @@ enabled) makes a paused hunt; it runs only after %s Follow it with get_hunt, see
 collection with get_hunt_flows, and read rows with get_hunt_results
 or, for one client, get_results.
 
+Server artifacts work on the Velociraptor server's own data.
+collect_server_artifact (when enabled) runs one on the server; follow
+it with get_collection and get_results, using client_id server.
+
 Check any VQL you write with validate_vql. run_vql (when enabled)
 runs VQL on the server like a notebook cell; it validates first and
 returns at most one page of rows, so filter in the query itself.
@@ -212,6 +217,9 @@ func newServer(get_api func() api_proto.APIClient, opts Options) *sdk.Server {
 	}
 	if self.opts.Tiers[TierQuery] {
 		self.addQueryTools(server)
+	}
+	if self.opts.Tiers[TierServer] {
+		self.addServerTools(server)
 	}
 	return server
 }

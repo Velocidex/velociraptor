@@ -56,18 +56,18 @@ type ArtifactIn struct {
 }
 
 type ListCollectionsIn struct {
-	ClientID string `json:"client_id" jsonschema:"The client ID."`
+	ClientID string `json:"client_id" jsonschema:"The client ID, or server for server artifact collections."`
 	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of collections to return, newest first (default 20, at most 100)."`
 	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First collection to return (default 0). Use next_start_row from the previous page."`
 }
 
 type CollectionIn struct {
-	ClientID string `json:"client_id" jsonschema:"The client ID."`
+	ClientID string `json:"client_id" jsonschema:"The client ID, or server for a server artifact collection."`
 	FlowID   string `json:"flow_id" jsonschema:"The collection's flow ID, for example F.CTQ3JDQ1L2UHE."`
 }
 
 type ResultsIn struct {
-	ClientID string   `json:"client_id" jsonschema:"The client ID."`
+	ClientID string   `json:"client_id" jsonschema:"The client ID, or server for a server artifact collection."`
 	FlowID   string   `json:"flow_id" jsonschema:"The collection's flow ID."`
 	Artifact string   `json:"artifact" jsonschema:"Which result set to read: an entry of artifacts_with_results from get_collection, for example Windows.System.Pslist or Generic.Client.Info/BasicInformation."`
 	StartRow uint64   `json:"start_row,omitempty" jsonschema:"First row to return (default 0). Use next_start_row from the previous page."`
@@ -659,7 +659,7 @@ func flowState(s flows_proto.ArtifactCollectorContext_State,
 	client_id string, inflight_time uint64) string {
 	switch s {
 	case flows_proto.ArtifactCollectorContext_RUNNING:
-		if inflight_time == 0 && client_id != "server" {
+		if inflight_time == 0 && client_id != serverClientID {
 			return "queued"
 		}
 		return "running"

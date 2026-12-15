@@ -33,11 +33,25 @@ user.
 | collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
 | hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
 | query | `--enable query` | `run_vql` | `reader` role plus `any_query`, on its own API user |
+| server | `--enable server` | `collect_server_artifact` | `reader` role plus `collect_server` and each artifact's required permissions, on its own API user |
 
 `collect_artifact` and `create_hunt` take client artifacts only: a
 `client_event` artifact is a monitoring query that would run until the
-collection's timeout, and `server` and `server_event` artifacts run on
-the server, not on clients.
+collection's timeout, and `server` and `server_event` artifacts work on
+the server's own data (its clients, hunts and users), which a client
+doesn't have.
+
+`collect_server_artifact` runs a `server` artifact on the server, with
+its parameters, as a stored collection with client ID `server`, as the
+GUI's Server Artifacts screen does. The model follows it with
+`get_collection` and reads its rows with `get_results`, both with
+`client_id` `server`. The server checks `collect_server` and the
+artifact's own required permissions. Some server artifacts change the
+server, such as `Server.Utils.DeleteClient` or
+`Server.Utils.DeleteFlow` (most of those only act when a parameter
+such as `ReallyDoIt` is set), so the tool is marked destructive and
+the server tier should have its own API user with only the permissions
+it needs.
 
 `collect_artifact` refuses an artifact meant for another OS than the
 client. If the model sets `force`, the user is asked to confirm through
@@ -200,13 +214,14 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | Every call fails with a connection error | The key points at `127.0.0.1:8001` from another machine, or the port is blocked | Step 2 |
 | The client shows the server as failed at start | A relative path, a binary without `mcp`, or a file that is not an API client config | Run the configured command by hand |
 | `PermissionDenied ... COLLECT_CLIENT` | `--enable collect` without the `collect_client` permission | Grant it, or drop `--enable collect` |
+| `PermissionDenied ... COLLECT_SERVER` | `--enable server` without the `collect_server` permission | Grant it, or drop `--enable server` |
 | "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
 
 ## Flags
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--enable` | none | Tiers to enable besides read: `collect`, `hunt`, `query` |
+| `--enable` | none | Tiers to enable besides read: `collect`, `hunt`, `query`, `server` |
 | `--log` | none | Write one JSON line per tool call to this file |
 | `--collect_max_rows` | 10000 | Row limit for each collection a model starts, and for each client in a hunt |
 | `--collect_max_upload` | 104857600 | Upload byte limit for each collection |

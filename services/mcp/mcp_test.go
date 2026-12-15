@@ -38,6 +38,10 @@ type fakeAPI struct {
 
 	// Simulates a server that is down: GetClient fails at once.
 	down bool
+
+	// The state CollectArtifact gives the new collection; RUNNING
+	// when unset, like the real launcher.
+	newState flows_proto.ArtifactCollectorContext_State
 }
 
 func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
@@ -98,9 +102,16 @@ func (self *fakeAPI) CollectArtifact(ctx context.Context, in *flows_proto.Artifa
 	opts ...grpc.CallOption) (*flows_proto.ArtifactCollectorResponse, error) {
 	self.collected = append(self.collected, in)
 	// Like the real launcher: RUNNING until the client picks it up.
+	state := self.newState
+	if state == flows_proto.ArtifactCollectorContext_UNSET {
+		state = flows_proto.ArtifactCollectorContext_RUNNING
+	}
 	self.flows["F.NEW"] = &flows_proto.ArtifactCollectorContext{
-		ClientId: in.ClientId, SessionId: "F.NEW",
-		State: flows_proto.ArtifactCollectorContext_RUNNING}
+		ClientId: in.ClientId, SessionId: "F.NEW", State: state,
+		Request: &flows_proto.ArtifactCollectorArgs{Artifacts: in.Artifacts}}
+	if state == flows_proto.ArtifactCollectorContext_FINISHED {
+		self.flows["F.NEW"].ArtifactsWithResults = in.Artifacts
+	}
 	return &flows_proto.ArtifactCollectorResponse{FlowId: "F.NEW"}, nil
 }
 
@@ -134,11 +145,12 @@ func newFake() *fakeAPI {
 				State: flows_proto.ArtifactCollectorContext_ERROR},
 		},
 		artifacts: map[string]*artifacts_proto.Artifact{
-			"Generic.Client.Info":      {Name: "Generic.Client.Info", Type: "client"},
-			"Generic.Client.Stats":     {Name: "Generic.Client.Stats", Type: "client_event"},
-			"Server.Monitor.Health":    {Name: "Server.Monitor.Health", Type: "server_event"},
-			"Server.Information.Users": {Name: "Server.Information.Users", Type: "server"},
-			"Windows.System.Pslist":    {Name: "Windows.System.Pslist"},
+			"Generic.Client.Info":   {Name: "Generic.Client.Info", Type: "client"},
+			"Generic.Client.Stats":  {Name: "Generic.Client.Stats", Type: "client_event"},
+			"Server.Monitor.Health": {Name: "Server.Monitor.Health", Type: "server_event"},
+			"Server.Information.Users": {Name: "Server.Information.Users", Type: "server",
+				Parameters: []*artifacts_proto.ArtifactParameter{{Name: "StandardUserAccounts"}}},
+			"Windows.System.Pslist": {Name: "Windows.System.Pslist"},
 			"MacOS.Sys.Pslist": {Name: "MacOS.Sys.Pslist",
 				Parameters: []*artifacts_proto.ArtifactParameter{{Name: "processRegex"}}},
 		},
@@ -772,7 +784,8 @@ func toolText(t *testing.T, res *sdk.CallToolResult) string {
 // review.
 func TestToolList(t *testing.T) {
 	session := connect(t, newFake(), Options{
-		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true, TierQuery: true}})
+		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true, TierQuery: true,
+			TierServer: true}})
 	res, err := session.ListTools(context.Background(), nil)
 	require.NoError(t, err)
 
