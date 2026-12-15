@@ -7,3 +7,21 @@ Queries:
         wtmpGlobs=srcDir+"/artifacts/testdata/files/wtmp.1")
     WHERE logout_time
     LIMIT 1
+
+  # wtmpdb (SQLite) databases are parsed too: interactive sessions
+  # only, the excluded "ansible" user is left out and the session
+  # that is still open has no logout_time.
+  - SELECT OSPath.Basename AS OSPath, *
+    FROM Artifact.Linux.Sys.LastUserLogin(
+        recent_x_days=10000,
+        wtmpGlobs=srcDir+"/artifacts/testdata/files/does-not-exist",
+        wtmpdbGlobs=srcDir+"/artifacts/testdata/files/wtmpdb-sample.db")
+    ORDER BY login_time
+
+  # All session types include the boot record.
+  - SELECT OSPath.Basename AS OSPath, *
+    FROM Artifact.Linux.Sys.LastUserLogin(
+        recent_x_days=10000, LoginType="All Sessions",
+        wtmpGlobs=srcDir+"/artifacts/testdata/files/does-not-exist",
+        wtmpdbGlobs=srcDir+"/artifacts/testdata/files/wtmpdb-sample.db")
+    ORDER BY login_time

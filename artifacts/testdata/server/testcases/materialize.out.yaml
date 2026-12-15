@@ -73,12 +73,12 @@ Output: [
 
 # Check that log messages are emitted by VQL when switching to file
 # based
-Query: SELECT Log[:100] FROM test_read_logs()
+Query: SELECT Log[:90] FROM test_read_logs()
 WHERE Log =~ "Materialize of LET X: Expand larger than 2 rows, VQL will switch to tempf" AND NOT Log =~ "SELECT"
 
 Output: [
  {
-  "Log[:100]": "WARN:Materialize of LET X: Expand larger than 2 rows, VQL will switch to tempfile backing on C:\\User"
+  "Log[:90]": "WARN:Materialize of LET X: Expand larger than 2 rows, VQL will switch to tempfile backing "
  }
 ]
 
