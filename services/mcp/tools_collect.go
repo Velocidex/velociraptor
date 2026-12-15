@@ -29,6 +29,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 )
 
@@ -50,7 +51,8 @@ func (self *Server) addCollectTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "collect_artifact",
 		Description: "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. " +
-			"Row, upload, time and CPU limits are set by the operator. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
+			"Row, upload, time and CPU limits are set by the operator. Only client artifacts can be collected, not event or server artifacts. " +
+			"Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
 		Annotations: changes("Collect artifact", false),
 	}, wrap(self, "collect_artifact", self.collectArtifact))
 
@@ -80,6 +82,10 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 	CollectOut, error) {
 	if in.ClientID == "" || in.Artifact == "" {
 		return CollectOut{}, fmt.Errorf("client_id and artifact are required")
+	}
+	if strings.TrimSpace(in.ClientID) == serverClientID {
+		return CollectOut{}, fmt.Errorf("collect_artifact collects from clients. %s",
+			self.serverArtifactHint(""))
 	}
 
 	if err := self.checkArtifact(ctx, in.Artifact, in.Parameters); err != nil {
@@ -119,48 +125,70 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 		return CollectOut{}, err
 	}
 
+	// A new collection is queued until the client picks it up.
 	out := CollectOut{Limits: self.limits()}
-	out.Collection = CollectionOut{
-		ClientID:             in.ClientID,
-		FlowID:               resp.GetFlowId(),
-		State:                "running",
-		Artifacts:            []string{in.Artifact},
-		ArtifactsWithResults: []string{},
-	}
-
-	// Optionally wait for a quick collection to finish.
-	wait := clamp(in.WaitSeconds, 0, 30)
-	deadline := time.Now().Add(time.Duration(wait) * time.Second)
-	for wait > 0 && time.Now().Before(deadline) {
-		select {
-		case <-ctx.Done():
-			return out, nil
-		case <-time.After(time.Second):
-		}
-		f, err := self.fetchFlow(ctx, in.ClientID, out.Collection.FlowID)
-		if err != nil {
-			continue
-		}
-		out.Collection = summarizeFlow(f)
-		if !isActive(f.GetState()) {
-			break
-		}
-	}
-	if state := out.Collection.State; state == "running" || state == "unresponsive" {
+	out.Collection = self.follow(ctx, in.ClientID, resp.GetFlowId(),
+		in.Artifact, "queued", in.WaitSeconds)
+	switch state := out.Collection.State; state {
+	case "queued":
+		out.Note = self.queuedNote(ctx, in.ClientID)
+	case "running", "unresponsive":
 		out.Note = "Still " + state + ". Check again with get_collection."
 	}
 	return out, nil
 }
 
-// checkArtifact makes sure the artifact exists and has every named
-// parameter, so a typo fails here rather than silently using a
-// default.
+// follow reads a new collection's real state at once, then waits up
+// to wait_seconds (at most 30) for it to finish. state is what to
+// report if the collection can't be read yet.
+func (self *Server) follow(ctx context.Context, client_id, flow_id,
+	artifact, state string, wait_seconds int) CollectionOut {
+	out := CollectionOut{
+		ClientID:             client_id,
+		FlowID:               flow_id,
+		State:                state,
+		Artifacts:            []string{artifact},
+		ArtifactsWithResults: []string{},
+	}
+	wait := clamp(wait_seconds, 0, 30)
+	deadline := time.Now().Add(time.Duration(wait) * time.Second)
+	for {
+		f, err := self.fetchFlow(ctx, client_id, flow_id)
+		if err == nil {
+			out = summarizeFlow(f)
+			if !isActive(out.State) {
+				return out
+			}
+		}
+		if !time.Now().Before(deadline) {
+			return out
+		}
+		select {
+		case <-ctx.Done():
+			return out
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// checkArtifact makes sure the artifact exists, is one a client can
+// collect, and has every named parameter, so a typo fails here rather
+// than silently using a default.
 func (self *Server) checkArtifact(ctx context.Context, name string,
 	parameters map[string]string) error {
 	artifact, err := self.fetchArtifact(ctx, name)
 	if err != nil {
 		return err
 	}
+	if err := self.checkClientArtifact(artifact); err != nil {
+		return err
+	}
+	return checkParameters(artifact, parameters)
+}
+
+// checkParameters makes sure the artifact has every named parameter.
+func checkParameters(artifact *artifacts_proto.Artifact,
+	parameters map[string]string) error {
 	known := map[string]bool{}
 	for _, p := range artifact.GetParameters() {
 		known[p.GetName()] = true
@@ -168,10 +196,39 @@ func (self *Server) checkArtifact(ctx context.Context, name string,
 	for p := range parameters {
 		if !known[p] {
 			return fmt.Errorf("artifact %s has no parameter %q (see get_artifact)",
-				name, p)
+				artifact.GetName(), p)
 		}
 	}
 	return nil
+}
+
+// checkClientArtifact refuses an artifact that is not a client
+// artifact. The server schedules any type, but an event artifact
+// collected once runs its monitoring query until the collection's
+// timeout, and a server artifact works on the server's own data
+// (clients, hunts, users), which a client doesn't have.
+func (self *Server) checkClientArtifact(artifact *artifacts_proto.Artifact) error {
+	name := artifact.GetName()
+	kind := strings.ToLower(artifact.GetType())
+	switch kind {
+	case "", "client":
+		return nil
+	case "client_event":
+		return fmt.Errorf("%s is a client_event artifact: a monitoring query that runs "+
+			"continuously on clients once a person adds it to client monitoring in the GUI. "+
+			"It can't be collected or hunted; pick a client artifact (list_artifacts)", name)
+	case "server", "server_event":
+		run := ""
+		if kind == "server" {
+			run = " " + self.serverArtifactHint(name)
+		}
+		return fmt.Errorf("%s is a %s artifact: it works on the Velociraptor server's own data "+
+			"(its clients, hunts and users), so collecting it from a client or hunting it returns "+
+			"nothing useful; pick a client artifact (list_artifacts).%s",
+			name, kind, run)
+	}
+	return fmt.Errorf("%s is a %s artifact, not a client artifact; it can't be collected or hunted",
+		name, kind)
 }
 
 // collectorArgs is the request for one artifact with its parameters,
@@ -244,10 +301,10 @@ func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 	if err != nil {
 		return CollectionOut{}, err
 	}
-	if !isActive(f.GetState()) {
+	if state := collectionState(f); !isActive(state) {
 		return CollectionOut{}, fmt.Errorf(
 			"collection %s is already %s; there is nothing to cancel",
-			in.FlowID, flowState(f.GetState()))
+			in.FlowID, state)
 	}
 	_, err = self.api().CancelFlow(ctx, &api_proto.ApiFlowRequest{
 		ClientId: in.ClientID,

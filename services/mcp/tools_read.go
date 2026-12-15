@@ -36,8 +36,9 @@ import (
 // ------------------------------------------------------------ Inputs
 
 type FindClientsIn struct {
-	Query string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a hostname, a client ID, label:<name>, host:<name>, or all. Defaults to all."`
-	Limit int    `json:"limit,omitempty" jsonschema:"Maximum number of clients to return (default 20, at most 100)."`
+	Query    string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a hostname, a client ID, label:<name>, host:<name>, or all. Defaults to all."`
+	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of clients to return (default 20, at most 100)."`
+	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First client to return (default 0). Use next_start_row from the previous page."`
 }
 
 type ClientIn struct {
@@ -55,17 +56,18 @@ type ArtifactIn struct {
 }
 
 type ListCollectionsIn struct {
-	ClientID string `json:"client_id" jsonschema:"The client ID."`
+	ClientID string `json:"client_id" jsonschema:"The client ID, or server for server artifact collections."`
 	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of collections to return, newest first (default 20, at most 100)."`
+	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First collection to return (default 0). Use next_start_row from the previous page."`
 }
 
 type CollectionIn struct {
-	ClientID string `json:"client_id" jsonschema:"The client ID."`
+	ClientID string `json:"client_id" jsonschema:"The client ID, or server for a server artifact collection."`
 	FlowID   string `json:"flow_id" jsonschema:"The collection's flow ID, for example F.CTQ3JDQ1L2UHE."`
 }
 
 type ResultsIn struct {
-	ClientID string   `json:"client_id" jsonschema:"The client ID."`
+	ClientID string   `json:"client_id" jsonschema:"The client ID, or server for a server artifact collection."`
 	FlowID   string   `json:"flow_id" jsonschema:"The collection's flow ID."`
 	Artifact string   `json:"artifact" jsonschema:"Which result set to read: an entry of artifacts_with_results from get_collection, for example Windows.System.Pslist or Generic.Client.Info/BasicInformation."`
 	StartRow uint64   `json:"start_row,omitempty" jsonschema:"First row to return (default 0). Use next_start_row from the previous page."`
@@ -90,9 +92,10 @@ type ClientSummary struct {
 }
 
 type FindClientsOut struct {
-	Total   uint64          `json:"total"`
-	Clients []ClientSummary `json:"clients"`
-	Note    string          `json:"note,omitempty"`
+	Total        uint64          `json:"total"`
+	Clients      []ClientSummary `json:"clients"`
+	NextStartRow uint64          `json:"next_start_row,omitempty"`
+	Note         string          `json:"note,omitempty"`
 }
 
 type ArtifactSummary struct {
@@ -126,15 +129,17 @@ type ArtifactOut struct {
 	Author              string              `json:"author,omitempty"`
 	Precondition        string              `json:"precondition,omitempty"`
 	RequiredPermissions []string            `json:"required_permissions,omitempty"`
+	ImpliedPermissions  []string            `json:"implied_permissions,omitempty"`
 	Parameters          []ArtifactParam     `json:"parameters,omitempty"`
 	Sources             []ArtifactSourceOut `json:"sources,omitempty"`
 	Note                string              `json:"note,omitempty"`
 }
 
 type ListCollectionsOut struct {
-	Total       int64           `json:"total"`
-	Collections []CollectionOut `json:"collections"`
-	Note        string          `json:"note,omitempty"`
+	Total        int64           `json:"total"`
+	Collections  []CollectionOut `json:"collections"`
+	NextStartRow uint64          `json:"next_start_row,omitempty"`
+	Note         string          `json:"note,omitempty"`
 }
 
 type CollectionOut struct {
@@ -151,6 +156,7 @@ type CollectionOut struct {
 	TotalUploadedBytes   uint64   `json:"total_uploaded_bytes"`
 	TotalLogs            uint64   `json:"total_logs"`
 	ExecutionMs          int64    `json:"execution_ms,omitempty"`
+	Note                 string   `json:"note,omitempty"`
 }
 
 type ResultsOut struct {
@@ -169,7 +175,7 @@ type ResultsOut struct {
 func (self *Server) addReadTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "find_clients",
-		Description: "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen.",
+		Description: "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen. Page through them with start_row and next_start_row.",
 		Annotations: readOnly("Find clients"),
 	}, wrap(self, "find_clients", self.findClients))
 
@@ -187,19 +193,19 @@ func (self *Server) addReadTools(server *sdk.Server) {
 
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "get_artifact",
-		Description: "One artifact's description, parameters (with defaults), sources and required permissions. Read this before collecting an artifact.",
+		Description: "One artifact's description, parameters (with defaults), sources, required permissions, and implied permissions (what it can do on a client beyond its collector's own permissions, such as EXECVE). Read this before collecting an artifact.",
 		Annotations: readOnly("Get artifact"),
 	}, wrap(self, "get_artifact", self.getArtifact))
 
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "list_collections",
-		Description: "Recent collections (flows) on a client, newest first, with their artifacts and state.",
+		Description: "Collections (flows) on a client, newest first, with their artifacts and state. Page through them with start_row and next_start_row.",
 		Annotations: readOnly("List collections"),
 	}, wrap(self, "list_collections", self.listCollections))
 
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "get_collection",
-		Description: "State of one collection: running, unresponsive (client offline), finished or error, its status message, row and upload counts, and artifacts_with_results (the result sets get_results can read).",
+		Description: "State of one collection: queued (not delivered to the client yet, for example while it is offline; a note says when the client was last seen), running, unresponsive (delivered, but no update from the client for over 5 minutes), finished or error, its status message, row and upload counts, and artifacts_with_results (the result sets get_results can read).",
 		Annotations: readOnly("Get collection"),
 	}, wrap(self, "get_collection", self.getCollection))
 
@@ -288,15 +294,31 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	if query == "" {
 		query = "all"
 	}
+	limit := uint64(clamp(in.Limit, 20, 100))
+	if in.StartRow+limit > maxClientScan {
+		return FindClientsOut{}, fmt.Errorf(
+			"find_clients pages through the first %d clients only; narrow the search, "+
+				"for example with label:<name> or host:<name>", maxClientScan)
+	}
+	// Ask for every client up to the end of this page and slice it
+	// here: the index search skips one client too few for an offset
+	// and can send one more than the limit, and a bare hostname
+	// combines two searches that each apply the offset.
 	resp, err := self.api().ListClients(ctx, &api_proto.SearchClientsRequest{
 		Query: query,
-		Limit: uint64(clamp(in.Limit, 20, 100)),
+		Limit: in.StartRow + limit,
 	})
 	if err != nil {
 		return FindClientsOut{}, err
 	}
+	items := resp.GetItems()
+	if in.StartRow >= uint64(len(items)) {
+		items = nil
+	} else {
+		items = items[in.StartRow:min(uint64(len(items)), in.StartRow+limit)]
+	}
 	out := FindClientsOut{Total: resp.GetTotal(), Clients: []ClientSummary{}}
-	for _, c := range resp.GetItems() {
+	for _, c := range items {
 		out.Clients = append(out.Clients, summarizeClient(c))
 	}
 	shown, cut := fitList(out.Clients, self.opts.MaxReplyBytes, func(c []ClientSummary) int {
@@ -306,7 +328,30 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 		out.Clients = shown
 		out.Note = cutNote(len(shown), out.Total, "clients")
 	}
+	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Clients),
+		int64(out.Total), out.Note, "client")
 	return out, nil
+}
+
+// find_clients reads every client up to the end of the page it
+// returns, so it stops this deep.
+const maxClientScan = 10000
+
+// nextPage is the paging every list follows: next_start_row while
+// rows are left, and a note for a start_row past the end.
+func nextPage(start uint64, shown int, total int64, note, what string) (uint64, string) {
+	next := uint64(0)
+	if n := start + uint64(shown); int64(n) < total {
+		next = n
+	}
+	if shown == 0 && start > 0 {
+		note = fmt.Sprintf("start_row %d is past the last %s.", start, what)
+		// Past the end, some tables report no total at all.
+		if total > 0 {
+			note = fmt.Sprintf("start_row %d is past the last %s: there are %d.", start, what, total)
+		}
+	}
+	return next, note
 }
 
 func (self *Server) getClient(ctx context.Context, in ClientIn) (
@@ -414,6 +459,7 @@ func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
 		Author:              a.GetAuthor(),
 		Precondition:        a.GetPrecondition(),
 		RequiredPermissions: a.GetRequiredPermissions(),
+		ImpliedPermissions:  a.GetImpliedPermissions(),
 	}
 	for _, p := range a.GetParameters() {
 		// Hidden parameters are internal to the artifact.
@@ -491,20 +537,29 @@ func tableRows(resp *api_proto.GetTableResponse) []map[string]any {
 
 func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	ListCollectionsOut, error) {
+	limit := uint64(clamp(in.Limit, 20, 100))
 	resp, err := self.api().GetClientFlows(ctx, &api_proto.GetTableRequest{
 		ClientId: in.ClientID,
-		Rows:     uint64(clamp(in.Limit, 20, 100)),
+		StartRow: in.StartRow,
+		Rows:     limit,
 	})
 	if err != nil {
+		return ListCollectionsOut{}, err
+	}
+	if err := tableError(resp); err != nil {
 		return ListCollectionsOut{}, err
 	}
 	out := ListCollectionsOut{
 		Total:       resp.GetTotalRows(),
 		Collections: []CollectionOut{},
 	}
-	for _, r := range resp.GetRows() {
+	rows := resp.GetRows()
+	if uint64(len(rows)) > limit {
+		rows = rows[:limit]
+	}
+	for _, r := range rows {
 		out.Collections = append(out.Collections,
-			collectionFromRow(resp.GetColumns(), r.GetJson()))
+			collectionFromRow(in.ClientID, resp.GetColumns(), r.GetJson()))
 	}
 	shown, cut := fitList(out.Collections, self.opts.MaxReplyBytes, func(c []CollectionOut) int {
 		return jsonSize(ListCollectionsOut{Total: out.Total, Collections: c}) + 200
@@ -513,13 +568,36 @@ func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 		out.Collections = shown
 		out.Note = cutNote(len(shown), out.Total, "collections")
 	}
+	queued := 0
+	for _, c := range out.Collections {
+		if c.State == "queued" {
+			queued++
+		}
+	}
+	if queued > 0 {
+		note := fmt.Sprintf("%d %s queued: not delivered to the client yet", queued,
+			plural(queued, "collection is", "collections are"))
+		if seen := self.lastSeen(ctx, in.ClientID); seen != "" {
+			note += "; it was last seen " + seen
+		}
+		out.Note = strings.TrimSpace(out.Note + " " + note + ".")
+	}
+	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Collections),
+		out.Total, out.Note, "collection")
 	return out, nil
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // collectionFromRow summarizes one row of the GUI's flows table the
 // same way get_collection does. The full flow is in its _Flow column;
 // without it, fall back to the visible columns.
-func collectionFromRow(columns []string, row_json string) CollectionOut {
+func collectionFromRow(client_id string, columns []string, row_json string) CollectionOut {
 	var cells []json.RawMessage
 	_ = json.Unmarshal([]byte(row_json), &cells)
 	cell := func(name string) json.RawMessage {
@@ -539,7 +617,8 @@ func collectionFromRow(columns []string, row_json string) CollectionOut {
 		}
 	}
 
-	out := CollectionOut{Artifacts: []string{}, ArtifactsWithResults: []string{}}
+	out := CollectionOut{ClientID: client_id,
+		Artifacts: []string{}, ArtifactsWithResults: []string{}}
 	_ = json.Unmarshal(cell("FlowId"), &out.FlowID)
 	_ = json.Unmarshal(cell("Creator"), &out.Creator)
 	_ = json.Unmarshal(cell("Artifacts"), &out.Artifacts)
@@ -551,31 +630,97 @@ func collectionFromRow(columns []string, row_json string) CollectionOut {
 	var state string
 	_ = json.Unmarshal(cell("State"), &state)
 	if v, ok := flows_proto.ArtifactCollectorContext_State_value[state]; ok {
-		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v))
+		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v), out.ClientID, 0)
 	} else {
 		out.State = strings.ToLower(state)
 	}
 	return out
 }
 
-// flowState names a collection's state for the model: running,
-// unresponsive, finished or error. RUNNING, WAITING and IN_PROGRESS
-// are all "running".
-func flowState(s flows_proto.ArtifactCollectorContext_State) string {
+// flowState names a collection's state for the model:
+//
+//   - queued: scheduled, but not delivered to the client yet, for
+//     example because it is offline. The launcher keeps a client
+//     flow RUNNING until the client reports it in flight
+//     (inflight_time, from the client info's InFlightFlows), then
+//     moves it on to WAITING, IN_PROGRESS or UNRESPONSIVE
+//     (launcher.UpdateFlowStats).
+//   - running: delivered, and waiting for a slot (WAITING) or running
+//     (IN_PROGRESS). Server artifacts run on the server, so RUNNING
+//     means running.
+//   - unresponsive: delivered, but no update from the client for over
+//     300 seconds.
+//   - finished or error.
+//
+// Rows that only carry the state (the hunt flows table) pass 0 for
+// inflight_time: they come from the same launcher, so a client flow
+// still RUNNING there was never delivered either.
+func flowState(s flows_proto.ArtifactCollectorContext_State,
+	client_id string, inflight_time uint64) string {
 	switch s {
-	case flows_proto.ArtifactCollectorContext_RUNNING,
-		flows_proto.ArtifactCollectorContext_WAITING,
+	case flows_proto.ArtifactCollectorContext_RUNNING:
+		if inflight_time == 0 && client_id != serverClientID {
+			return "queued"
+		}
+		return "running"
+	case flows_proto.ArtifactCollectorContext_WAITING,
 		flows_proto.ArtifactCollectorContext_IN_PROGRESS:
 		return "running"
 	}
 	return strings.ToLower(s.String())
 }
 
-// `isActive` is true while a collection can still change: running or
-// waiting on an unresponsive client.
-func isActive(s flows_proto.ArtifactCollectorContext_State) bool {
-	state := flowState(s)
-	return state == "running" || state == "unresponsive"
+// collectionState is flowState for a full collection record.
+func collectionState(f *flows_proto.ArtifactCollectorContext) string {
+	return flowState(f.GetState(), f.GetClientId(), f.GetInflightTime())
+}
+
+// `isActive` is true while a collection can still change: queued,
+// running or waiting on an unresponsive client.
+func isActive(state string) bool {
+	return state == "queued" || state == "running" || state == "unresponsive"
+}
+
+// now is the clock for "last seen" notes; tests replace it.
+var now = time.Now
+
+// ago says how long ago a client timestamp (microseconds) was, for
+// example "12 minutes ago". Long gaps are in hours or days, which
+// read better than thousands of minutes.
+func ago(us uint64) string {
+	d := now().Sub(time.UnixMicro(int64(us)))
+	minutes := int64(d / time.Minute)
+	switch {
+	case minutes < 1:
+		return "less than a minute ago"
+	case minutes == 1:
+		return "1 minute ago"
+	case minutes < 120:
+		return fmt.Sprintf("%d minutes ago", minutes)
+	case minutes < 48*60:
+		return fmt.Sprintf("%d hours ago", minutes/60)
+	}
+	return fmt.Sprintf("%d days ago", minutes/(24*60))
+}
+
+// lastSeen says when a client was last seen, for example "12 minutes
+// ago (2026-12-14T10:03:00Z)", or "" if that is unknown.
+func (self *Server) lastSeen(ctx context.Context, client_id string) string {
+	c, err := self.fetchClient(ctx, client_id)
+	if err != nil || c.GetLastSeenAt() == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s (%s)", ago(c.GetLastSeenAt()), fromMicros(c.GetLastSeenAt()))
+}
+
+// queuedNote explains a queued collection, with when its client was
+// last seen.
+func (self *Server) queuedNote(ctx context.Context, client_id string) string {
+	note := "Queued: the collection has not been delivered to the client yet"
+	if seen := self.lastSeen(ctx, client_id); seen != "" {
+		note += ", which was last seen " + seen
+	}
+	return note + ". It runs when the client next connects; check again with get_collection."
 }
 
 func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
@@ -597,7 +742,7 @@ func summarizeFlow(f *flows_proto.ArtifactCollectorContext) CollectionOut {
 	out := CollectionOut{
 		ClientID:             f.GetClientId(),
 		FlowID:               f.GetSessionId(),
-		State:                flowState(f.GetState()),
+		State:                collectionState(f),
 		Status:               f.GetStatus(),
 		Artifacts:            f.GetRequest().GetArtifacts(),
 		ArtifactsWithResults: f.GetArtifactsWithResults(),
@@ -624,7 +769,11 @@ func (self *Server) getCollection(ctx context.Context, in CollectionIn) (
 	if err != nil {
 		return CollectionOut{}, err
 	}
-	return summarizeFlow(f), nil
+	out := summarizeFlow(f)
+	if out.State == "queued" {
+		out.Note = self.queuedNote(ctx, out.ClientID)
+	}
+	return out, nil
 }
 
 func (self *Server) getResults(ctx context.Context, in ResultsIn) (
@@ -733,9 +882,13 @@ func (self *Server) explainNoRows(ctx context.Context, in ResultsIn) (string, er
 	if err != nil {
 		return "", err
 	}
-	if isActive(f.GetState()) {
+	state := collectionState(f)
+	if state == "queued" {
+		return "No rows yet. " + self.queuedNote(ctx, f.GetClientId()), nil
+	}
+	if isActive(state) {
 		return fmt.Sprintf("No rows yet: the collection is %s. Check again with get_collection.",
-			flowState(f.GetState())), nil
+			state), nil
 	}
 	have := f.GetArtifactsWithResults()
 	for _, name := range have {
@@ -744,9 +897,13 @@ func (self *Server) explainNoRows(ctx context.Context, in ResultsIn) (string, er
 		}
 	}
 	if len(have) == 0 {
+		ended := "finished"
+		if state != "finished" {
+			ended = "ended in " + state
+		}
 		return fmt.Sprintf("No rows: the collection %s with no results. "+
 			"An empty result does not mean the host is clean; check its status with get_collection.",
-			flowState(f.GetState())), nil
+			ended), nil
 	}
 	return "", fmt.Errorf("collection %s has no result set %q; it has: %s",
 		in.FlowID, in.Artifact, strings.Join(have, ", "))

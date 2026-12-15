@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
@@ -33,6 +35,13 @@ type fakeAPI struct {
 
 	// Simulates a stuck backend: GetClient never answers.
 	hang bool
+
+	// Simulates a server that is down: GetClient fails at once.
+	down bool
+
+	// The state CollectArtifact gives the new collection; RUNNING
+	// when unset, like the real launcher.
+	newState flows_proto.ArtifactCollectorContext_State
 }
 
 func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
@@ -40,6 +49,11 @@ func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientReque
 	if self.hang {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	if self.down {
+		// What grpc-go returns when nothing listens on the API port.
+		return nil, status.Error(codes.Unavailable, `connection error: desc = "transport: `+
+			`Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`)
 	}
 	if c, ok := self.clients[in.ClientId]; ok {
 		return c, nil
@@ -87,15 +101,34 @@ func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifact
 func (self *fakeAPI) CollectArtifact(ctx context.Context, in *flows_proto.ArtifactCollectorArgs,
 	opts ...grpc.CallOption) (*flows_proto.ArtifactCollectorResponse, error) {
 	self.collected = append(self.collected, in)
+	// Like the real launcher: RUNNING until the client picks it up.
+	state := self.newState
+	if state == flows_proto.ArtifactCollectorContext_UNSET {
+		state = flows_proto.ArtifactCollectorContext_RUNNING
+	}
+	self.flows["F.NEW"] = &flows_proto.ArtifactCollectorContext{
+		ClientId: in.ClientId, SessionId: "F.NEW", State: state,
+		Request: &flows_proto.ArtifactCollectorArgs{Artifacts: in.Artifacts}}
+	if state == flows_proto.ArtifactCollectorContext_FINISHED {
+		self.flows["F.NEW"].ArtifactsWithResults = in.Artifacts
+	}
 	return &flows_proto.ArtifactCollectorResponse{FlowId: "F.NEW"}, nil
 }
 
 const mac = "C.1025c77069f0f652"
 
+// The tests' clock, for "last seen" notes.
+var testNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+
+func init() {
+	now = func() time.Time { return testNow }
+}
+
 func newFake() *fakeAPI {
 	return &fakeAPI{
 		clients: map[string]*api_proto.ApiClient{
-			mac: {ClientId: mac, OsInfo: &api_proto.Uname{System: "darwin", Hostname: "Mac"}},
+			mac: {ClientId: mac, OsInfo: &api_proto.Uname{System: "darwin", Hostname: "Mac"},
+				LastSeenAt: uint64(testNow.Add(-42 * time.Minute).UnixMicro())},
 		},
 		flows: map[string]*flows_proto.ArtifactCollectorContext{
 			"F.DONE": {ClientId: mac, SessionId: "F.DONE",
@@ -105,9 +138,18 @@ func newFake() *fakeAPI {
 				State: flows_proto.ArtifactCollectorContext_FINISHED},
 			"F.BUSY": {ClientId: mac, SessionId: "F.BUSY",
 				State: flows_proto.ArtifactCollectorContext_IN_PROGRESS},
+			// Scheduled, never delivered: the client is offline.
+			"F.QUEUED": {ClientId: mac, SessionId: "F.QUEUED",
+				State: flows_proto.ArtifactCollectorContext_RUNNING},
+			"F.FAILED": {ClientId: mac, SessionId: "F.FAILED",
+				State: flows_proto.ArtifactCollectorContext_ERROR},
 		},
 		artifacts: map[string]*artifacts_proto.Artifact{
-			"Generic.Client.Info":   {Name: "Generic.Client.Info"},
+			"Generic.Client.Info":   {Name: "Generic.Client.Info", Type: "client"},
+			"Generic.Client.Stats":  {Name: "Generic.Client.Stats", Type: "client_event"},
+			"Server.Monitor.Health": {Name: "Server.Monitor.Health", Type: "server_event"},
+			"Server.Information.Users": {Name: "Server.Information.Users", Type: "server",
+				Parameters: []*artifacts_proto.ArtifactParameter{{Name: "StandardUserAccounts"}}},
 			"Windows.System.Pslist": {Name: "Windows.System.Pslist"},
 			"MacOS.Sys.Pslist": {Name: "MacOS.Sys.Pslist",
 				Parameters: []*artifacts_proto.ArtifactParameter{{Name: "processRegex"}}},
@@ -160,22 +202,67 @@ func TestGetClientUnknownIsAnError(t *testing.T) {
 // ------------------------------------------------------------- States
 
 func TestFlowStateNames(t *testing.T) {
-	for state, want := range map[flows_proto.ArtifactCollectorContext_State]string{
-		flows_proto.ArtifactCollectorContext_RUNNING:      "running",
-		flows_proto.ArtifactCollectorContext_WAITING:      "running",
-		flows_proto.ArtifactCollectorContext_IN_PROGRESS:  "running",
-		flows_proto.ArtifactCollectorContext_UNRESPONSIVE: "unresponsive",
-		flows_proto.ArtifactCollectorContext_FINISHED:     "finished",
-		flows_proto.ArtifactCollectorContext_ERROR:        "error",
+	for _, c := range []struct {
+		state    flows_proto.ArtifactCollectorContext_State
+		client   string
+		inflight uint64
+		want     string
+	}{
+		// Not delivered yet: no in-flight time.
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, "queued"},
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 1796852189, "running"},
+		// Server artifacts are never delivered to a client.
+		{flows_proto.ArtifactCollectorContext_RUNNING, "server", 0, "running"},
+		{flows_proto.ArtifactCollectorContext_WAITING, mac, 1796852189, "running"},
+		{flows_proto.ArtifactCollectorContext_IN_PROGRESS, mac, 1796852189, "running"},
+		{flows_proto.ArtifactCollectorContext_UNRESPONSIVE, mac, 1796852189, "unresponsive"},
+		{flows_proto.ArtifactCollectorContext_FINISHED, mac, 0, "finished"},
+		{flows_proto.ArtifactCollectorContext_ERROR, mac, 0, "error"},
 	} {
-		if got := flowState(state); got != want {
-			t.Errorf("flowState(%s) = %q, want %q", state, got, want)
+		if got := flowState(c.state, c.client, c.inflight); got != c.want {
+			t.Errorf("flowState(%s, %s, %d) = %q, want %q", c.state, c.client, c.inflight, got, c.want)
 		}
 	}
-	if !isActive(flows_proto.ArtifactCollectorContext_UNRESPONSIVE) ||
-		isActive(flows_proto.ArtifactCollectorContext_FINISHED) {
-		t.Error("isActive is wrong")
+	for state, want := range map[string]bool{
+		"queued": true, "running": true, "unresponsive": true,
+		"finished": false, "error": false,
+	} {
+		assert.Equal(t, want, isActive(state), state)
 	}
+}
+
+func TestAgo(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		20 * time.Second: "less than a minute ago",
+		time.Minute:      "1 minute ago",
+		42 * time.Minute: "42 minutes ago",
+		5 * time.Hour:    "5 hours ago",
+		80 * time.Hour:   "3 days ago",
+	} {
+		assert.Equal(t, want, ago(uint64(testNow.Add(-d).UnixMicro())), d.String())
+	}
+}
+
+func TestGetCollectionSaysQueued(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.QUEUED"})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", out.State)
+	assert.Contains(t, out.Note, "not been delivered to the client yet")
+	assert.Contains(t, out.Note, "last seen 42 minutes ago (2026-12-14T11:18:00Z)")
+
+	// Only a queued collection gets the note.
+	out, err = s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.BUSY"})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note)
+}
+
+func TestQueuedCollectionCanBeCancelled(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	_, err := s.cancelCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.QUEUED"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"F.QUEUED"}, api.cancelled)
 }
 
 func TestGetCollectionSaysRunning(t *testing.T) {
@@ -237,12 +324,30 @@ func TestResultsEmptyWhileRunning(t *testing.T) {
 	}
 }
 
+func TestResultsEmptyWhileQueued(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.QUEUED",
+		Artifact: "MacOS.Sys.Pslist"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "No rows yet. Queued")
+	assert.Contains(t, out.Note, "42 minutes ago")
+}
+
+func TestResultsEmptyFailedCollection(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.FAILED",
+		Artifact: "MacOS.Sys.Pslist"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "the collection ended in error with no results")
+}
+
 func TestResultsEmptyCollection(t *testing.T) {
 	s := newTestServer(newFake())
 	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.EMPTY",
 		Artifact: "MacOS.Sys.Pslist"})
 	require.NoError(t, err)
-	if !strings.Contains(out.Note, "does not mean the host is clean") {
+	if !strings.Contains(out.Note, "does not mean the host is clean") ||
+		!strings.Contains(out.Note, "the collection finished with no results") {
 		t.Fatalf("note %q", out.Note)
 	}
 }
@@ -325,8 +430,9 @@ func TestCollectSendsLimitsAndParameters(t *testing.T) {
 	out, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
 		Artifact: "MacOS.Sys.Pslist", Parameters: map[string]string{"processRegex": "velo"}})
 	require.NoError(t, err)
-	if out.Collection.FlowID != "F.NEW" || out.Collection.State != "running" {
-		t.Fatalf("got %+v", out.Collection)
+	if out.Collection.FlowID != "F.NEW" || out.Collection.State != "queued" ||
+		!strings.Contains(out.Note, "last seen 42 minutes ago") {
+		t.Fatalf("got %+v, note %q", out.Collection, out.Note)
 	}
 	args := api.collected[0]
 	if args.MaxRows != 10000 || args.Timeout != 600 || args.CpuLimit != 50 {
@@ -345,12 +451,40 @@ func TestCollectSendsLimitsAndParameters(t *testing.T) {
 	assert.Len(t, api.collected, 1)
 }
 
+// Only client artifacts can be collected: an event artifact would run
+// its monitoring query until the timeout, and a server artifact can't
+// run on a client.
+func TestCollectRefusesEventAndServerArtifacts(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	for name, kind := range map[string]string{
+		"Generic.Client.Stats":     "client_event",
+		"Server.Monitor.Health":    "server_event",
+		"Server.Information.Users": "server",
+	} {
+		_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac, Artifact: name})
+		require.ErrorContains(t, err, name+" is a "+kind+" artifact")
+		assert.NotContains(t, err.Error(), "run_vql", "the query tier is off")
+	}
+	assert.Empty(t, api.collected)
+
+	// With the query tier, a server artifact can run through run_vql.
+	s.opts.Tiers = map[string]bool{TierQuery: true}
+	_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
+		Artifact: "Server.Information.Users"})
+	require.ErrorContains(t, err, "run_vql: SELECT * FROM Artifact.Server.Information.Users()")
+	assert.Empty(t, api.collected)
+}
+
 // ------------------------------------------- Reply size, all tools
 
 func (self *fakeAPI) ListClients(ctx context.Context, in *api_proto.SearchClientsRequest,
 	opts ...grpc.CallOption) (*api_proto.SearchClientsResponse, error) {
+	if in.Offset != 0 {
+		panic("find_clients must slice pages itself: the index search's offset is off by one")
+	}
 	out := &api_proto.SearchClientsResponse{Total: 100}
-	for i := 0; i < int(in.Limit); i++ {
+	for i := 0; i < int(in.Limit) && i < 100; i++ {
 		out.Items = append(out.Items, &api_proto.ApiClient{
 			ClientId: fmt.Sprintf("C.%016d", i),
 			Labels:   []string{strings.Repeat("label", 60)},
@@ -400,6 +534,36 @@ func TestListCollectionsSummarized(t *testing.T) {
 	}
 }
 
+func TestListCollectionsSaysQueued(t *testing.T) {
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State", "_Flow"},
+		TotalRows: 3,
+		Rows: []*api_proto.Row{
+			flowRow("F.1", "RUNNING", ""),
+			flowRow("F.2", "RUNNING", ""),
+			flowRow("F.3", "FINISHED", ""),
+		},
+	}
+	s := newTestServer(newFake())
+	out, err := s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", out.Collections[0].State)
+	assert.Equal(t, "finished", out.Collections[2].State)
+	assert.Contains(t, out.Note, "2 collections are queued")
+	assert.Contains(t, out.Note, "last seen 42 minutes ago")
+
+	// The fallback without _Flow names it the same way.
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State"},
+		TotalRows: 1,
+		Rows:      []*api_proto.Row{{Json: `["F.4","RUNNING"]`}},
+	}
+	out, err = s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", out.Collections[0].State)
+	assert.Contains(t, out.Note, "1 collection is queued")
+}
+
 func TestListCollectionsFallbackWithoutFlow(t *testing.T) {
 	flowsTable = &api_proto.GetTableResponse{
 		Columns:   []string{"FlowId", "State", "Creator", "Created"},
@@ -437,6 +601,104 @@ func TestEveryListStaysUnderTheCap(t *testing.T) {
 	if jsonSize(clients) > limit || clients.Note == "" || len(clients.Clients) == 0 {
 		t.Errorf("find_clients: %d bytes, %d shown", jsonSize(clients), len(clients.Clients))
 	}
+}
+
+func TestGetArtifactShowsImpliedPermissions(t *testing.T) {
+	api := newFake()
+	api.artifacts["Custom.Tool"] = &artifacts_proto.Artifact{Name: "Custom.Tool",
+		RequiredPermissions: []string{"MACHINE_STATE"},
+		ImpliedPermissions:  []string{"EXECVE"}}
+	s := newTestServer(api)
+	out, err := s.getArtifact(context.Background(), ArtifactIn{Name: "Custom.Tool"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"MACHINE_STATE"}, out.RequiredPermissions)
+	assert.Equal(t, []string{"EXECVE"}, out.ImpliedPermissions)
+}
+
+func TestFindClientsPages(t *testing.T) {
+	s := newTestServer(newFake())
+	ctx := context.Background()
+
+	out, err := s.findClients(ctx, FindClientsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(100), out.Total)
+	require.Len(t, out.Clients, 5)
+	assert.Equal(t, uint64(5), out.NextStartRow)
+
+	out, err = s.findClients(ctx, FindClientsIn{Limit: 5, StartRow: out.NextStartRow})
+	require.NoError(t, err)
+	assert.Equal(t, fmt.Sprintf("C.%016d", 5), out.Clients[0].ClientID)
+
+	// The last page has no next_start_row.
+	out, err = s.findClients(ctx, FindClientsIn{Limit: 20, StartRow: 90})
+	require.NoError(t, err)
+	assert.Len(t, out.Clients, 10)
+	assert.Zero(t, out.NextStartRow)
+	assert.Empty(t, out.Note)
+
+	out, err = s.findClients(ctx, FindClientsIn{StartRow: 150})
+	require.NoError(t, err)
+	assert.Empty(t, out.Clients)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "start_row 150 is past the last client: there are 100")
+
+	_, err = s.findClients(ctx, FindClientsIn{StartRow: 9990, Limit: 20})
+	require.ErrorContains(t, err, "first 10000 clients only")
+}
+
+// The server's index search can send one client more than asked for.
+type extraClientAPI struct{ *fakeAPI }
+
+func (self extraClientAPI) ListClients(ctx context.Context, in *api_proto.SearchClientsRequest,
+	opts ...grpc.CallOption) (*api_proto.SearchClientsResponse, error) {
+	in.Limit++
+	return self.fakeAPI.ListClients(ctx, in, opts...)
+}
+
+func TestFindClientsKeepsToTheLimit(t *testing.T) {
+	api := extraClientAPI{newFake()}
+	s := &Server{get_api: func() api_proto.APIClient { return api }, opts: Options{}.withDefaults()}
+	out, err := s.findClients(context.Background(), FindClientsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Len(t, out.Clients, 5)
+	assert.Equal(t, uint64(5), out.NextStartRow)
+}
+
+func TestListCollectionsPages(t *testing.T) {
+	page := func(start, n int) *api_proto.GetTableResponse {
+		resp := &api_proto.GetTableResponse{Columns: []string{"FlowId", "State", "_Flow"}, TotalRows: 30}
+		for i := start; i < start+n; i++ {
+			resp.Rows = append(resp.Rows, flowRow(fmt.Sprintf("F.%d", i), "FINISHED", ""))
+		}
+		return resp
+	}
+	s := newTestServer(newFake())
+	ctx := context.Background()
+
+	flowsTable = page(0, 20)
+	out, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, int64(30), out.Total)
+	assert.Len(t, out.Collections, 20)
+	assert.Equal(t, uint64(20), out.NextStartRow)
+
+	flowsTable = page(20, 10)
+	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 20})
+	require.NoError(t, err)
+	assert.Len(t, out.Collections, 10)
+	assert.Zero(t, out.NextStartRow)
+
+	flowsTable = page(0, 0)
+	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 40})
+	require.NoError(t, err)
+	assert.Empty(t, out.Collections)
+	assert.Contains(t, out.Note, "start_row 40 is past the last collection: there are 30")
+
+	// The real server reports no total past the end.
+	flowsTable = &api_proto.GetTableResponse{}
+	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 500})
+	require.NoError(t, err)
+	assert.Equal(t, "start_row 500 is past the last collection.", out.Note)
 }
 
 func TestGetArtifactClipsHugeFields(t *testing.T) {
@@ -522,7 +784,8 @@ func toolText(t *testing.T, res *sdk.CallToolResult) string {
 // review.
 func TestToolList(t *testing.T) {
 	session := connect(t, newFake(), Options{
-		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true, TierQuery: true}})
+		Tiers: map[string]bool{TierRead: true, TierCollect: true, TierHunt: true, TierQuery: true,
+			TierServer: true}})
 	res, err := session.ListTools(context.Background(), nil)
 	require.NoError(t, err)
 
@@ -578,6 +841,36 @@ func TestStuckBackendTimesOut(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, toolText(t, res), "no answer from the Velociraptor server")
 	assert.Less(t, time.Since(started), 5*time.Second)
+}
+
+// A server that is down is reported in words, not as gRPC text.
+func TestServerDownIsReportedPlainly(t *testing.T) {
+	api := newFake()
+	api.down = true
+	session := connect(t, api, Options{})
+
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	text := toolText(t, res)
+	assert.Contains(t, text, "get_client: can't reach the Velociraptor server")
+	assert.NotContains(t, text, "dial tcp")
+	assert.NotContains(t, text, "Unavailable")
+}
+
+// The instructions say what start_hunt really does.
+func TestInstructionsFollowStartHuntConfirmation(t *testing.T) {
+	asks := connect(t, newFake(), Options{}).InitializeResult().Instructions
+	assert.Contains(t, asks, "start_hunt, which\nasks the user to confirm. Follow it")
+
+	unattended := connect(t, newFake(), Options{StartHuntWithoutConfirmation: true}).
+		InitializeResult().Instructions
+	assert.Contains(t, unattended, "without asking the user")
+	assert.NotContains(t, unattended, "asks the user to confirm")
+	assert.NotContains(t, unattended, "%!")
 }
 
 // ------------------------------------------ force needs confirmation
