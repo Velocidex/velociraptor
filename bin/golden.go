@@ -533,6 +533,17 @@ func (self *MemoryLogWriter) Clear() {
 	self.logs = nil
 }
 
+func (self *MemoryLogWriter) Dump() (res []string) {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
+	for _, l := range self.logs {
+		res = append(res, l)
+	}
+
+	return res
+}
+
 func (self *MemoryLogWriter) Printf(scope types.Scope,
 	format string, args ...interface{}) {
 	raw_msg := fmt.Sprintf(format, args...)
@@ -579,7 +590,7 @@ func (self MemoryLogPlugin) Call(
 		defer close(output_chan)
 
 		if log_writer != nil {
-			for _, line := range log_writer.logs {
+			for _, line := range log_writer.Dump() {
 				output_chan <- ordereddict.NewDict().
 					Set("Log", line)
 			}
