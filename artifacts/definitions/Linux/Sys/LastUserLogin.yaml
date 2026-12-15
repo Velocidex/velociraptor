@@ -2,10 +2,10 @@ name: Linux.Sys.LastUserLogin
 description: |
   Parses system WTMP files. These indicate when users last logged in.
 
-  Systems that have moved to wtmpdb (a Y2038-safe, SQLite based
+  Systems that have moved to `wtmpdb` (a Y2038-safe, SQLite based
   replacement for wtmp, e.g. openSUSE MicroOS and Tumbleweed) keep
-  this information in /var/lib/wtmpdb/wtmp.db instead. Those
-  databases are parsed too, see the wtmpdbGlobs parameter.
+  this information in `/var/lib/wtmpdb/wtmp.db` instead. Those
+  databases are parsed too, see the `wtmpdbGlobs` parameter.
 
 parameters:
   - name: wtmpGlobs
@@ -14,8 +14,8 @@ parameters:
   - name: wtmpdbGlobs
     default: /var/lib/wtmpdb/wtmp*.db
     description: |
-      Glob for wtmpdb SQLite databases (including rotated copies).
-      Set to an empty string to skip wtmpdb.
+      Glob for `wtmpdb` SQLite databases (including rotated copies).
+      Set to an empty string to skip `wtmpdb`.
 
   - name: MaxCount
     default: 10000
