@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io/ioutil"
 	"os"
@@ -402,7 +403,10 @@ func (self *Loader) WithApiLoader(filename string) *Loader {
 					fmt.Errorf("ApiLoader: %w", err),
 				}
 			}
-			self.Log("Loaded api config from %v", filename)
+			self.Log("Loaded api config from %v (User %v - %v)",
+				filename,
+				result.ApiConfig.Name,
+				result.ApiConfig.ClientCertFingerprint)
 			return result, nil
 		}})
 	return self
@@ -584,6 +588,20 @@ func read_api_config_from_file(filename string) (*config_proto.Config, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
+
+	// Calculate the fingerprint
+	cert, err := utils.ParseX509CertFromPemStr([]byte(result.ApiConfig.ClientCert))
+	if err != nil {
+		return nil, HardError{err}
+	}
+	result.ApiConfig.ClientCertFingerprint = fmt.Sprintf(
+		"%x", sha256.Sum256(cert.Raw))
+
+	// The name stored in the config file is not really relevant as we
+	// always use the CN in the certificate. So we just overwrite it
+	// with the correct name.
+	result.ApiConfig.Name = cert.Subject.CommonName
+
 	return result, nil
 }
 

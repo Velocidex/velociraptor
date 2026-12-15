@@ -415,6 +415,11 @@ message ApiClientConfig {
                "Generated from the 'velociraptor config api_client' command."
         }];
 
+    // The fingerprint calculated from client_cert above. This field
+    // is just a helpful reminder in the api config file - we dont
+    // really use it.
+    string client_cert_fingerprint = 8;
+
     string client_private_key = 3 [(sem_type) = {
             description: "Private key to go with the client_cert.",
         }];
@@ -423,6 +428,8 @@ message ApiClientConfig {
             description: "Location where the api endpoint will be available.",
         }];
 
+    // The name in the certificate. This field is just a helpful
+    // reminder in the api config file - we dont really use it.
     string name = 5 [(sem_type) = {
             description: "The CommonName for this API client.",
         }];

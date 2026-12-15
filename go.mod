@@ -13,7 +13,7 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/Masterminds/sprig/v3 v3.2.2
 	github.com/Showmax/go-fqdn v1.0.0
-	github.com/Velocidex/WinPmem/go-winpmem v0.0.0-20261021104259-7ffd418cf78d
+	github.com/Velocidex/WinPmem/go-winpmem v0.0.0-20261213075028-ea61d75713fb
 	github.com/Velocidex/amsi v0.0.0-20250418124629-ea341d1aa3f2
 	github.com/Velocidex/disklru v0.0.0-20260320011440-3c115228b6d7
 	github.com/Velocidex/etw v0.0.0-20261108143725-14b23aa9dbbf
@@ -92,7 +92,7 @@ require (
 	github.com/jackwakefield/gopac v1.0.2
 	github.com/juju/ratelimit v1.0.1
 	github.com/kaptinlin/jsonschema v0.5.2
-	github.com/klauspost/compress v1.20.3
+	github.com/klauspost/compress v1.20.5
 	github.com/leodido/go-syslog v1.0.1
 	github.com/lib/pq v1.10.9
 	github.com/lpar/gzipped v1.1.0
@@ -141,7 +141,7 @@ require (
 	golang.org/x/mod v0.43.0
 	golang.org/x/net v0.63.0
 	golang.org/x/oauth2 v0.36.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.15.0
 	golang.org/x/tools v0.53.0
@@ -153,14 +153,14 @@ require (
 	gopkg.in/gomail.v2 v2.0.0-20160411212932-81ebce5c23df
 	howett.net/plist v1.0.1
 	software.sslmate.com/src/go-pkcs12 v0.2.0
-	www.velocidex.com/golang/evtx v0.2.1-0.20261007074225-6bf21c30f7fe
+	www.velocidex.com/golang/evtx v0.2.1-0.20261214030330-d29c6e8260a6
 	www.velocidex.com/golang/go-ese v0.2.1-0.20260812030448-458e8abf4a57
 	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261103162018-5a41b3a7eccf
 	www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68
 	www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
 	www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
-	www.velocidex.com/golang/vfilter v0.0.0-20261211061635-a1d9e800c72b
+	www.velocidex.com/golang/vfilter v0.0.0-20261214022734-402bc7aaf77c
 	www.velocidex.com/golang/vtypes v0.0.0-20261127125624-ce9d69458e26
 )
 

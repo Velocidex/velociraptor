@@ -112,55 +112,73 @@ func GetGRPCUserInfo(
 	if ok {
 		tlsInfo, ok := peer.AuthInfo.(credentials.TLSInfo)
 		if ok && config_obj.API != nil {
-			// Extract the name from each incoming certificate
-			for _, peer_cert := range tlsInfo.State.PeerCertificates {
 
-				// This certificate is not valid, skip it.
-				chains, err := peer_cert.Verify(
-					x509.VerifyOptions{Roots: ca_pool})
-				if err != nil || len(chains) == 0 {
-					continue
-				}
+			// PeerCertificates is a list of certificates the client
+			// presented. Only the first certificate (the leaf
+			// certificate) is validated as to the client having the
+			// relevant private key, The other certificates are
+			// intermediaries and are not validated so we ignore them.
+			if len(tlsInfo.State.PeerCertificates) == 0 {
+				return nil, utils.InvalidCertError
+			}
 
-				result.Name, err = services.VerifyFingerprint(
-					ctx, config_obj, tlsInfo.State.PeerCertificates[0])
-				if err != nil {
-					return nil, err
-				}
+			// We only ever look at the first certificate (The leaf)
+			peer_cert := tlsInfo.State.PeerCertificates[0]
 
-				// Calls from the gRPC gateway are allowed to embed
-				// the authenticated web user in the metadata. This
-				// allows the API gateway to impersonate anyone - it
-				// must be trusted to convert web side authentication
-				// to a valid user name which it may pass in the call
-				// context.
-				md, ok := metadata.FromIncomingContext(ctx)
-				if ok {
-					userinfo := md.Get(constants.GRPC_MD_USER)
+			// This certificate is not valid, reject it.
+			chains, err := peer_cert.Verify(
+				x509.VerifyOptions{
+					CurrentTime: utils.GetTime().Now(),
 
-					// The user is trying to impersonate
-					if len(userinfo) == 1 && userinfo[0] != result.Name {
-						if canUserImpersonate(config_obj, result.Name) {
-							// gRPC metadata can only contain ASCII so
-							// we recover the UTF8 string from there.
-							result = &api_proto.VelociraptorUser{
-								Name: utils.UnQuote(userinfo[0]),
-							}
+					// We currently do not allow any intermediates to
+					// be specified by the client. The Certificate
+					// must be directly issued by the Velociraptor CA
+					Intermediates: nil,
+					Roots:         ca_pool,
+				})
+			if err != nil || len(chains) == 0 {
+				return nil, utils.Wrap(utils.InvalidCertError, "%v", err)
+			}
 
-							// Corresponds to the Grpc-Metadata-OrgId
-							// header added by api-service.js
-							org_id := md.Get(constants.GRPC_MD_ORG_ID)
-							if len(org_id) == 1 {
-								result.CurrentOrg = org_id[0]
-								if utils.IsRootOrg(result.CurrentOrg) {
-									result.CurrentOrg = ""
-								}
-							}
-						} else {
-							return nil, utils.Wrap(utils.PermissionDenied,
-								"User %v can not impersonate %v",
-								result.Name, userinfo[0])
+			// Check the expected fingerprint for the name - user keys
+			// are pinned to ensure they can be safely rotated.
+			result.Name, err = services.VerifyFingerprint(
+				ctx, config_obj, peer_cert)
+			if err != nil {
+				return nil, utils.Wrap(utils.InvalidCertError, "%v", err)
+			}
+
+			// Calls from the gRPC gateway are allowed to embed the
+			// authenticated web user in the metadata. This allows the
+			// API gateway to impersonate anyone - it must be trusted
+			// to convert web side authentication to a valid user name
+			// which it may pass in the call context.
+			md, ok := metadata.FromIncomingContext(ctx)
+			if ok {
+				userinfo := md.Get(constants.GRPC_MD_USER)
+
+				// The user is trying to impersonate
+				if len(userinfo) == 1 && userinfo[0] != result.Name {
+					if canUserImpersonate(config_obj, result.Name) {
+						// gRPC metadata can only contain ASCII so we
+						// recover the UTF8 string from there.
+						result = &api_proto.VelociraptorUser{
+							Name: utils.UnQuote(userinfo[0]),
 						}
+
+						// Corresponds to the Grpc-Metadata-OrgId
+						// header added by api-service.js
+						org_id := md.Get(constants.GRPC_MD_ORG_ID)
+						if len(org_id) == 1 {
+							result.CurrentOrg = org_id[0]
+							if utils.IsRootOrg(result.CurrentOrg) {
+								result.CurrentOrg = ""
+							}
+						}
+					} else {
+						return nil, utils.Wrap(utils.PermissionDenied,
+							"User %v can not impersonate %v",
+							result.Name, userinfo[0])
 					}
 				}
 			}

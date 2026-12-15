@@ -15,6 +15,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/json"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	vfilter "www.velocidex.com/golang/vfilter"
 )
 
@@ -73,14 +74,11 @@ func TestMarshalAzureRow(t *testing.T) {
 		Set("Name", "evil.exe")
 
 	data, err := marshal_azure_row(ctx, scope, row, opts)
-	if err != nil {
-		t.Fatalf("marshal_azure_row: %v", err)
-	}
+	assert.NoError(t, err, "marshal_azure_row: %v", err)
 
 	var out map[string]stdjson.RawMessage
-	if err := stdjson.Unmarshal(data, &out); err != nil {
-		t.Fatalf("output is not valid JSON: %v (%s)", err, data)
-	}
+	err = stdjson.Unmarshal(data, &out)
+	assert.NoError(t, err, "output is not valid JSON: %v (%s)", err, data)
 
 	// Structured metadata columns are lifted out of the raw row.
 	assertJSONString(t, out, "Artifact", "Windows.System.Pslist")
