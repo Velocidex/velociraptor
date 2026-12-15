@@ -62,6 +62,9 @@
     "flow_id": {
      "type": "string"
     },
+    "note": {
+     "type": "string"
+    },
     "state": {
      "type": "string"
     },
@@ -178,6 +181,9 @@
        "type": "integer"
       },
       "flow_id": {
+       "type": "string"
+      },
+      "note": {
        "type": "string"
       },
       "state": {
@@ -722,7 +728,7 @@
    "readOnlyHint": true,
    "title": "Get collection"
   },
-  "description": "State of one collection: running, unresponsive (client offline), finished or error, its status message, row and upload counts, and artifacts_with_results (the result sets get_results can read).",
+  "description": "State of one collection: queued (not delivered to the client yet, for example while it is offline; a note says when the client was last seen), running, unresponsive (delivered, but no update from the client for over 5 minutes), finished or error, its status message, row and upload counts, and artifacts_with_results (the result sets get_results can read).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -776,6 +782,9 @@
      "type": "integer"
     },
     "flow_id": {
+     "type": "string"
+    },
+    "note": {
      "type": "string"
     },
     "state": {
@@ -1357,6 +1366,9 @@
         "type": "integer"
        },
        "flow_id": {
+        "type": "string"
+       },
+       "note": {
         "type": "string"
        },
        "state": {

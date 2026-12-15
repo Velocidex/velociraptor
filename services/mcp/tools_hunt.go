@@ -415,11 +415,16 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 	if uint64(len(out.Rows)) > rows {
 		out.Rows = out.Rows[:rows]
 	}
+	queued := 0
 	for _, row := range out.Rows {
 		// Use the same state names as get_collection.
 		if s, ok := row["State"].(string); ok {
 			if v, ok := flows_proto.ArtifactCollectorContext_State_value[s]; ok {
-				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v))
+				client_id, _ := row["ClientId"].(string)
+				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v), client_id, 0)
+				if row["State"] == "queued" {
+					queued++
+				}
 			}
 		}
 		// StartedTime is in milliseconds.
@@ -438,6 +443,12 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 			return ResultsOut{}, err
 		}
 		out.Note = fmt.Sprintf("No clients have run this hunt yet; it is %s.", huntState(h))
+	}
+	if queued > 0 {
+		out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
+			"%d %s on this page %s queued: not delivered to the client yet, usually because it is offline. "+
+				"get_client shows when a client was last seen.",
+			queued, plural(queued, "collection", "collections"), isAre(queued)))
 	}
 	return out, nil
 }

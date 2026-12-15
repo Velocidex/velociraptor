@@ -87,15 +87,27 @@ func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifact
 func (self *fakeAPI) CollectArtifact(ctx context.Context, in *flows_proto.ArtifactCollectorArgs,
 	opts ...grpc.CallOption) (*flows_proto.ArtifactCollectorResponse, error) {
 	self.collected = append(self.collected, in)
+	// Like the real launcher: RUNNING until the client picks it up.
+	self.flows["F.NEW"] = &flows_proto.ArtifactCollectorContext{
+		ClientId: in.ClientId, SessionId: "F.NEW",
+		State: flows_proto.ArtifactCollectorContext_RUNNING}
 	return &flows_proto.ArtifactCollectorResponse{FlowId: "F.NEW"}, nil
 }
 
 const mac = "C.1025c77069f0f652"
 
+// The tests' clock, for "last seen" notes.
+var testNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+
+func init() {
+	now = func() time.Time { return testNow }
+}
+
 func newFake() *fakeAPI {
 	return &fakeAPI{
 		clients: map[string]*api_proto.ApiClient{
-			mac: {ClientId: mac, OsInfo: &api_proto.Uname{System: "darwin", Hostname: "Mac"}},
+			mac: {ClientId: mac, OsInfo: &api_proto.Uname{System: "darwin", Hostname: "Mac"},
+				LastSeenAt: uint64(testNow.Add(-42 * time.Minute).UnixMicro())},
 		},
 		flows: map[string]*flows_proto.ArtifactCollectorContext{
 			"F.DONE": {ClientId: mac, SessionId: "F.DONE",
@@ -105,6 +117,11 @@ func newFake() *fakeAPI {
 				State: flows_proto.ArtifactCollectorContext_FINISHED},
 			"F.BUSY": {ClientId: mac, SessionId: "F.BUSY",
 				State: flows_proto.ArtifactCollectorContext_IN_PROGRESS},
+			// Scheduled, never delivered: the client is offline.
+			"F.QUEUED": {ClientId: mac, SessionId: "F.QUEUED",
+				State: flows_proto.ArtifactCollectorContext_RUNNING},
+			"F.FAILED": {ClientId: mac, SessionId: "F.FAILED",
+				State: flows_proto.ArtifactCollectorContext_ERROR},
 		},
 		artifacts: map[string]*artifacts_proto.Artifact{
 			"Generic.Client.Info":   {Name: "Generic.Client.Info"},
@@ -160,22 +177,67 @@ func TestGetClientUnknownIsAnError(t *testing.T) {
 // ------------------------------------------------------------- States
 
 func TestFlowStateNames(t *testing.T) {
-	for state, want := range map[flows_proto.ArtifactCollectorContext_State]string{
-		flows_proto.ArtifactCollectorContext_RUNNING:      "running",
-		flows_proto.ArtifactCollectorContext_WAITING:      "running",
-		flows_proto.ArtifactCollectorContext_IN_PROGRESS:  "running",
-		flows_proto.ArtifactCollectorContext_UNRESPONSIVE: "unresponsive",
-		flows_proto.ArtifactCollectorContext_FINISHED:     "finished",
-		flows_proto.ArtifactCollectorContext_ERROR:        "error",
+	for _, c := range []struct {
+		state    flows_proto.ArtifactCollectorContext_State
+		client   string
+		inflight uint64
+		want     string
+	}{
+		// Not delivered yet: no in-flight time.
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, "queued"},
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 1796852189, "running"},
+		// Server artifacts are never delivered to a client.
+		{flows_proto.ArtifactCollectorContext_RUNNING, "server", 0, "running"},
+		{flows_proto.ArtifactCollectorContext_WAITING, mac, 1796852189, "running"},
+		{flows_proto.ArtifactCollectorContext_IN_PROGRESS, mac, 1796852189, "running"},
+		{flows_proto.ArtifactCollectorContext_UNRESPONSIVE, mac, 1796852189, "unresponsive"},
+		{flows_proto.ArtifactCollectorContext_FINISHED, mac, 0, "finished"},
+		{flows_proto.ArtifactCollectorContext_ERROR, mac, 0, "error"},
 	} {
-		if got := flowState(state); got != want {
-			t.Errorf("flowState(%s) = %q, want %q", state, got, want)
+		if got := flowState(c.state, c.client, c.inflight); got != c.want {
+			t.Errorf("flowState(%s, %s, %d) = %q, want %q", c.state, c.client, c.inflight, got, c.want)
 		}
 	}
-	if !isActive(flows_proto.ArtifactCollectorContext_UNRESPONSIVE) ||
-		isActive(flows_proto.ArtifactCollectorContext_FINISHED) {
-		t.Error("isActive is wrong")
+	for state, want := range map[string]bool{
+		"queued": true, "running": true, "unresponsive": true,
+		"finished": false, "error": false,
+	} {
+		assert.Equal(t, want, isActive(state), state)
 	}
+}
+
+func TestAgo(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		20 * time.Second: "less than a minute ago",
+		time.Minute:      "1 minute ago",
+		42 * time.Minute: "42 minutes ago",
+		5 * time.Hour:    "5 hours ago",
+		80 * time.Hour:   "3 days ago",
+	} {
+		assert.Equal(t, want, ago(uint64(testNow.Add(-d).UnixMicro())), d.String())
+	}
+}
+
+func TestGetCollectionSaysQueued(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.QUEUED"})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", out.State)
+	assert.Contains(t, out.Note, "not been delivered to the client yet")
+	assert.Contains(t, out.Note, "last seen 42 minutes ago (2026-12-14T11:18:00Z)")
+
+	// Only a queued collection gets the note.
+	out, err = s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.BUSY"})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note)
+}
+
+func TestQueuedCollectionCanBeCancelled(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	_, err := s.cancelCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.QUEUED"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"F.QUEUED"}, api.cancelled)
 }
 
 func TestGetCollectionSaysRunning(t *testing.T) {
@@ -237,12 +299,30 @@ func TestResultsEmptyWhileRunning(t *testing.T) {
 	}
 }
 
+func TestResultsEmptyWhileQueued(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.QUEUED",
+		Artifact: "MacOS.Sys.Pslist"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "No rows yet. Queued")
+	assert.Contains(t, out.Note, "42 minutes ago")
+}
+
+func TestResultsEmptyFailedCollection(t *testing.T) {
+	s := newTestServer(newFake())
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.FAILED",
+		Artifact: "MacOS.Sys.Pslist"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "the collection ended in error with no results")
+}
+
 func TestResultsEmptyCollection(t *testing.T) {
 	s := newTestServer(newFake())
 	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.EMPTY",
 		Artifact: "MacOS.Sys.Pslist"})
 	require.NoError(t, err)
-	if !strings.Contains(out.Note, "does not mean the host is clean") {
+	if !strings.Contains(out.Note, "does not mean the host is clean") ||
+		!strings.Contains(out.Note, "the collection finished with no results") {
 		t.Fatalf("note %q", out.Note)
 	}
 }
@@ -325,8 +405,9 @@ func TestCollectSendsLimitsAndParameters(t *testing.T) {
 	out, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
 		Artifact: "MacOS.Sys.Pslist", Parameters: map[string]string{"processRegex": "velo"}})
 	require.NoError(t, err)
-	if out.Collection.FlowID != "F.NEW" || out.Collection.State != "running" {
-		t.Fatalf("got %+v", out.Collection)
+	if out.Collection.FlowID != "F.NEW" || out.Collection.State != "queued" ||
+		!strings.Contains(out.Note, "last seen 42 minutes ago") {
+		t.Fatalf("got %+v, note %q", out.Collection, out.Note)
 	}
 	args := api.collected[0]
 	if args.MaxRows != 10000 || args.Timeout != 600 || args.CpuLimit != 50 {
@@ -398,6 +479,36 @@ func TestListCollectionsSummarized(t *testing.T) {
 	if strings.Contains(string(data), "_Flow") || strings.Contains(string(data), "query_stats") {
 		t.Fatalf("raw flow leaked: %s", data)
 	}
+}
+
+func TestListCollectionsSaysQueued(t *testing.T) {
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State", "_Flow"},
+		TotalRows: 3,
+		Rows: []*api_proto.Row{
+			flowRow("F.1", "RUNNING", ""),
+			flowRow("F.2", "RUNNING", ""),
+			flowRow("F.3", "FINISHED", ""),
+		},
+	}
+	s := newTestServer(newFake())
+	out, err := s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", out.Collections[0].State)
+	assert.Equal(t, "finished", out.Collections[2].State)
+	assert.Contains(t, out.Note, "2 collections are queued")
+	assert.Contains(t, out.Note, "last seen 42 minutes ago")
+
+	// The fallback without _Flow names it the same way.
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State"},
+		TotalRows: 1,
+		Rows:      []*api_proto.Row{{Json: `["F.4","RUNNING"]`}},
+	}
+	out, err = s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", out.Collections[0].State)
+	assert.Contains(t, out.Note, "1 collection is queued")
 }
 
 func TestListCollectionsFallbackWithoutFlow(t *testing.T) {

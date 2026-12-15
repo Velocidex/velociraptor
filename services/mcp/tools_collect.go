@@ -120,33 +120,40 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 	}
 
 	out := CollectOut{Limits: self.limits()}
+	// A new collection is queued until the client picks it up. Read
+	// its real state at once, then optionally wait for a quick
+	// collection to finish.
 	out.Collection = CollectionOut{
 		ClientID:             in.ClientID,
 		FlowID:               resp.GetFlowId(),
-		State:                "running",
+		State:                "queued",
 		Artifacts:            []string{in.Artifact},
 		ArtifactsWithResults: []string{},
 	}
-
-	// Optionally wait for a quick collection to finish.
 	wait := clamp(in.WaitSeconds, 0, 30)
 	deadline := time.Now().Add(time.Duration(wait) * time.Second)
-	for wait > 0 && time.Now().Before(deadline) {
-		select {
-		case <-ctx.Done():
-			return out, nil
-		case <-time.After(time.Second):
-		}
+poll:
+	for {
 		f, err := self.fetchFlow(ctx, in.ClientID, out.Collection.FlowID)
-		if err != nil {
-			continue
+		if err == nil {
+			out.Collection = summarizeFlow(f)
+			if !isActive(out.Collection.State) {
+				break
+			}
 		}
-		out.Collection = summarizeFlow(f)
-		if !isActive(f.GetState()) {
+		if !time.Now().Before(deadline) {
 			break
 		}
+		select {
+		case <-ctx.Done():
+			break poll
+		case <-time.After(time.Second):
+		}
 	}
-	if state := out.Collection.State; state == "running" || state == "unresponsive" {
+	switch state := out.Collection.State; state {
+	case "queued":
+		out.Note = self.queuedNote(ctx, in.ClientID)
+	case "running", "unresponsive":
 		out.Note = "Still " + state + ". Check again with get_collection."
 	}
 	return out, nil
@@ -244,10 +251,10 @@ func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 	if err != nil {
 		return CollectionOut{}, err
 	}
-	if !isActive(f.GetState()) {
+	if state := collectionState(f); !isActive(state) {
 		return CollectionOut{}, fmt.Errorf(
 			"collection %s is already %s; there is nothing to cancel",
-			in.FlowID, flowState(f.GetState()))
+			in.FlowID, state)
 	}
 	_, err = self.api().CancelFlow(ctx, &api_proto.ApiFlowRequest{
 		ClientId: in.ClientID,

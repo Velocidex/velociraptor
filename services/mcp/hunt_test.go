@@ -503,6 +503,24 @@ func TestHuntFlowsUseCollectionStateNames(t *testing.T) {
 	require.Len(t, out.Rows, 1)
 	assert.Equal(t, "finished", out.Rows[0]["State"])
 	assert.Equal(t, "2023-11-14T22:13:20Z", out.Rows[0]["StartedTime"])
+	assert.NotContains(t, out.Note, "queued")
+}
+
+func TestHuntFlowsSayQueued(t *testing.T) {
+	api := newHuntFake()
+	row, _ := json.Marshal([]any{mac, "Mac", "F.1", 0, "RUNNING", 0, 0, 0})
+	api.flows = &api_proto.GetTableResponse{
+		Columns: []string{"ClientId", "Hostname", "FlowId", "StartedTime",
+			"State", "Duration", "TotalBytes", "TotalRows"},
+		Rows:      []*api_proto.Row{{Json: string(row)}},
+		TotalRows: 1,
+	}
+	s := newHuntServer(api)
+	out, err := s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	require.Len(t, out.Rows, 1)
+	assert.Equal(t, "queued", out.Rows[0]["State"])
+	assert.Contains(t, out.Note, "1 collection on this page is queued")
 }
 
 func TestHuntToolsNeedTheHuntTier(t *testing.T) {

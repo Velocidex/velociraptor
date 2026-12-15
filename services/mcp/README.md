@@ -40,6 +40,12 @@ the AI client (MCP elicitation); a client that cannot ask, or a user
 who declines, means no collection. `--force_without_confirmation` skips
 the question, for unattended agents only.
 
+A collection is `queued` until its client picks it up (an offline
+client's collections stay queued, and the reply says when the client
+was last seen), then `running`, and ends `finished` or `error`.
+`unresponsive` means the client took the collection but has sent no
+update for over 5 minutes.
+
 `create_hunt` always creates a paused hunt, tagged `mcp`, which only
 needs `collect_client`: Velociraptor separates proposing a hunt from
 starting it. A hunt can collect several artifacts, each with its own
