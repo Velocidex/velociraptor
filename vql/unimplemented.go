@@ -190,7 +190,11 @@ func InstallUnimplemented(scope vfilter.Scope) {
 		"windows_amd64_cgo",
 		"windows_amd64_nocgo",
 		"darwin_amd64_nocgo",
-		"darwin_amd64_cgo":
+		"darwin_amd64_cgo",
+		"darwin_arm64_nocgo",
+		"darwin_arm64_cgo",
+		"linux_arm64_nocgo",
+		"linux_arm64_cgo":
 
 		data, err := utils.GzipUncompress(assets.FileDocsReferencesVqlYaml)
 		if err != nil {

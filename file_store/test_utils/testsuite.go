@@ -286,6 +286,25 @@ func (self *TestSuite) TearDownTest() {
 		self.Sm.Close()
 	}
 
+	// The org services were started with self.Wg, which Sm.Close()
+	// does not wait for. Wait until they have stopped: some write
+	// to storage as they shut down (e.g. the client info snapshot),
+	// and a write after the stores are cleared below leaks into the
+	// next test.
+	if self.Wg != nil {
+		done := make(chan bool)
+		go func() {
+			self.Wg.Wait()
+			close(done)
+		}()
+
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			self.T().Fatalf("Timed out waiting for services to exit")
+		}
+	}
+
 	file_store.FlushFilestore(self.ConfigObj)
 
 	// These may not be memory based in the test switched to other

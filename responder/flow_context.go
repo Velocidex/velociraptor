@@ -294,7 +294,15 @@ func (self *FlowContext) _Close() {
 		self.checkpoint = ""
 	}
 
-	self.flushLogMessages(self.ctx)
+	// Send the last log messages before the final status, and wait
+	// until they are sent: a background flush would race the cancel
+	// below and could drop them.
+	for _, msg := range self.pendingLogMessages() {
+		select {
+		case <-self.ctx.Done():
+		case self.output <- msg:
+		}
+	}
 	self.sendStats()
 	self.cancel()
 }
@@ -332,19 +340,7 @@ func (self *FlowContext) FlushLogMessages(ctx context.Context) {
 }
 
 func (self *FlowContext) flushLogMessages(ctx context.Context) {
-	var messages []*crypto_proto.VeloMessage
-	buf, id, count, error_message := self.getLogMessages()
-	if len(buf) > 0 {
-		messages = append(messages, &crypto_proto.VeloMessage{
-			SessionId: self.flow_id,
-			RequestId: constants.LOG_SINK,
-			LogMessage: &crypto_proto.LogMessage{
-				Id:           int64(id),
-				NumberOfRows: count,
-				Jsonl:        string(buf),
-				ErrorMessage: error_message,
-			}})
-	}
+	messages := self.pendingLogMessages()
 
 	// Dump the messages to the output in the background so we do not
 	// block the locks for too long.
@@ -358,6 +354,24 @@ func (self *FlowContext) flushLogMessages(ctx context.Context) {
 			}
 		}
 	}()
+}
+
+// Drains the cached log messages into messages ready to send.
+func (self *FlowContext) pendingLogMessages() []*crypto_proto.VeloMessage {
+	var messages []*crypto_proto.VeloMessage
+	buf, id, count, error_message := self.getLogMessages()
+	if len(buf) > 0 {
+		messages = append(messages, &crypto_proto.VeloMessage{
+			SessionId: self.flow_id,
+			RequestId: constants.LOG_SINK,
+			LogMessage: &crypto_proto.LogMessage{
+				Id:           int64(id),
+				NumberOfRows: count,
+				Jsonl:        string(buf),
+				ErrorMessage: error_message,
+			}})
+	}
+	return messages
 }
 
 // Alert messages are sent in their own packet because the server will
