@@ -13,6 +13,7 @@ import (
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/responder"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 )
 
@@ -245,7 +246,8 @@ func TestRingBufferCorruption(t *testing.T) {
 	// Create a very short file.
 	os.Remove(filename)
 
-	fd, err = os.OpenFile(filename, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+	fd, err = os.OpenFile(filename,
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(t, err)
 	n, err = fd.Write([]byte{20, 0, 0, 0, 0, 0, 0, 0})
 	assert.NoError(t, err)
@@ -260,7 +262,8 @@ func TestRingBufferCorruption(t *testing.T) {
 	assert.Equal(t, int64(FirstRecordOffset), ring_buffer.header.WritePointer)
 
 	// Invalid header.
-	fd, err = os.OpenFile(filename, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+	fd, err = os.OpenFile(filename,
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(t, err)
 	fd.Seek(0, 0)
 	n, err = fd.Write([]byte{20, 0, 0, 0, 0, 0, 0, 0})

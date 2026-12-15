@@ -324,7 +324,7 @@ func doQuery() error {
 	out_fd := os.Stdout
 	if *output_file != "" {
 		out_fd, err = os.OpenFile(*output_file,
-			os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		if err != nil {
 			return err
 		}

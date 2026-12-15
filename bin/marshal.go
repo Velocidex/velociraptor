@@ -68,7 +68,8 @@ func storeScopeInFile(filename string, scope types.Scope) error {
 		return err
 	}
 
-	fd, err := os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	fd, err := os.OpenFile(filename,
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return err
 	}

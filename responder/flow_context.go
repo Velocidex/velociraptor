@@ -550,7 +550,7 @@ func (self *FlowContext) getStats() *crypto_proto.VeloMessage {
 		serialized, err := json.Marshal(result)
 		if err == nil {
 			fd, err := os.OpenFile(self.checkpoint,
-				os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+				utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 			if err == nil {
 				_, _ = fd.Write(serialized)
 			}

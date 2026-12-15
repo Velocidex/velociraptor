@@ -15,6 +15,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting"
@@ -110,7 +111,7 @@ func (self *SyslogWatcherTestSuite) TearDownTest() {
 
 func (self *SyslogWatcherTestSuite) truncateFile() {
 	fd, err := os.OpenFile(self.temp_file,
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fd.Close()
 }

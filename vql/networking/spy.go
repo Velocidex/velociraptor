@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"www.velocidex.com/golang/velociraptor/accessors/file"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -45,7 +46,7 @@ func GetTraceFile(config_obj *config_proto.Config) *os.File {
 		logger := logging.GetLogger(config_obj, &logging.ClientComponent)
 
 		fd, err := os.OpenFile(config_obj.Client.InsecureNetworkTraceFile,
-			os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+			file.TRUCATE_FILE_FLAGS, file.DEFAULT_PERMISSION)
 		if err != nil {
 			logger.Error("MaybeSpyOnWSDialer: Unable to open network trace file %v: %v\n",
 				config_obj.Client.InsecureNetworkTraceFile, err)

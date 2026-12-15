@@ -699,8 +699,7 @@ func (self *Container) Stats() *api_proto.ContainerStats {
 func NewContainer(
 	config_obj *config_proto.Config,
 	path string, password string, level int64, metadata []vfilter.Row) (*Container, error) {
-	fd, err := os.OpenFile(
-		path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
+	fd, err := os.OpenFile(path, utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return nil, err
 	}

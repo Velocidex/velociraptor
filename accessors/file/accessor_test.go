@@ -67,8 +67,7 @@ func (self *AccessorWindowsTestSuite) TestNoCase() {
 	assert.NoError(self.T(), err)
 
 	file_path := filepath.Join(dirname, "1.txt")
-	fd, err := os.OpenFile(file_path,
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0777)
+	fd, err := os.OpenFile(file_path, utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fd.Write([]byte("Hello world"))
 	fd.Close()
@@ -117,8 +116,7 @@ func (self *AccessorWindowsTestSuite) TestSymlinks() {
 	assert.NoError(self.T(), err)
 
 	file_path := filepath.Join(dirname, "1.txt")
-	fd, err := os.OpenFile(file_path,
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0777)
+	fd, err := os.OpenFile(file_path, utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fd.Write([]byte("Hello world"))
 	fd.Close()

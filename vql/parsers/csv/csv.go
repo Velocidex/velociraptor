@@ -22,10 +22,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
+	"www.velocidex.com/golang/velociraptor/accessors/file"
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/config"
 	"www.velocidex.com/golang/velociraptor/file_store/csv"
@@ -281,8 +281,8 @@ func (self WriteCSVPlugin) Call(
 				return
 			}
 
-			file, err := os.OpenFile(underlying_file,
-				os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+			file, err := file.OpenFileForWriting(scope, underlying_file,
+				file.TRUCATE_FILE_FLAGS, file.DEFAULT_PERMISSION)
 			if err != nil {
 				scope.Log("write_csv: Unable to open file %s: %s",
 					arg.Filename, err.Error())
