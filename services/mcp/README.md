@@ -33,12 +33,37 @@ user.
 | collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
 | hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
 | query | `--enable query` | `run_vql` | `reader` role plus `any_query`, on its own API user |
+| server | `--enable server` | `collect_server_artifact` | `reader` role plus `collect_server` and each artifact's required permissions, on its own API user |
+
+`collect_artifact` and `create_hunt` take client artifacts only: a
+`client_event` artifact is a monitoring query that would run until the
+collection's timeout, and `server` and `server_event` artifacts work on
+the server's own data (its clients, hunts and users), which a client
+doesn't have.
+
+`collect_server_artifact` runs a `server` artifact on the server, with
+its parameters, as a stored collection with client ID `server`, as the
+GUI's Server Artifacts screen does. The model follows it with
+`get_collection` and reads its rows with `get_results`, both with
+`client_id` `server`. The server checks `collect_server` and the
+artifact's own required permissions. Some server artifacts change the
+server, such as `Server.Utils.DeleteClient` or
+`Server.Utils.DeleteFlow` (most of those only act when a parameter
+such as `ReallyDoIt` is set), so the tool is marked destructive and
+the server tier should have its own API user with only the permissions
+it needs.
 
 `collect_artifact` refuses an artifact meant for another OS than the
 client. If the model sets `force`, the user is asked to confirm through
 the AI client (MCP elicitation); a client that cannot ask, or a user
 who declines, means no collection. `--force_without_confirmation` skips
 the question, for unattended agents only.
+
+A collection is `queued` until its client picks it up (an offline
+client's collections stay queued, and the reply says when the client
+was last seen), then `running`, and ends `finished` or `error`.
+`unresponsive` means the client took the collection but has sent no
+update for over 5 minutes.
 
 `create_hunt` always creates a paused hunt, tagged `mcp`, which only
 needs `collect_client`: Velociraptor separates proposing a hunt from
@@ -51,14 +76,17 @@ that cannot ask, or a user who declines, means the hunt stays paused.
 `--start_hunt_without_confirmation` skips the question, for unattended
 agents only.
 
-`validate_vql` checks VQL through the LSP endpoint without running
-it. `run_vql` runs VQL on the server like a notebook cell: it validates
+`validate_vql` checks VQL through the LSP endpoint without running it.
+`run_vql` runs VQL on the server like a notebook cell: it validates
 the query first and refuses one with errors, then returns at most
-`--page_rows` rows and stops the query there. The rows aren't stored,
-so there is no next page; the model is told to narrow the query
-instead. The query runs with the API user's own permissions, so with
-only `any_query` it can read and process data on the server but not
-run programs, write files, collect from clients or start hunts.
+`--page_rows` rows and stops the query there. The server stops a query
+a few seconds before `--call_timeout`, so a slow query returns the
+rows it had with a note rather than failing as if the server were
+down. The rows aren't stored, so there is no next page; the model is
+told to narrow the query instead. The query runs with the API user's
+own permissions, so with only `any_query` it can read and process data
+on the server but not run programs, write files, collect from clients
+or start hunts.
 
 Give the query tier its own API user. VQL has its own `collect_client()`
 and `hunt()` functions, so a user that has `any_query` together with
@@ -67,7 +95,13 @@ and `hunt()` functions, so a user that has `any_query` together with
 
 `get_hunt_results` returns a hunt's first 100 rows from all clients,
 which is all the API gives. For more, page through `get_hunt_flows`
-and read each client's rows with `get_results`.
+and read each client's rows with `get_results`; with the query tier
+enabled, the model is pointed at `run_vql` and `hunt_results()`
+instead.
+
+`find_clients`, `list_collections` and `list_hunts` page with
+`start_row`: each reply gives the total and, while there is more,
+`next_start_row`.
 
 Collections and hunts a model starts are limited by `--collect_max_rows`,
 `--collect_max_upload`, `--collect_timeout` and `--collect_cpu_limit`.
@@ -180,13 +214,14 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | Every call fails with a connection error | The key points at `127.0.0.1:8001` from another machine, or the port is blocked | Step 2 |
 | The client shows the server as failed at start | A relative path, a binary without `mcp`, or a file that is not an API client config | Run the configured command by hand |
 | `PermissionDenied ... COLLECT_CLIENT` | `--enable collect` without the `collect_client` permission | Grant it, or drop `--enable collect` |
+| `PermissionDenied ... COLLECT_SERVER` | `--enable server` without the `collect_server` permission | Grant it, or drop `--enable server` |
 | "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
 
 ## Flags
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--enable` | none | Tiers to enable besides read: `collect`, `hunt`, `query` |
+| `--enable` | none | Tiers to enable besides read: `collect`, `hunt`, `query`, `server` |
 | `--log` | none | Write one JSON line per tool call to this file |
 | `--collect_max_rows` | 10000 | Row limit for each collection a model starts, and for each client in a hunt |
 | `--collect_max_upload` | 104857600 | Upload byte limit for each collection |

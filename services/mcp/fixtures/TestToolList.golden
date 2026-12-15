@@ -11,7 +11,7 @@
    "additionalProperties": false,
    "properties": {
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for a server artifact collection.",
      "type": "string"
     },
     "flow_id": {
@@ -62,6 +62,9 @@
     "flow_id": {
      "type": "string"
     },
+    "note": {
+     "type": "string"
+    },
     "state": {
      "type": "string"
     },
@@ -106,7 +109,7 @@
    "readOnlyHint": false,
    "title": "Collect artifact"
   },
-  "description": "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. Row, upload, time and CPU limits are set by the operator. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
+  "description": "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. Row, upload, time and CPU limits are set by the operator. Only client artifacts can be collected, not event or server artifacts. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -180,6 +183,134 @@
       "flow_id": {
        "type": "string"
       },
+      "note": {
+       "type": "string"
+      },
+      "state": {
+       "type": "string"
+      },
+      "status": {
+       "type": "string"
+      },
+      "total_logs": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "total_rows": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "total_uploaded_bytes": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "total_uploaded_files": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "client_id",
+      "flow_id",
+      "state",
+      "artifacts",
+      "artifacts_with_results",
+      "total_rows",
+      "total_uploaded_files",
+      "total_uploaded_bytes",
+      "total_logs"
+     ],
+     "type": "object"
+    },
+    "limits": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "collection",
+    "limits"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "readOnlyHint": false,
+   "title": "Collect server artifact"
+  },
+  "description": "Run one server artifact on the Velociraptor server, with optional parameters, as a stored collection (as the GUI's Server Artifacts screen does). Returns the flow ID at once (or after wait_seconds); follow it with get_collection and read its rows with get_results, both with client_id server. It runs with this connection's permissions: the server checks COLLECT_SERVER and the artifact's required permissions. Some server artifacts change the server, for example deleting clients or flows: read the artifact with get_artifact first, and run one that changes anything only when the user asks for it. Row, upload, time and CPU limits are set by the operator.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "artifact": {
+     "description": "The server artifact's full name, for example Server.Utils.ListUsers (list_artifacts with type server).",
+     "type": "string"
+    },
+    "parameters": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Artifact parameters by name (see get_artifact). Omit to use the defaults.",
+     "type": "object"
+    },
+    "wait_seconds": {
+     "description": "Wait up to this many seconds (at most 30) for the collection to finish before returning. 0 returns at once.",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "artifact"
+   ],
+   "type": "object"
+  },
+  "name": "collect_server_artifact",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "collection": {
+     "additionalProperties": false,
+     "properties": {
+      "artifacts": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "artifacts_with_results": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "client_id": {
+       "type": "string"
+      },
+      "created": {
+       "type": "string"
+      },
+      "creator": {
+       "type": "string"
+      },
+      "execution_ms": {
+       "type": "integer"
+      },
+      "flow_id": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
       "state": {
        "type": "string"
       },
@@ -237,7 +368,7 @@
    "readOnlyHint": false,
    "title": "Create hunt"
   },
-  "description": "Create a hunt that collects one or more artifacts on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
+  "description": "Create a hunt that collects one or more client artifacts (not event or server artifacts) on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -446,7 +577,7 @@
    "readOnlyHint": true,
    "title": "Find clients"
   },
-  "description": "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen.",
+  "description": "Search Velociraptor clients (endpoints) by hostname, client ID or label. Returns each client's ID, hostname, OS and when it was last seen. Page through them with start_row and next_start_row.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -457,6 +588,11 @@
     "query": {
      "description": "Search, as in the GUI search box: a hostname, a client ID, label:\u003cname\u003e, host:\u003cname\u003e, or all. Defaults to all.",
      "type": "string"
+    },
+    "start_row": {
+     "description": "First client to return (default 0). Use next_start_row from the previous page.",
+     "minimum": 0,
+     "type": "integer"
     }
    },
    "type": "object"
@@ -519,6 +655,10 @@
       "array"
      ]
     },
+    "next_start_row": {
+     "minimum": 0,
+     "type": "integer"
+    },
     "note": {
      "type": "string"
     },
@@ -540,7 +680,7 @@
    "readOnlyHint": true,
    "title": "Get artifact"
   },
-  "description": "One artifact's description, parameters (with defaults), sources and required permissions. Read this before collecting an artifact.",
+  "description": "One artifact's description, parameters (with defaults), sources, required permissions, and implied permissions (what it can do on a client beyond its collector's own permissions, such as EXECVE). Read this before collecting an artifact.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -563,6 +703,15 @@
     },
     "description": {
      "type": "string"
+    },
+    "implied_permissions": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
     },
     "name": {
      "type": "string"
@@ -722,12 +871,12 @@
    "readOnlyHint": true,
    "title": "Get collection"
   },
-  "description": "State of one collection: running, unresponsive (client offline), finished or error, its status message, row and upload counts, and artifacts_with_results (the result sets get_results can read).",
+  "description": "State of one collection: queued (not delivered to the client yet, for example while it is offline; a note says when the client was last seen), running, unresponsive (delivered, but no update from the client for over 5 minutes), finished or error, its status message, row and upload counts, and artifacts_with_results (the result sets get_results can read).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for a server artifact collection.",
      "type": "string"
     },
     "flow_id": {
@@ -776,6 +925,9 @@
      "type": "integer"
     },
     "flow_id": {
+     "type": "string"
+    },
+    "note": {
      "type": "string"
     },
     "state": {
@@ -1142,7 +1294,7 @@
      "type": "string"
     },
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for a server artifact collection.",
      "type": "string"
     },
     "columns": {
@@ -1300,16 +1452,21 @@
    "readOnlyHint": true,
    "title": "List collections"
   },
-  "description": "Recent collections (flows) on a client, newest first, with their artifacts and state.",
+  "description": "Collections (flows) on a client, newest first, with their artifacts and state. Page through them with start_row and next_start_row.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
     "client_id": {
-     "description": "The client ID.",
+     "description": "The client ID, or server for server artifact collections.",
      "type": "string"
     },
     "limit": {
      "description": "Maximum number of collections to return, newest first (default 20, at most 100).",
+     "type": "integer"
+    },
+    "start_row": {
+     "description": "First collection to return (default 0). Use next_start_row from the previous page.",
+     "minimum": 0,
      "type": "integer"
     }
    },
@@ -1359,6 +1516,9 @@
        "flow_id": {
         "type": "string"
        },
+       "note": {
+        "type": "string"
+       },
        "state": {
         "type": "string"
        },
@@ -1400,6 +1560,10 @@
       "array"
      ]
     },
+    "next_start_row": {
+     "minimum": 0,
+     "type": "integer"
+    },
     "note": {
      "type": "string"
     },
@@ -1420,12 +1584,17 @@
    "readOnlyHint": true,
    "title": "List hunts"
   },
-  "description": "Recent hunts, newest first, with their state, artifacts and how many clients have run them.",
+  "description": "Hunts, newest first, with their state, artifacts and how many clients have run them. Archived hunts are left out. Page through them with start_row and next_start_row.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
     "limit": {
      "description": "Maximum number of hunts to return, newest first (default 20, at most 100).",
+     "type": "integer"
+    },
+    "start_row": {
+     "description": "First hunt to return (default 0). Use next_start_row from the previous page.",
+     "minimum": 0,
      "type": "integer"
     }
    },
@@ -1521,6 +1690,10 @@
       "array"
      ]
     },
+    "next_start_row": {
+     "minimum": 0,
+     "type": "integer"
+    },
     "note": {
      "type": "string"
     },
@@ -1542,7 +1715,7 @@
    "readOnlyHint": false,
    "title": "Run VQL"
   },
-  "description": "Run VQL on the Velociraptor server, like a notebook cell, and return its rows. The query is checked first and not run if it has errors. It runs with this connection's permissions, so plugins and functions that need more (for example execve, collect_client or hunt) are refused and listed in denied; a refused function still returns a row with null, so check denied before trusting the rows. Other errors the server logs, such as an unknown column, are listed in errors. Results are not stored: if the query returns more rows than fit, narrow it with WHERE, LIMIT or fewer columns.",
+  "description": "Run VQL on the Velociraptor server, like a notebook cell, and return its rows. The query is checked first and not run if it has errors. It runs with this connection's permissions, so plugins and functions that need more (for example execve, collect_client or hunt) are refused and listed in denied; a refused function still returns a row with null, so check denied before trusting the rows. Other errors the server logs, such as an unknown column, are listed in errors. Results are not stored: if the query returns more rows than fit, narrow it with WHERE, LIMIT or fewer columns. A query that runs past the time limit in limits is stopped, and returns the rows it had so far with a note.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {

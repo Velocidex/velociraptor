@@ -36,6 +36,8 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/grpc_client"
@@ -46,6 +48,7 @@ const (
 	TierCollect = "collect"
 	TierHunt    = "hunt"
 	TierQuery   = "query"
+	TierServer  = "server"
 )
 
 // Options configures the server. Zero values fall back to the
@@ -126,17 +129,30 @@ func (self *Server) api() api_proto.APIClient {
 	return self.get_api()
 }
 
-const instructions = `This server is connected to a Velociraptor DFIR server.
+// instructions tells the model how the tools fit together. What it
+// says about start_hunt follows --start_hunt_without_confirmation.
+func instructions(opts Options) string {
+	start_hunt := "start_hunt, which\nasks the user to confirm."
+	if opts.StartHuntWithoutConfirmation {
+		start_hunt = "start_hunt, which\nstarts it without asking the user: the operator turned\nconfirmation off."
+	}
+	return fmt.Sprintf(instructionsText, start_hunt)
+}
+
+const instructionsText = `This server is connected to a Velociraptor DFIR server.
 Typical flow: find_clients to pick an endpoint, list_artifacts and
 get_artifact to choose what to collect, collect_artifact (when
 enabled) to start a collection, get_collection to follow it, and
 get_results to read its rows a page at a time.
 
 Hunts run one or more artifacts on many clients. create_hunt (when
-enabled) makes a paused hunt; it runs only after start_hunt, which
-asks the user to confirm. Follow it with get_hunt, see each client's
+enabled) makes a paused hunt; it runs only after %s Follow it with get_hunt, see each client's
 collection with get_hunt_flows, and read rows with get_hunt_results
 or, for one client, get_results.
+
+Server artifacts work on the Velociraptor server's own data.
+collect_server_artifact (when enabled) runs one on the server; follow
+it with get_collection and get_results, using client_id server.
 
 Check any VQL you write with validate_vql. run_vql (when enabled)
 runs VQL on the server like a notebook cell; it validates first and
@@ -187,7 +203,7 @@ func newServer(get_api func() api_proto.APIClient, opts Options) *sdk.Server {
 		Title:   "Velociraptor",
 		Version: self.opts.Version,
 	}, &sdk.ServerOptions{
-		Instructions: instructions,
+		Instructions: instructions(self.opts),
 	})
 
 	self.addReadTools(server)
@@ -201,6 +217,9 @@ func newServer(get_api func() api_proto.APIClient, opts Options) *sdk.Server {
 	}
 	if self.opts.Tiers[TierQuery] {
 		self.addQueryTools(server)
+	}
+	if self.opts.Tiers[TierServer] {
+		self.addServerTools(server)
 	}
 	return server
 }
@@ -253,11 +272,17 @@ func wrap[In, Out any](self *Server, tool string,
 		ctx, cancel := context.WithTimeout(ctx, self.opts.CallTimeout)
 		defer cancel()
 		out, err := h(ctx, in)
+		var zero Out
 		if err != nil && ctx.Err() == context.DeadlineExceeded {
 			err = fmt.Errorf("no answer from the Velociraptor server within %v; "+
 				"it may be busy or unreachable: %w", self.opts.CallTimeout, err)
 		}
-		var zero Out
+		if status.Code(err) == codes.Unavailable {
+			// The raw gRPC text (connection refused, dial tcp ...) says
+			// nothing the model can act on. The log keeps it.
+			self.logCall(tool, in, started, nil, err)
+			return nil, zero, fmt.Errorf("%s: %w", tool, errUnreachable)
+		}
 		var need *needsInput
 		if errors.As(err, &need) {
 			// Not a failure: the tool asks the user something and
@@ -272,6 +297,12 @@ func wrap[In, Out any](self *Server, tool string,
 		return nil, out, nil
 	}
 }
+
+// errUnreachable is what a tool returns when the API server does not
+// answer at all, for example because it is not running.
+var errUnreachable = errors.New("can't reach the Velociraptor server. " +
+	"It may be down or restarting; try again shortly, and if it keeps failing, " +
+	"ask the user to check that the server is running")
 
 // needsInput is returned by a tool that must ask the user something
 // first. wrap turns it into a result carrying the input requests.

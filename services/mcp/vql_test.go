@@ -200,7 +200,9 @@ func TestRunVQLReturnsRowsAndLogs(t *testing.T) {
 	q := api.queries[0]
 	require.Len(t, q.Query, 1)
 	assert.Equal(t, "SELECT * FROM range(end=3)", q.Query[0].VQL)
-	assert.Equal(t, uint64(30), q.Timeout)
+	// Shorter than the 30 s call, so the server stops the query first.
+	assert.Equal(t, uint64(25), q.Timeout)
+	assert.Contains(t, out.Limits, "25 s")
 	assert.Equal(t, float32(25), q.CpuLimit)
 	assert.Equal(t, s.opts.MaxPageRows+1, q.MaxRow)
 	assert.Equal(t, uint64(1), q.MaxWait)
@@ -220,6 +222,46 @@ func TestRunVQLStopsAtTheRowCap(t *testing.T) {
 	assert.True(t, out.Results.Truncated)
 	assert.Contains(t, out.Results.Note, "Stopped after 3 rows")
 	assert.Zero(t, out.Results.NextStartRow)
+}
+
+func TestQueryTimeoutLeavesHeadroom(t *testing.T) {
+	for call, want := range map[time.Duration]uint64{
+		60 * time.Second: 55,
+		10 * time.Second: 8,
+		5 * time.Second:  4,
+		2 * time.Second:  1,
+		time.Second:      1,
+	} {
+		assert.Equal(t, want, queryTimeout(call), call.String())
+	}
+}
+
+// A query the server stops at its timeout is too slow, not a server
+// that is busy or unreachable: the rows so far come back with a note.
+func TestRunVQLReportsTheTimeLimit(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{
+		rowsPart(0, 2),
+		logPart("collect: <red>Timeout Error:</> Collection timed out after 4.000713s"),
+	}
+	s := newVQLServer(api, Options{CallTimeout: 5 * time.Second})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM slow()"})
+	require.NoError(t, err)
+	assert.Len(t, out.Results.Rows, 2)
+	assert.True(t, out.Results.Truncated)
+	assert.Contains(t, out.Results.Note, "ran longer than its 4 s time limit and was stopped")
+	assert.Contains(t, out.Results.Note, "--call_timeout")
+	assert.NotContains(t, out.Results.Note, "busy or unreachable")
+
+	// With no rows at all, the time limit is still the explanation.
+	api.responses = []*actions_proto.VQLResponse{
+		logPart("collect: <red>Timeout Error:</> Collection timed out after 4.000713s"),
+	}
+	out, err = s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM slow()"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Results.Note, "time limit")
+	assert.NotContains(t, out.Results.Note, "returned no rows")
 }
 
 func TestRunVQLExplainsNoRows(t *testing.T) {
