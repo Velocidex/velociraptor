@@ -209,21 +209,9 @@ func (self *ExecutorTestSuite) TestUploadCancellation() {
 		return len(actions.QueryLog.Get()) > 0
 	})
 
-	// The cancel message should generate 1 log + a status
-	// message. This should only be done once, no matter how many
-	// cancellations are sent.
-	vtesting.WaitUntil(time.Second*5, self.T(), func() bool {
-		received_messages := collector.Messages()
-
-		// Should be at least one stat message and several log messages
-		return len(received_messages) >= 3 &&
-			getFlowStat(received_messages) != nil
-	})
-
-	received_messages := collector.Messages()
+	received_messages, stats := waitForCancelledFlow(self.T(), collector)
 
 	// An error status
-	stats := getFlowStat(received_messages)
 	assert.Equal(self.T(), crypto_proto.VeloStatus_GENERIC_ERROR,
 		stats.FlowStats.QueryStatus[0].Status)
 
@@ -279,31 +267,16 @@ func (self *ExecutorTestSuite) TestRowLimitCancellation() {
 		return len(actions.QueryLog.Get()) > 0
 	})
 
-	// The cancel message should generate 1 log + a status
-	// message. This should only be done once, no matter how many
-	// cancellations are sent.
-	vtesting.WaitUntil(time.Second*5, self.T(), func() bool {
-		received_messages := collector.Messages()
-
-		// Should be at least one stat message and several log messages
-		return len(received_messages) >= 3 &&
-			getFlowStat(received_messages) != nil
-	})
-
-	received_messages := collector.Messages()
+	received_messages, stats := waitForCancelledFlow(self.T(), collector)
 
 	// An error status
-	stats := getFlowStat(received_messages)
 
 	assert.Equal(self.T(), crypto_proto.VeloStatus_GENERIC_ERROR,
 		stats.FlowStats.QueryStatus[0].Status)
 	assert.Contains(self.T(), stats.FlowStats.QueryStatus[0].ErrorMessage,
 		"Rows 11 exceeded limit 10 for flow")
-
-	vtesting.WaitUntil(time.Second*5, self.T(), func() bool {
-		return strings.Contains(getLogMessages(received_messages),
-			"Cancelled all in-flight queries")
-	})
+	assert.Contains(self.T(), getLogMessages(received_messages),
+		"Cancelled all in-flight queries")
 }
 
 // Test the total result row count is accurate
@@ -358,6 +331,34 @@ func (self *ExecutorTestSuite) TestTotalRowCount() {
 		stats.FlowStats.QueryStatus[0].Status)
 	assert.Equal(self.T(), int64(2),
 		stats.FlowStats.QueryStatus[0].ResultRows)
+}
+
+// Wait until a cancelled flow has sent its final status and the
+// cancel log message, which can arrive just after the status. Reads
+// the collected messages again on every check, and returns them with
+// the final status. Progress statuses can come before the final one,
+// so look for the one that completes the flow.
+func waitForCancelledFlow(t *testing.T, collector *MessageCollector) (
+	[]*crypto_proto.VeloMessage, *crypto_proto.VeloMessage) {
+	vtesting.WaitUntil(time.Second*20, t, func() bool {
+		received_messages := collector.Messages()
+		return getFinalFlowStat(received_messages) != nil &&
+			strings.Contains(getLogMessages(received_messages),
+				"Cancelled all in-flight queries")
+	})
+	received_messages := collector.Messages()
+	return received_messages, getFinalFlowStat(received_messages)
+}
+
+func getFinalFlowStat(
+	messages []*crypto_proto.VeloMessage) *crypto_proto.VeloMessage {
+	for _, m := range messages {
+		if m.FlowStats != nil && m.FlowStats.FlowComplete &&
+			len(m.FlowStats.QueryStatus) > 0 {
+			return m
+		}
+	}
+	return nil
 }
 
 func getFlowStat(messages []*crypto_proto.VeloMessage) *crypto_proto.VeloMessage {

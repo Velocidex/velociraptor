@@ -177,8 +177,11 @@ func (self *Scheduler) Schedule(ctx context.Context,
 		// The following does not block so we can do it all under lock
 		var available_workers []*Worker
 
-		// Retry a few times to get a worker from the queue.
-		start := utils.GetTime().Now()
+		// Retry a few times to get a worker from the queue. Waiting
+		// for a worker takes real time, so use the real clock: a
+		// test's mock clock must not move because workers were slow
+		// to register.
+		start := time.Now()
 		for {
 			self.mu.Lock()
 
@@ -200,13 +203,13 @@ func (self *Scheduler) Schedule(ctx context.Context,
 			self.mu.Unlock()
 
 			// Give up after 10 seconds.
-			if utils.GetTime().Now().Sub(start) > wait_time {
+			if time.Since(start) > wait_time {
 				return nil, fmt.Errorf(
 					"No workers available on queue %v!", job.Queue)
 			}
 
 			// Try again soon
-			utils.GetTime().Sleep(100 * time.Millisecond)
+			time.Sleep(100 * time.Millisecond)
 		}
 
 		result_chan := make(chan services.JobResponse)
