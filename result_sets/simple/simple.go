@@ -175,7 +175,7 @@ func (self *ResultSetWriterImpl) WriteCompressedJSONL(
 
 	// This is not reasonable - just reject it.
 	if byte_offset > constants.MAX_FILE_SIZE ||
-		uncompressed_size > constants.MAX_FILE_SIZE {
+		uncompressed_size > constants.MAX_MEMORY_LARGE {
 		return utils.MemoryError
 	}
 
