@@ -49,6 +49,7 @@ sources:
          read_file(filename=OSPath, accessor="ntfs") AS _ZoneIdentifierContent
       FROM glob(globs=glob_patterns.Glob, accessor="ntfs")
       WHERE NOT IsDir
+        AND _ZoneIdentifierContent =~ ZoneIdRegex
 
       SELECT *,
         if(condition=DownloadedFilePath, then=hash(path=DownloadedFilePath)) AS FileHash,
