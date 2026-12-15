@@ -19,7 +19,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -201,8 +200,8 @@ func (self RepackFunction) Call(ctx context.Context,
 			return err
 		}
 
-		fd, err := os.OpenFile(arg.DestFilename,
-			os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+		fd, err := file.OpenFileForWriting(scope, arg.DestFilename,
+			file.TRUCATE_FILE_FLAGS, file.DEFAULT_PERMISSION)
 		if err != nil {
 			scope.Log("ERROR:client_repack: %v", err)
 			return vfilter.Null{}

@@ -66,7 +66,7 @@ func (self *Compress) Call(ctx context.Context,
 	defer fd.Close()
 
 	out_fd, err := file.OpenFileForWriting(scope, arg.Output,
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		file.TRUCATE_FILE_FLAGS, file.DEFAULT_PERMISSION)
 	if err != nil {
 		scope.Log("compress: %v", err)
 		return vfilter.Null{}

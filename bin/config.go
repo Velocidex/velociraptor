@@ -431,7 +431,7 @@ func doDumpApiClientConfig() error {
 		}
 
 		fd, err := os.OpenFile(*config_api_client_pkcs12_output,
-			os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		if err != nil {
 			return err
 		}
@@ -472,7 +472,7 @@ func doDumpApiClientConfig() error {
 	}
 
 	fd, err := os.OpenFile(*config_api_client_output,
-		os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return fmt.Errorf("Unable to open output file: %w", err)
 	}

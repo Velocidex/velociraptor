@@ -61,7 +61,7 @@ func DebugToFile(filename, format string, v ...interface{}) {
 	debugToFileMu.Lock()
 	defer debugToFileMu.Unlock()
 
-	fd, err := os.OpenFile(filename, os.O_RDWR|os.O_CREATE, 0700)
+	fd, err := os.OpenFile(filename, TRUCATE_FILE_FLAGS, DEFAULT_PERMISSION)
 	if err != nil {
 		panic(err)
 	}

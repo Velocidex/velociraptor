@@ -246,7 +246,7 @@ func (self *TestSuite) TestCollectionWithDirectories() {
 
 	filename := filepath.Join(subdir, "hello.txt")
 	fd, err := os.OpenFile(filename,
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fd.Write([]byte("Hello World"))
 	fd.Close()

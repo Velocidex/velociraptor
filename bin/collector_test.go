@@ -85,8 +85,8 @@ func (self *CollectorTestSuite) findAndPrepareBinary() {
 	self.binary = dest_file
 
 	self.config_file = filepath.Join(self.tmpdir, "server.config.yaml")
-	fd, err := os.OpenFile(
-		self.config_file, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+	fd, err := os.OpenFile(self.config_file,
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(t, err)
 
 	self.config_obj, err = new(config.Loader).
@@ -228,7 +228,7 @@ func (self *CollectorTestSuite) TestCollectorPlain() {
 	data_file_name := filepath.Join(self.tmpdir, "test.yar")
 	{
 		fd, err := os.OpenFile(data_file_name,
-			os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		assert.NoError(t, err)
 		fd.Write([]byte("Hello world"))
 		fd.Close()
@@ -280,8 +280,8 @@ func (self *CollectorTestSuite) TestCollectorPlain() {
 			rc, err := f.Open()
 			assert.NoError(t, err)
 
-			out_fd, err := os.OpenFile(
-				output_executable, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+			out_fd, err := os.OpenFile(output_executable,
+				utils.TRUCATE_FILE_FLAGS, utils.EXECUTABLE_PERMISSION)
 			assert.NoError(t, err)
 
 			n, err := io.Copy(out_fd, rc)
@@ -406,8 +406,8 @@ func (self *CollectorTestSuite) TestCollectorEncrypted() {
 			rc, err := f.Open()
 			assert.NoError(t, err)
 
-			out_fd, err := os.OpenFile(
-				output_executable, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+			out_fd, err := os.OpenFile(output_executable,
+				utils.TRUCATE_FILE_FLAGS, utils.EXECUTABLE_PERMISSION)
 			assert.NoError(t, err)
 
 			n, err := io.Copy(out_fd, rc)

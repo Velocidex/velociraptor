@@ -4,8 +4,16 @@ import (
 	"os"
 
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
+)
+
+const (
+	TRUCATE_FILE_FLAGS = utils.TRUCATE_FILE_FLAGS
+	APPEND_FILE_FLAGS  = utils.APPEND_FILE_FLAGS
+
+	DEFAULT_PERMISSION = utils.DEFAULT_PERMISSION
 )
 
 // Create the output file after checking that the query may write
@@ -22,7 +30,11 @@ func OpenFileForWriting(scope vfilter.Scope, path string,
 		return nil, err
 	}
 
-	return os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, permissions)
+	if flags == 0 {
+		flags = TRUCATE_FILE_FLAGS
+	}
+
+	return os.OpenFile(path, flags, permissions)
 }
 
 func CreateIntermediateDirectories(scope vfilter.Scope,

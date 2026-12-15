@@ -346,8 +346,8 @@ func writeContentToFile(
 	// required file size. This means we can not avoid file corruption
 	// when the disk is full! We may as well truncate to 0 on open and
 	// hope the file write succeeds later.
-	file, err := os.OpenFile(
-		filename, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+	file, err := os.OpenFile(filename,
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 
 	// Try to create intermediate directories and try again.
 	if err != nil && os.IsNotExist(err) {
@@ -355,8 +355,8 @@ func writeContentToFile(
 		if err != nil {
 			return err
 		}
-		file, err = os.OpenFile(
-			filename, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		file, err = os.OpenFile(filename,
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		if err != nil {
 			return err
 		}
