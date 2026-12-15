@@ -110,7 +110,7 @@ func (self *ToolchainDesc) extractZip(
 			return err
 		}
 		out_fd, err := os.OpenFile(output_path,
-			os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
+			utils.TRUCATE_FILE_FLAGS, utils.EXECUTABLE_PERMISSION)
 		if err != nil {
 			return err
 		}
@@ -230,7 +230,7 @@ func fetchFile(
 	ctx context.Context, url, output string) error {
 	// Download the package locally
 	out_fd, err := os.OpenFile(output,
-		os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,5 @@
+Queries:
+- LET TmpFile <= tempfile()
+- LET _ <= copy(accessor="data", filename="hello ", dest=TmpFile) AND
+    copy(accessor="data", filename="world", dest=TmpFile, append=TRUE)
+- SELECT read_file(filename=TmpFile) FROM scope()

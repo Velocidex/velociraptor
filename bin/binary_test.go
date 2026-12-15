@@ -20,6 +20,7 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	"www.velocidex.com/golang/velociraptor/utils/yaml"
 )
@@ -263,7 +264,7 @@ func TestBuildDeb(t *testing.T) {
 
 	// A temp file for the generated config.
 	config_file, err := os.OpenFile(filepath.Join(tempdir, "config"),
-		os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 
 	assert.NoError(t, err)
 	defer os.Remove(config_file.Name())

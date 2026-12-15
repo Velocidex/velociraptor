@@ -8,6 +8,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/startup"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/vfilter"
 )
@@ -18,7 +19,7 @@ var (
 
 	deaddisk_command_output = deaddisk_command.Arg(
 		"output", "Output file to write config on").
-		Required().OpenFile(os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0755)
+		Required().OpenFile(utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 
 	deaddisk_command_hostname = deaddisk_command.Flag("hostname",
 		"The hostname to impersonate").Default("Virtual Host").String()

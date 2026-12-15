@@ -22,7 +22,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -31,6 +30,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"www.velocidex.com/golang/velociraptor/accessors"
+	"www.velocidex.com/golang/velociraptor/accessors/file"
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/artifacts"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
@@ -600,9 +600,9 @@ func (self WriteJSONPlugin) Call(
 			max_time = time.Duration(arg.MaxTime) * time.Second
 		}
 
-		open_options := os.O_RDWR | os.O_CREATE | os.O_TRUNC
+		open_options := file.TRUCATE_FILE_FLAGS
 		if arg.Append {
-			open_options = os.O_RDWR | os.O_CREATE | os.O_APPEND
+			open_options = file.APPEND_FILE_FLAGS
 		}
 
 		var writer *bufio.Writer
@@ -622,7 +622,8 @@ func (self WriteJSONPlugin) Call(
 				return
 			}
 
-			file, err := os.OpenFile(underlying_file, open_options, 0700)
+			file, err := file.OpenFileForWriting(scope, underlying_file,
+				open_options, file.DEFAULT_PERMISSION)
 			if err != nil {
 				scope.Log("write_jsonl: Unable to open file %s: %s",
 					arg.Filename, err.Error())

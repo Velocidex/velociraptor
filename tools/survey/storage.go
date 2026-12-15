@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/huh"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/yaml"
 )
 
@@ -74,7 +75,7 @@ velociraptor --config server.config.yaml config client > client.config.yaml
 		}
 
 		fd, err := os.OpenFile(server_path,
-			os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		if err != nil {
 			err = fmt.Errorf("Open file %s: %w", server_path, err)
 			if showError(

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
@@ -55,8 +56,8 @@ func (self *TestSuite) SetupTest() {
 		file := filename.Append(fmt.Sprintf("Test%x.txt", i))
 		self.filenames = append(self.filenames, file)
 
-		out_fd, err := os.OpenFile(
-			file.String(), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
+		out_fd, err := os.OpenFile(file.String(),
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		assert.NoError(self.T(), err)
 
 		binary.LittleEndian.PutUint32(buff, uint32(i))
