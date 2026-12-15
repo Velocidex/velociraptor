@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 )
@@ -25,6 +26,12 @@ type fakeHunts struct {
 	estimateErr error
 	results     *api_proto.GetTableResponse
 	flows       *api_proto.GetTableResponse
+
+	// order is the hunt index, newest first, as GetHuntTable pages
+	// through it. It can name hunts missing from hunts, like an index
+	// that lags behind the dispatcher.
+	order     []string
+	huntTable *api_proto.GetTableResponse
 }
 
 func newHuntFake() *fakeHunts {
@@ -45,6 +52,7 @@ func newHuntFake() *fakeHunts {
 			"H.STOPPED": {HuntId: "H.STOPPED", State: api_proto.Hunt_STOPPED},
 		},
 		estimate: 42,
+		order:    []string{"H.PAUSED", "H.RUNNING", "H.STOPPED"},
 	}
 }
 
@@ -56,11 +64,23 @@ func (self *fakeHunts) GetHunt(ctx context.Context, in *api_proto.GetHuntRequest
 	return nil, fmt.Errorf("hunt not found")
 }
 
-func (self *fakeHunts) ListHunts(ctx context.Context, in *api_proto.ListHuntsRequest,
-	opts ...grpc.CallOption) (*api_proto.ListHuntsResponse, error) {
-	out := &api_proto.ListHuntsResponse{Total: int64(len(self.hunts))}
-	for _, id := range []string{"H.PAUSED", "H.RUNNING", "H.STOPPED"} {
-		out.Items = append(out.Items, self.hunts[id])
+// GetHuntTable pages through order like the real hunt table: the
+// GUI's columns, only HuntId filled in, and the real total.
+func (self *fakeHunts) GetHuntTable(ctx context.Context, in *api_proto.GetTableRequest,
+	opts ...grpc.CallOption) (*api_proto.GetTableResponse, error) {
+	if self.huntTable != nil {
+		return self.huntTable, nil
+	}
+	out := &api_proto.GetTableResponse{
+		Columns: []string{"State", "Tags", "HuntId", "Description",
+			"Created", "Started", "Expires", "Scheduled", "Creator"},
+		TotalRows: int64(len(self.order)),
+	}
+	for i := in.StartRow; i < uint64(len(self.order)) &&
+		uint64(len(out.Rows)) < in.Rows; i++ {
+		data, _ := json.Marshal([]any{
+			"", nil, self.order[i], "", 0, 0, 0, 0, ""})
+		out.Rows = append(out.Rows, &api_proto.Row{Json: string(data)})
 	}
 	return out, nil
 }
@@ -76,9 +96,9 @@ func (self *fakeHunts) EstimateHunt(ctx context.Context, in *api_proto.HuntEstim
 func (self *fakeHunts) CreateHunt(ctx context.Context, in *api_proto.Hunt,
 	opts ...grpc.CallOption) (*api_proto.StartFlowResponse, error) {
 	self.created = append(self.created, in)
-	h := *in
+	h := proto.Clone(in).(*api_proto.Hunt)
 	h.HuntId = "H.NEW"
-	self.hunts["H.NEW"] = &h
+	self.hunts["H.NEW"] = h
 	return &api_proto.StartFlowResponse{FlowId: "H.NEW"}, nil
 }
 
@@ -168,8 +188,16 @@ func TestCreateHuntIsPausedTaggedAndLimited(t *testing.T) {
 	assert.Equal(t, uint64(42), out.EstimatedClients)
 	assert.Equal(t, "paused", out.Hunt.State)
 	assert.Contains(t, out.Note, "Targets windows clients only")
-	assert.Contains(t, out.Note, "nothing runs until start_hunt")
+	assert.Contains(t, out.Note, "nothing runs until start_hunt (the user is asked to confirm)")
 	assert.Empty(t, api.mutations, "create_hunt must not start the hunt")
+
+	// Without confirmation, the note doesn't promise a question.
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err = s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.Client.Info"}, Description: "Unattended"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "does not ask the user")
+	assert.NotContains(t, out.Note, "asked to confirm")
 }
 
 func TestCreateHuntGuards(t *testing.T) {
@@ -361,6 +389,66 @@ func TestListHunts(t *testing.T) {
 	require.Len(t, out.Hunts, 3)
 	assert.Equal(t, "paused", out.Hunts[0].State)
 	assert.Equal(t, uint64(4), out.Hunts[1].ClientsScheduled)
+	assert.Equal(t, int64(3), out.Total)
+	assert.Zero(t, out.NextStartRow)
+	assert.Empty(t, out.Note)
+}
+
+func TestListHuntsPages(t *testing.T) {
+	api := newHuntFake()
+	for i := 0; i < 30; i++ {
+		id := fmt.Sprintf("H.MANY%02d", i)
+		api.hunts[id] = &api_proto.Hunt{HuntId: id, State: api_proto.Hunt_STOPPED}
+		api.order = append(api.order, id)
+	}
+	s := newHuntServer(api)
+
+	out, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.NoError(t, err)
+	require.Len(t, out.Hunts, 20)
+	assert.Equal(t, int64(33), out.Total)
+	assert.Equal(t, uint64(20), out.NextStartRow)
+	assert.Equal(t, "H.PAUSED", out.Hunts[0].HuntID)
+
+	out, err = s.listHunts(context.Background(), ListHuntsIn{StartRow: 20})
+	require.NoError(t, err)
+	require.Len(t, out.Hunts, 13)
+	assert.Equal(t, "H.MANY17", out.Hunts[0].HuntID)
+	assert.Zero(t, out.NextStartRow)
+}
+
+func TestListHuntsSkipsVanishedHunts(t *testing.T) {
+	api := newHuntFake()
+	api.order = []string{"H.PAUSED", "H.GONE", "H.RUNNING"}
+	s := newHuntServer(api)
+
+	out, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.NoError(t, err)
+	require.Len(t, out.Hunts, 2)
+	assert.Equal(t, "H.PAUSED", out.Hunts[0].HuntID)
+	assert.Equal(t, "H.RUNNING", out.Hunts[1].HuntID)
+}
+
+func TestListHuntsPastTheEnd(t *testing.T) {
+	s := newHuntServer(newHuntFake())
+	out, err := s.listHunts(context.Background(), ListHuntsIn{StartRow: 10})
+	require.NoError(t, err)
+	assert.Empty(t, out.Hunts)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "past the last hunt")
+}
+
+func TestListHuntsSurfacesBackendErrors(t *testing.T) {
+	api := newHuntFake()
+	api.huntTable = &api_proto.GetTableResponse{
+		Error: &api_proto.Error{
+			Code: api_proto.ErrorCode_ERROR,
+			Str:  "hunt index unreadable",
+		},
+	}
+	s := newHuntServer(api)
+	_, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.ErrorContains(t, err, "hunt index unreadable")
 }
 
 func TestGetHuntUnknownIsAnError(t *testing.T) {
@@ -382,12 +470,30 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 10)
 	assert.Contains(t, out.Note, "first 100 rows only")
+	assert.Contains(t, out.Note, "get_hunt_flows")
+	assert.NotContains(t, out.Note, "run_vql")
 
 	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
 		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 50)
 	assert.Equal(t, uint64(50), out.NextStartRow)
+}
+
+// With the query tier, the model can read all of a hunt's rows.
+func TestHuntResultsPointsAtRunVQL(t *testing.T) {
+	api := newHuntFake()
+	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	s := newHuntServer(api)
+	s.opts.Tiers = map[string]bool{TierQuery: true}
+
+	out, err := s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation",
+		StartRow: 90, Rows: 20})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "first 100 rows only")
+	assert.Contains(t, out.Note, `run_vql with SELECT * FROM hunt_results(hunt_id="H.RUNNING", `+
+		`artifact="Generic.Client.Info/BasicInformation")`)
 }
 
 func TestHuntResultsUnknownSetListsTheRightOnes(t *testing.T) {
@@ -423,6 +529,24 @@ func TestHuntFlowsUseCollectionStateNames(t *testing.T) {
 	require.Len(t, out.Rows, 1)
 	assert.Equal(t, "finished", out.Rows[0]["State"])
 	assert.Equal(t, "2023-11-14T22:13:20Z", out.Rows[0]["StartedTime"])
+	assert.NotContains(t, out.Note, "queued")
+}
+
+func TestHuntFlowsSayQueued(t *testing.T) {
+	api := newHuntFake()
+	row, _ := json.Marshal([]any{mac, "Mac", "F.1", 0, "RUNNING", 0, 0, 0})
+	api.flows = &api_proto.GetTableResponse{
+		Columns: []string{"ClientId", "Hostname", "FlowId", "StartedTime",
+			"State", "Duration", "TotalBytes", "TotalRows"},
+		Rows:      []*api_proto.Row{{Json: string(row)}},
+		TotalRows: 1,
+	}
+	s := newHuntServer(api)
+	out, err := s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	require.Len(t, out.Rows, 1)
+	assert.Equal(t, "queued", out.Rows[0]["State"])
+	assert.Contains(t, out.Note, "1 collection on this page is queued")
 }
 
 func TestHuntToolsNeedTheHuntTier(t *testing.T) {
@@ -489,6 +613,17 @@ func TestHuntFlowsAndResultsSurfaceBackendErrors(t *testing.T) {
 		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation",
 	})
 	require.ErrorContains(t, err, "hunt result table unreadable")
+}
+
+func TestCreateHuntRefusesEventAndServerArtifacts(t *testing.T) {
+	api := newHuntFake()
+	s := newHuntServer(api)
+	for _, name := range []string{"Generic.Client.Stats", "Server.Monitor.Health", "Server.Information.Users"} {
+		_, err := s.createHunt(context.Background(), CreateHuntIn{
+			Artifacts: []string{"Generic.Client.Info", name}, Description: "Mixed"})
+		require.ErrorContains(t, err, name+" is a ")
+	}
+	assert.Empty(t, api.created)
 }
 
 func TestCreateHuntEstimateFailureDoesNotOrphanHunt(t *testing.T) {

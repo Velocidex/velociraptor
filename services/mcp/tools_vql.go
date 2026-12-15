@@ -26,6 +26,7 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
@@ -96,7 +97,8 @@ func (self *Server) addQueryTools(server *sdk.Server) {
 			"so plugins and functions that need more (for example execve, collect_client or hunt) are refused and listed in denied; " +
 			"a refused function still returns a row with null, so check denied before trusting the rows. " +
 			"Other errors the server logs, such as an unknown column, are listed in errors. " +
-			"Results are not stored: if the query returns more rows than fit, narrow it with WHERE, LIMIT or fewer columns.",
+			"Results are not stored: if the query returns more rows than fit, narrow it with WHERE, LIMIT or fewer columns. " +
+			"A query that runs past the time limit in limits is stopped, and returns the rows it had so far with a note.",
 		Annotations: changes("Run VQL", true),
 	}, wrap(self, "run_vql", self.runVQL))
 }
@@ -200,6 +202,21 @@ func isQueryError(line string) bool {
 	return strings.HasPrefix(line, "ERROR:")
 }
 
+// isQueryTimeout matches the line the server logs when it stops a
+// query at its timeout (api/query.go).
+func isQueryTimeout(line string) bool {
+	return strings.Contains(line, "Timeout Error") || strings.Contains(line, "timed out after")
+}
+
+// queryTimeout is how long run_vql lets the server run a query: a
+// little less than the whole tool call, so the server stops the
+// query and the rows so far still come back before the call's own
+// deadline, which would leave only "no answer from the server".
+func queryTimeout(call time.Duration) uint64 {
+	headroom := min(5*time.Second, call/5)
+	return max(1, uint64((call - headroom).Seconds()))
+}
+
 // The server logs every response part; that is noise for the model.
 func isQueryNoise(line string) bool {
 	return strings.Contains(line, "Starting query execution") ||
@@ -238,6 +255,7 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	// Stop the query on the server as soon as we have enough rows.
 	query_ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	timeout := queryTimeout(self.opts.CallTimeout)
 
 	stream, err := self.api().Query(query_ctx, &actions_proto.VQLCollectorArgs{
 		Query: []*actions_proto.VQLRequest{{Name: "mcp", VQL: in.Query}},
@@ -245,8 +263,9 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 		// Flush promptly and avoid buffering unbounded rows on the server.
 		MaxRow:  self.opts.MaxPageRows + 1,
 		MaxWait: 1,
-		// The tool call's own deadline, so the server stops too.
-		Timeout:  uint64(self.opts.CallTimeout.Seconds()),
+		// Shorter than the tool call's own deadline, so the server
+		// stops the query first.
+		Timeout:  timeout,
 		CpuLimit: self.opts.CollectCPULimit,
 	})
 	if err != nil {
@@ -256,14 +275,14 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	out := RunVQLOut{
 		Results: ResultsOut{Artifact: "VQL", Columns: []string{}, Rows: []map[string]any{}},
 		Limits: fmt.Sprintf("max %d rows returned, %d s, %.0f%% CPU",
-			self.opts.MaxPageRows, uint64(self.opts.CallTimeout.Seconds()),
-			self.opts.CollectCPULimit),
+			self.opts.MaxPageRows, timeout, self.opts.CollectCPULimit),
 	}
 	out.Warnings = append(out.Warnings, diagnostics...)
 
 	seen_columns := map[string]bool{}
 	dropped_logs := 0
 	more := false
+	timed_out := false
 
 	for {
 		resp, err := stream.Recv()
@@ -279,6 +298,9 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 		}
 
 		if line := strings.TrimSpace(resp.GetLog()); line != "" && !isQueryNoise(line) {
+			if isQueryTimeout(line) {
+				timed_out = true
+			}
 			// Kept apart from the other logs, and never dropped.
 			switch {
 			case isPermissionDenied(line):
@@ -356,9 +378,18 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	case out.Results.Truncated:
 		out.Results.Note = fmt.Sprintf("Only %d rows fit in the reply. "+
 			"Narrow the query with WHERE or LIMIT, or ask for fewer columns.", len(out.Results.Rows))
-	case len(out.Results.Rows) == 0:
+	case len(out.Results.Rows) == 0 && !timed_out:
 		out.Results.Note = "The query returned no rows. Check the logs: a plugin that is not allowed, " +
 			"or that failed, reports it there rather than as an error."
+	}
+	if timed_out {
+		// Not "busy or unreachable": the server answered, the query
+		// was just too slow.
+		out.Results.Truncated = true
+		out.Results.Note = strings.TrimSpace(fmt.Sprintf(
+			"The query ran longer than its %d s time limit and was stopped, so these %d rows may not be all of them. "+
+				"Narrow it with WHERE or LIMIT, or ask the operator for a longer --call_timeout. ",
+			timeout, len(out.Results.Rows)) + out.Results.Note)
 	}
 	return out, nil
 }

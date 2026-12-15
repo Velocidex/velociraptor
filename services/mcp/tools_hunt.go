@@ -41,7 +41,8 @@ const huntTag = "mcp"
 // ------------------------------------------------------------- Inputs
 
 type ListHuntsIn struct {
-	Limit int `json:"limit,omitempty" jsonschema:"Maximum number of hunts to return, newest first (default 20, at most 100)."`
+	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of hunts to return, newest first (default 20, at most 100)."`
+	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First hunt to return (default 0). Use next_start_row from the previous page."`
 }
 
 type HuntIn struct {
@@ -104,9 +105,10 @@ type HuntOut struct {
 }
 
 type ListHuntsOut struct {
-	Total int64         `json:"total"`
-	Hunts []HuntSummary `json:"hunts"`
-	Note  string        `json:"note,omitempty"`
+	Total        int64         `json:"total"`
+	Hunts        []HuntSummary `json:"hunts"`
+	NextStartRow uint64        `json:"next_start_row,omitempty"`
+	Note         string        `json:"note,omitempty"`
 }
 
 type CreateHuntOut struct {
@@ -121,7 +123,7 @@ type CreateHuntOut struct {
 func (self *Server) addHuntReadTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "list_hunts",
-		Description: "Recent hunts, newest first, with their state, artifacts and how many clients have run them.",
+		Description: "Hunts, newest first, with their state, artifacts and how many clients have run them. Archived hunts are left out. Page through them with start_row and next_start_row.",
 		Annotations: readOnly("List hunts"),
 	}, wrap(self, "list_hunts", self.listHunts))
 
@@ -148,7 +150,7 @@ func (self *Server) addHuntReadTools(server *sdk.Server) {
 func (self *Server) addHuntTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "create_hunt",
-		Description: "Create a hunt that collects one or more artifacts on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. " +
+		Description: "Create a hunt that collects one or more client artifacts (not event or server artifacts) on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. " +
 			"Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
 		Annotations: changes("Create hunt", false),
 	}, wrap(self, "create_hunt", self.createHunt))
@@ -312,22 +314,60 @@ func (self *Server) estimate(ctx context.Context, c *api_proto.HuntCondition) (
 
 func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 	ListHuntsOut, error) {
-	resp, err := self.api().ListHunts(ctx, &api_proto.ListHuntsRequest{
-		Count: uint64(clamp(in.Limit, 20, 100)),
+	// GetHuntTable is what the GUI's hunt list uses: it pages through
+	// the hunt index (newest first, archived hunts left out) and
+	// reports the real total. Its rows only carry a few columns, so
+	// each hunt's details come from GetHunt, which reads the hunt
+	// dispatcher's in-memory copy.
+	resp, err := self.api().GetHuntTable(ctx, &api_proto.GetTableRequest{
+		StartRow: in.StartRow,
+		Rows:     uint64(clamp(in.Limit, 20, 100)),
 	})
 	if err != nil {
 		return ListHuntsOut{}, err
 	}
-	out := ListHuntsOut{Total: resp.GetTotal(), Hunts: []HuntSummary{}}
-	for _, h := range resp.GetItems() {
+	if err := tableError(resp); err != nil {
+		return ListHuntsOut{}, err
+	}
+
+	out := ListHuntsOut{Total: resp.GetTotalRows(), Hunts: []HuntSummary{}}
+	rows := tableRows(resp)
+	for _, row := range rows {
+		hunt_id, _ := row["HuntId"].(string)
+		if hunt_id == "" {
+			continue
+		}
+		h, err := self.api().GetHunt(ctx, &api_proto.GetHuntRequest{
+			HuntId: hunt_id,
+		})
+		if err != nil {
+			if ctx.Err() != nil {
+				return ListHuntsOut{}, ctx.Err()
+			}
+			// The hunt went away between the two calls, for example
+			// it was archived: leave it out.
+			continue
+		}
+		if h.GetHuntId() == "" {
+			continue
+		}
 		out.Hunts = append(out.Hunts, summarizeHunt(h))
 	}
+
+	next := in.StartRow + uint64(len(rows))
 	shown, cut := fitList(out.Hunts, self.opts.MaxReplyBytes, func(h []HuntSummary) int {
 		return jsonSize(ListHuntsOut{Total: out.Total, Hunts: h}) + 200
 	})
 	if cut {
 		out.Hunts = shown
 		out.Note = cutNote(len(shown), out.Total, "hunts")
+		next = in.StartRow + uint64(len(shown))
+	}
+	if int64(next) < out.Total {
+		out.NextStartRow = next
+	}
+	if len(rows) == 0 && in.StartRow > 0 {
+		out.Note = fmt.Sprintf("start_row %d is past the last hunt.", in.StartRow)
 	}
 	return out, nil
 }
@@ -375,11 +415,16 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 	if uint64(len(out.Rows)) > rows {
 		out.Rows = out.Rows[:rows]
 	}
+	queued := 0
 	for _, row := range out.Rows {
 		// Use the same state names as get_collection.
 		if s, ok := row["State"].(string); ok {
 			if v, ok := flows_proto.ArtifactCollectorContext_State_value[s]; ok {
-				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v))
+				client_id, _ := row["ClientId"].(string)
+				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v), client_id, 0)
+				if row["State"] == "queued" {
+					queued++
+				}
 			}
 		}
 		// StartedTime is in milliseconds.
@@ -398,6 +443,12 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 			return ResultsOut{}, err
 		}
 		out.Note = fmt.Sprintf("No clients have run this hunt yet; it is %s.", huntState(h))
+	}
+	if queued > 0 {
+		out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
+			"%d %s on this page %s queued: not delivered to the client yet, usually because it is offline. "+
+				"get_client shows when a client was last seen.",
+			queued, plural(queued, "collection", "collections"), isAre(queued)))
 	}
 	return out, nil
 }
@@ -449,8 +500,17 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 
 	switch {
 	case len(all) >= huntResultsCap && out.NextStartRow == 0:
-		out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, page through "+
-			"get_hunt_flows and read each client with get_results.", huntResultsCap)
+		if self.opts.Tiers[TierQuery] {
+			// The API stops at 100 rows (api/hunts.go); hunt_results()
+			// has no such limit.
+			out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, use run_vql with "+
+				"SELECT * FROM hunt_results(hunt_id=%q, artifact=%q), filtered with WHERE "+
+				"(run_vql returns one page of rows), or page through get_hunt_flows and read "+
+				"each client with get_results.", huntResultsCap, in.HuntID, in.Artifact)
+		} else {
+			out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, page through "+
+				"get_hunt_flows and read each client with get_results.", huntResultsCap)
+		}
 	case len(all) == 0:
 		known := false
 		for _, s := range sources {
@@ -566,11 +626,15 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 		return CreateHuntOut{}, err
 	}
 
+	start := "start_hunt (the user is asked to confirm)"
+	if self.opts.StartHuntWithoutConfirmation {
+		start = "start_hunt (which does not ask the user: confirmation is off)"
+	}
 	out := CreateHuntOut{
 		EstimatedClients: estimate,
 		Limits:           self.limits(),
-		Note: note + "The hunt is paused: nothing runs until start_hunt " +
-			"(the user is asked to confirm) or a person starts it in the GUI.",
+		Note: note + "The hunt is paused: nothing runs until " + start +
+			" or a person starts it in the GUI.",
 	}
 	created, err := self.fetchHunt(ctx, resp.GetFlowId())
 	if err != nil {
