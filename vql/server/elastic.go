@@ -232,6 +232,9 @@ func upload_rows(
 	// time - whichever comes first.
 	for {
 		select {
+		case <-ctx.Done():
+			return
+
 		case row, ok := <-row_chan:
 			if !ok {
 				return

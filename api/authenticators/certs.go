@@ -75,7 +75,6 @@ package authenticators
 import (
 	"context"
 	"crypto/x509"
-	"errors"
 	"fmt"
 	"net/http"
 
@@ -88,10 +87,6 @@ import (
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
-)
-
-var (
-	invalidCertError = errors.New("Invalid Client Certificate")
 )
 
 // Certificate based authenticator.
@@ -135,17 +130,30 @@ func (self *CertAuthenticator) getUserNameFromTLSCerts(r *http.Request) (string,
 	// We only trust certs issued by the Velociraptor CA.
 	x509_opts := x509.VerifyOptions{
 		CurrentTime: utils.GetTime().Now(),
-		Roots:       self.x509_roots,
+
+		// We currently do not allow any intermediates to be specified
+		// by the client. The Certificate must be directly issued by
+		// the Velociraptor CA
+		Intermediates: nil,
+		Roots:         self.x509_roots,
 	}
 
-	for _, cert := range r.TLS.PeerCertificates {
-		_, err := cert.Verify(x509_opts)
-		if err != nil {
-			continue
-		}
+	// PeerCertificates is a list of certificates the client
+	// presented. Only the first certificate (the leaf certificate) is
+	// validated as to the client having the relevant private key, The
+	// other certificates are intermediaries and are not validated so
+	// we ignore them.
+	if len(r.TLS.PeerCertificates) == 0 {
+		return "", utils.InvalidCertError
+	}
+
+	// We only ever look at the first certificate (The leaf)
+	cert := r.TLS.PeerCertificates[0]
+	_, err := cert.Verify(x509_opts)
+	if err == nil {
 		return cert.Subject.CommonName, nil
 	}
-	return "", invalidCertError
+	return "", utils.InvalidCertError
 }
 
 func (self *CertAuthenticator) AuthenticateUserHandler(

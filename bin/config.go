@@ -19,6 +19,7 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
@@ -444,8 +445,10 @@ func doDumpApiClientConfig() error {
 	}
 
 	api_client_config := &config_proto.ApiClientConfig{
-		CaCertificate:    config_obj.Client.CaCertificate,
-		ClientCert:       bundle.Cert,
+		CaCertificate: config_obj.Client.CaCertificate,
+		ClientCert:    bundle.Cert,
+		ClientCertFingerprint: fmt.Sprintf(
+			"%x", sha256.Sum256([]byte(bundle.Cert))),
 		ClientPrivateKey: string(bundle.PrivateKey),
 		Name:             *config_api_client_common_name,
 	}
