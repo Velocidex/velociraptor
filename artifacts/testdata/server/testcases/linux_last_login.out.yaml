@@ -17,3 +17,70 @@ Output: [
  }
 ]
 
+# wtmpdb (SQLite) databases are parsed too: interactive sessions
+# only, the excluded "ansible" user is left out and the session
+# that is still open has no logout_time.
+Query: SELECT OSPath.Basename AS OSPath, * FROM Artifact.Linux.Sys.LastUserLogin( recent_x_days=10000, wtmpGlobs=srcDir+"/artifacts/testdata/files/does-not-exist", wtmpdbGlobs=srcDir+"/artifacts/testdata/files/wtmpdb-sample.db") ORDER BY login_time
+Output: [
+ {
+  "OSPath": "wtmpdb-sample.db",
+  "login_Type": "USER_PROCESS",
+  "login_User": "alice",
+  "login_Host": "192.0.2.10",
+  "login_Terminal": "pts/0",
+  "login_Service": "sshd",
+  "login_time": "2023-11-14T22:15:00Z",
+  "logout_time": "2023-11-14T23:15:00Z",
+  "_Source": "Linux.Sys.LastUserLogin"
+ },
+ {
+  "OSPath": "wtmpdb-sample.db",
+  "login_Type": "USER_PROCESS",
+  "login_User": "bob",
+  "login_Host": "",
+  "login_Terminal": "tty1",
+  "login_Service": "login",
+  "login_time": "2023-11-14T22:30:00Z",
+  "logout_time": null,
+  "_Source": "Linux.Sys.LastUserLogin"
+ }
+]
+
+# All session types include the boot record.
+Query: SELECT OSPath.Basename AS OSPath, * FROM Artifact.Linux.Sys.LastUserLogin( recent_x_days=10000, LoginType="All Sessions", wtmpGlobs=srcDir+"/artifacts/testdata/files/does-not-exist", wtmpdbGlobs=srcDir+"/artifacts/testdata/files/wtmpdb-sample.db") ORDER BY login_time
+Output: [
+ {
+  "OSPath": "wtmpdb-sample.db",
+  "login_Type": "BOOT_TIME",
+  "login_User": "reboot",
+  "login_Host": "6.6.0-example",
+  "login_Terminal": "~",
+  "login_Service": null,
+  "login_time": "2023-11-14T22:13:20Z",
+  "logout_time": null,
+  "_Source": "Linux.Sys.LastUserLogin"
+ },
+ {
+  "OSPath": "wtmpdb-sample.db",
+  "login_Type": "USER_PROCESS",
+  "login_User": "alice",
+  "login_Host": "192.0.2.10",
+  "login_Terminal": "pts/0",
+  "login_Service": "sshd",
+  "login_time": "2023-11-14T22:15:00Z",
+  "logout_time": "2023-11-14T23:15:00Z",
+  "_Source": "Linux.Sys.LastUserLogin"
+ },
+ {
+  "OSPath": "wtmpdb-sample.db",
+  "login_Type": "USER_PROCESS",
+  "login_User": "bob",
+  "login_Host": "",
+  "login_Terminal": "tty1",
+  "login_Service": "login",
+  "login_time": "2023-11-14T22:30:00Z",
+  "logout_time": null,
+  "_Source": "Linux.Sys.LastUserLogin"
+ }
+]
+
