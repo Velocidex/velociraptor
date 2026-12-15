@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
@@ -33,6 +35,9 @@ type fakeAPI struct {
 
 	// Simulates a stuck backend: GetClient never answers.
 	hang bool
+
+	// Simulates a server that is down: GetClient fails at once.
+	down bool
 }
 
 func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
@@ -40,6 +45,11 @@ func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientReque
 	if self.hang {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	if self.down {
+		// What grpc-go returns when nothing listens on the API port.
+		return nil, status.Error(codes.Unavailable, `connection error: desc = "transport: `+
+			`Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`)
 	}
 	if c, ok := self.clients[in.ClientId]; ok {
 		return c, nil
@@ -790,6 +800,36 @@ func TestStuckBackendTimesOut(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, toolText(t, res), "no answer from the Velociraptor server")
 	assert.Less(t, time.Since(started), 5*time.Second)
+}
+
+// A server that is down is reported in words, not as gRPC text.
+func TestServerDownIsReportedPlainly(t *testing.T) {
+	api := newFake()
+	api.down = true
+	session := connect(t, api, Options{})
+
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	text := toolText(t, res)
+	assert.Contains(t, text, "get_client: can't reach the Velociraptor server")
+	assert.NotContains(t, text, "dial tcp")
+	assert.NotContains(t, text, "Unavailable")
+}
+
+// The instructions say what start_hunt really does.
+func TestInstructionsFollowStartHuntConfirmation(t *testing.T) {
+	asks := connect(t, newFake(), Options{}).InitializeResult().Instructions
+	assert.Contains(t, asks, "start_hunt, which\nasks the user to confirm. Follow it")
+
+	unattended := connect(t, newFake(), Options{StartHuntWithoutConfirmation: true}).
+		InitializeResult().Instructions
+	assert.Contains(t, unattended, "without asking the user")
+	assert.NotContains(t, unattended, "asks the user to confirm")
+	assert.NotContains(t, unattended, "%!")
 }
 
 // ------------------------------------------ force needs confirmation

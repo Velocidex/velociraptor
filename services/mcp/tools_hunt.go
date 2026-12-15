@@ -626,11 +626,15 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 		return CreateHuntOut{}, err
 	}
 
+	start := "start_hunt (the user is asked to confirm)"
+	if self.opts.StartHuntWithoutConfirmation {
+		start = "start_hunt (which does not ask the user: confirmation is off)"
+	}
 	out := CreateHuntOut{
 		EstimatedClients: estimate,
 		Limits:           self.limits(),
-		Note: note + "The hunt is paused: nothing runs until start_hunt " +
-			"(the user is asked to confirm) or a person starts it in the GUI.",
+		Note: note + "The hunt is paused: nothing runs until " + start +
+			" or a person starts it in the GUI.",
 	}
 	created, err := self.fetchHunt(ctx, resp.GetFlowId())
 	if err != nil {

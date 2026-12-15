@@ -188,8 +188,16 @@ func TestCreateHuntIsPausedTaggedAndLimited(t *testing.T) {
 	assert.Equal(t, uint64(42), out.EstimatedClients)
 	assert.Equal(t, "paused", out.Hunt.State)
 	assert.Contains(t, out.Note, "Targets windows clients only")
-	assert.Contains(t, out.Note, "nothing runs until start_hunt")
+	assert.Contains(t, out.Note, "nothing runs until start_hunt (the user is asked to confirm)")
 	assert.Empty(t, api.mutations, "create_hunt must not start the hunt")
+
+	// Without confirmation, the note doesn't promise a question.
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err = s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.Client.Info"}, Description: "Unattended"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "does not ask the user")
+	assert.NotContains(t, out.Note, "asked to confirm")
 }
 
 func TestCreateHuntGuards(t *testing.T) {
