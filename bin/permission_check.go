@@ -246,6 +246,9 @@ var (
 	}, {
 		re:   regexp.MustCompile(`services.GrantUserToOrg`),
 		perm: "SERVER_ADMIN",
+	}, {
+		re:   regexp.MustCompile(`arg.getNTFSContext`),
+		perm: "FILESYSTEM_READ",
 	}}
 )
 
