@@ -202,6 +202,8 @@ func TestRunVQLReturnsRowsAndLogs(t *testing.T) {
 	assert.Equal(t, "SELECT * FROM range(end=3)", q.Query[0].VQL)
 	assert.Equal(t, uint64(30), q.Timeout)
 	assert.Equal(t, float32(25), q.CpuLimit)
+	assert.Equal(t, s.opts.MaxPageRows+1, q.MaxRow)
+	assert.Equal(t, uint64(1), q.MaxWait)
 	require.Len(t, q.Env, 2)
 	assert.Equal(t, "A", q.Env[0].Key, "env is sorted")
 	assert.Equal(t, "B", q.Env[1].Key)
@@ -337,4 +339,22 @@ func TestRunVQLDeniedIsNotAnError(t *testing.T) {
 	assert.Len(t, out.Denied, 1)
 	assert.Empty(t, out.Errors)
 	assert.Contains(t, out.Results.Note, "refused for lack of permission")
+}
+
+func TestRunVQLKeepsBigIntegersExact(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{
+		{
+			Response: `[{"MFTId":18446744073709551557}]`,
+			Columns:  []string{"MFTId"},
+		},
+	}
+	s := newVQLServer(api, Options{})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT 18446744073709551557 AS MFTId FROM scope()"})
+	require.NoError(t, err)
+	require.Len(t, out.Results.Rows, 1)
+	data, err := json.Marshal(out.Results.Rows[0])
+	require.NoError(t, err)
+	assert.Equal(t, `{"MFTId":18446744073709551557}`, string(data))
 }
