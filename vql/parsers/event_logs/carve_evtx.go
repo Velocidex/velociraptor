@@ -19,7 +19,6 @@ package event_logs
 
 import (
 	"context"
-	"os"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/dustin/go-humanize"
@@ -72,7 +71,7 @@ func (self _CarveEvtxPlugin) Call(
 		var writer *evtxWriter
 		if arg.Output != "" {
 			out_fd, err := file.OpenFileForWriting(scope, arg.Output,
-				os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
+				file.TRUCATE_FILE_FLAGS, file.DEFAULT_PERMISSION)
 			if err != nil {
 				scope.Log("carve_evtx: %v", err)
 				return

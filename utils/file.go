@@ -26,6 +26,14 @@ import (
 	errors "github.com/go-errors/errors"
 )
 
+const (
+	TRUCATE_FILE_FLAGS = os.O_RDWR | os.O_CREATE | os.O_TRUNC
+	APPEND_FILE_FLAGS  = os.O_WRONLY | os.O_CREATE | os.O_APPEND
+
+	DEFAULT_PERMISSION    = 0600
+	EXECUTABLE_PERMISSION = 0700
+)
+
 // https://stackoverflow.com/questions/21060945/simple-way-to-copy-a-file-in-golang
 
 // CopyFile copies a file from src to dst. If src and dst files exist,
@@ -81,7 +89,7 @@ func copyFileContents(ctx context.Context,
 	}
 	defer in.Close()
 
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	out, err := os.OpenFile(dst, TRUCATE_FILE_FLAGS, mode)
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}

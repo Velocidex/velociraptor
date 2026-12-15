@@ -14,6 +14,7 @@ import (
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 )
 
@@ -80,7 +81,7 @@ func (self FilebasedTestSuite) TestFullDiskErrors() {
 	// Fill the disk now
 	fd, err := os.OpenFile(datastore.AsDatastoreFilename(
 		self.datastore, self.config_obj, pad_path),
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fillUpDisk(fd)
 	fd.Close()
@@ -111,7 +112,7 @@ func (self FilebasedTestSuite) TestGetSubjectOfEmptyFileIsError() {
 	// Create an empty file
 	fd, err := os.OpenFile(datastore.AsDatastoreFilename(
 		self.datastore, self.config_obj, path),
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fd.Close()
 

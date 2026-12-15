@@ -128,9 +128,10 @@ func (self CopyFunction) Call(ctx context.Context,
 		}
 	}
 
-	flags := os.O_RDWR | os.O_CREATE | os.O_TRUNC
+	// By default we truncate
+	flags := file.TRUCATE_FILE_FLAGS
 	if arg.Append {
-		flags = os.O_WRONLY | os.O_APPEND
+		flags = file.APPEND_FILE_FLAGS
 	}
 
 	// Make sure the file is fully closed when the scope is destroyed.

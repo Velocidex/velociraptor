@@ -1,0 +1,13 @@
+Query: LET TmpFile <= tempfile()
+Output: []
+
+Query: LET _ <= copy(accessor="data", filename="hello ", dest=TmpFile) AND copy(accessor="data", filename="world", dest=TmpFile, append=TRUE)
+Output: []
+
+Query: SELECT read_file(filename=TmpFile) FROM scope()
+Output: [
+ {
+  "read_file(filename=TmpFile)": "hello world"
+ }
+]
+

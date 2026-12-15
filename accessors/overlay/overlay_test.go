@@ -44,7 +44,7 @@ func (self *OverlayAccessorTestSuite) makeFile(path string, content string) {
 	os.MkdirAll(filepath.Dir(file_path), 0700)
 
 	fd, err := os.OpenFile(file_path,
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0777)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 	fd.Write([]byte(content))
 	fd.Close()

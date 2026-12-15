@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 func (self *CollectorTestSuite) TestDeaddisk() {
@@ -19,7 +20,7 @@ func (self *CollectorTestSuite) TestDeaddisk() {
 	// Create a test file inside
 	fd, err := os.OpenFile(
 		filepath.Join(windows_dir, "notepad.exe"),
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0700)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(t, err)
 
 	fd.Write([]byte("Hello"))

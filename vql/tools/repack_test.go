@@ -75,7 +75,8 @@ func (self *RepackTestSuite) TestRepackBinary() {
 
 	if binary_src == "" {
 		binary_src = filepath.Join(dir, "binary.exe")
-		fd, err := os.OpenFile(binary_src, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		fd, err := os.OpenFile(binary_src,
+			utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		assert.NoError(self.T(), err)
 
 		fd.Write(config.FileConfigDefaultYaml)
@@ -174,7 +175,8 @@ func (self *RepackTestSuite) TestRepackGenericContainer() {
 	defer scope.Close()
 
 	binary_src = filepath.Join(dir, "offline.sh")
-	fd, err := os.OpenFile(binary_src, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+	fd, err := os.OpenFile(binary_src,
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	assert.NoError(self.T(), err)
 
 	fd.Write([]byte(`#!/bin/sh
@@ -296,7 +298,7 @@ func (self *RepackTestSuite) TestRepackMSI() {
 	// Build a file that looks like an msi for testing.
 	if msi_src == "" {
 		msi_src = filepath.Join(dir, "binary.msi")
-		fd, err := os.OpenFile(msi_src, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0660)
+		fd, err := os.OpenFile(msi_src, utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 		assert.NoError(self.T(), err)
 
 		fd.Write([]byte(MSI_MAGIC))

@@ -126,7 +126,7 @@ func generateGUIConfig(datastore_directory, server_config_path, client_config_pa
 	}
 
 	fd, err := os.OpenFile(server_config_path,
-		os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return nil, fmt.Errorf("Open file %s: %w", server_config_path, err)
 	}
@@ -146,7 +146,7 @@ func generateGUIConfig(datastore_directory, server_config_path, client_config_pa
 	}
 
 	fd, err = os.OpenFile(client_config_path,
-		os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+		utils.TRUCATE_FILE_FLAGS, utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return nil, fmt.Errorf("Open file %s: %w", client_config_path, err)
 	}
