@@ -26,6 +26,7 @@ var (
 	EmbeddedConfigError = errors.New("EmbeddedConfigError")
 	MemoryError         = errors.New("MemoryError")
 	UnknownError        = errors.New("UnknownError")
+	InvalidCertError    = errors.New("Invalid Client Certificate")
 
 	// Not a real error, used to skip operations.
 	SkipError = errors.New("Skip")
