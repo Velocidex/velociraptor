@@ -1,0 +1,36 @@
+name: MacOS.Logs.UnifiedLogsHunter
+description: |
+  Search through the MacOS Unified logs.
+
+parameters:
+- name: BaseDir
+  default: /private/var/db/
+  description: |
+    Base directory of the unified logs. It can also be a directory
+    exported with
+- name: MessageRegex
+  default: .+
+  type: regex
+  description: Filter the message with this regex
+- name: ProcessRegex
+  default: .+
+  type: regex
+  description: Filter the process with this regex
+- name: DateBefore
+  description: Only select events before this date.
+  type: timestamp
+- name: DateAfter
+  type: timestamp
+  description: Only select events after this date.
+
+sources:
+- query: |
+    LET DateBefore <= DateBefore || timestamp(epoch=now())
+    LET DateAfter <= DateAfter || timestamp(epoch="1600-01-01")
+
+    SELECT *,
+    FROM parse_unified_logs(base=BaseDir)
+    WHERE Message =~ MessageRegex
+      AND Process =~ ProcessRegex
+      AND Time < DateBefore
+      AND Time > DateAfter
