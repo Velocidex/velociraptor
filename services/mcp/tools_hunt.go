@@ -360,6 +360,9 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 	if err != nil {
 		return ResultsOut{}, err
 	}
+	if err := tableError(resp); err != nil {
+		return ResultsOut{}, err
+	}
 
 	out := ResultsOut{
 		Artifact:  "flows of " + in.HuntID,
@@ -416,6 +419,9 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 		Artifact: in.Artifact,
 	})
 	if err != nil {
+		return ResultsOut{}, err
+	}
+	if err := tableError(resp); err != nil {
 		return ResultsOut{}, err
 	}
 
@@ -548,12 +554,14 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 			time.Duration(in.ExpiresHours) * time.Hour).UnixMicro())
 	}
 
-	resp, err := self.api().CreateHunt(ctx, hunt)
+	// Estimate before mutating server state so a failed estimate never
+	// leaves an orphaned paused hunt behind.
+	estimate, err := self.estimate(ctx, condition)
 	if err != nil {
 		return CreateHuntOut{}, err
 	}
 
-	estimate, err := self.estimate(ctx, condition)
+	resp, err := self.api().CreateHunt(ctx, hunt)
 	if err != nil {
 		return CreateHuntOut{}, err
 	}
