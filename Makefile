@@ -118,6 +118,9 @@ check:
 check_versions:
 	python3 -X utf8 ./scripts/check_versions.py 3
 
+check_perms:
+	./output/velociraptor-v0.77.5-linux-amd64 perm_check
+
 debug:
 	direnv deny && dlv debug --init ./scripts/dlv.init --wd=. --build-flags="-tags 'velomain server_vql extras'" ./bin/ -- frontend --disable-panic-guard -v --debug
 

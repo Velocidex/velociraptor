@@ -75,10 +75,11 @@ func (self LevelDBPlugin) Call(
 
 func (self LevelDBPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.PluginInfo {
 	return &vfilter.PluginInfo{
-		Name:     "leveldb",
-		Doc:      "Enumerate all items in a level db database",
-		ArgType:  type_map.AddType(scope, &LevelDBPluginArgs{}),
-		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.FILESYSTEM_READ).Build(),
+		Name:    "leveldb",
+		Doc:     "Enumerate all items in a level db database",
+		ArgType: type_map.AddType(scope, &LevelDBPluginArgs{}),
+		Metadata: vql_subsystem.VQLMetadata().
+			Permissions(acls.FILESYSTEM_READ, acls.FILESYSTEM_WRITE).Build(),
 	}
 }
 
