@@ -13,6 +13,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/flows"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/paths/artifacts"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/client_info"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -214,4 +215,84 @@ func (self *ClientInfoTestSuite) TestInFlightMessages() {
 
 	goldie.Assert(self.T(), "TestInFlightMessages", self.cleanFixture(
 		json.MustMarshalIndent(golden)))
+}
+
+// GetClientTasks() marks the flows it hands out as in flight, then
+// announces them on Server.Internal.ClientScheduled for the other
+// nodes. The announcement is processed asynchronously, and the node
+// that sent it receives it too. If a flow completed before then,
+// applying our own announcement used to add the completed flow back,
+// and it stayed in flight.
+func (self *ClientInfoTestSuite) TestOwnInFlightAnnouncementIsIgnored() {
+	closer := utils.MockTime(utils.NewMockClock(time.Unix(10, 0)))
+	defer closer()
+
+	launcher, err := services.GetLauncher(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	manager, _ := services.GetRepositoryManager(self.ConfigObj)
+	repository, _ := manager.GetGlobalRepository(self.ConfigObj)
+
+	flow_id, err := launcher.ScheduleArtifactCollection(self.Ctx,
+		self.ConfigObj, acl_managers.NullACLManager{},
+		repository, &flows_proto.ArtifactCollectorArgs{
+			Creator:   "admin",
+			ClientId:  self.client_id,
+			Artifacts: []string{"Client.Test"},
+		}, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	// Capture the announcement GetClientTasks() sends.
+	journal, err := services.GetJournal(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	announcements, cancel := journal.Watch(self.Ctx,
+		artifacts.CLIENT_INFO_SCHEDULED, "TestOwnInFlightAnnouncement")
+	defer cancel()
+
+	_, err = client_info_manager.GetClientTasks(self.Ctx, self.client_id)
+	assert.NoError(self.T(), err)
+
+	record, err := client_info_manager.Get(self.Ctx, self.client_id)
+	assert.NoError(self.T(), err)
+	_, pres := record.InFlightFlows[flow_id]
+	assert.True(self.T(), pres, "flow should be in flight")
+
+	var announcement *ordereddict.Dict
+	select {
+	case announcement = <-announcements:
+	case <-time.After(5 * time.Second):
+		self.T().Fatalf("GetClientTasks() sent no in-flight announcement")
+	}
+
+	// The flow completes before the announcement is processed.
+	client_info_service := client_info_manager.(*client_info.ClientInfoManager)
+	assert.NoError(self.T(), client_info_service.ProcessFlowCompletion(
+		self.Ctx, self.ConfigObj, ordereddict.NewDict().
+			Set("ClientId", self.client_id).
+			Set("FlowId", flow_id)))
+
+	assert.NoError(self.T(), client_info_service.ProcessInFlightNotifications(
+		self.Ctx, self.ConfigObj, announcement))
+
+	// The completed flow must not be back in flight.
+	record, err = client_info_manager.Get(self.Ctx, self.client_id)
+	assert.NoError(self.T(), err)
+	_, pres = record.InFlightFlows[flow_id]
+	assert.False(self.T(), pres, "completed flow is back in flight")
+
+	// Announcements from other nodes are still applied.
+	assert.NoError(self.T(), client_info_service.ProcessInFlightNotifications(
+		self.Ctx, self.ConfigObj, ordereddict.NewDict().
+			Set("ClientId", self.client_id).
+			Set("InFlight", []string{flow_id}).
+			Set("From", int64(1))))
+
+	record, err = client_info_manager.Get(self.Ctx, self.client_id)
+	assert.NoError(self.T(), err)
+	_, pres = record.InFlightFlows[flow_id]
+	assert.True(self.T(), pres, "another node's announcement was not applied")
 }

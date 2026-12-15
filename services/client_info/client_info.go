@@ -352,6 +352,16 @@ func (self *ClientInfoManager) ProcessInFlightNotifications(
 			})
 	}
 
+	// GetClientTasks() already marked these flows in flight on this
+	// node before announcing them. Applying our own announcement
+	// again would add the flows back if they have completed since,
+	// and they would stay in flight. Rows from older nodes carry no
+	// From, so apply those as before.
+	from, pres := row.GetInt64("From")
+	if pres && from == self.uuid {
+		return nil
+	}
+
 	in_flight, _ := row.GetStrings("InFlight")
 	return self.storage.Modify(ctx, config_obj, client_id,
 		func(client_info *services.ClientInfo) (*services.ClientInfo, error) {

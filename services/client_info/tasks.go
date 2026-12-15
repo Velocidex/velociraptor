@@ -597,7 +597,8 @@ func (self *ClientInfoManager) GetClientTasks(
 		journal.PushRowsToArtifactAsync(ctx, self.config_obj,
 			ordereddict.NewDict().
 				Set("ClientId", client_id).
-				Set("InFlight", inflight_flows),
+				Set("InFlight", inflight_flows).
+				Set("From", self.uuid),
 			artifacts.CLIENT_INFO_SCHEDULED.
 				WithSuperUser().WithFrom(client_id))
 	}
