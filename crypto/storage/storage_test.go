@@ -38,6 +38,7 @@ func (self *CrytpoStoreTestSuite) SetupTest() {
 
 	self.ConfigObj.Client.WritebackLinux = writeback_path
 	self.ConfigObj.Client.WritebackWindows = writeback_path
+	self.ConfigObj.Client.WritebackDarwin = writeback_path
 
 	self.TestSuite.SetupTest()
 
