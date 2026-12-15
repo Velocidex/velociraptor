@@ -29,6 +29,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 )
 
@@ -50,7 +51,8 @@ func (self *Server) addCollectTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "collect_artifact",
 		Description: "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. " +
-			"Row, upload, time and CPU limits are set by the operator. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
+			"Row, upload, time and CPU limits are set by the operator. Only client artifacts can be collected, not event or server artifacts. " +
+			"Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
 		Annotations: changes("Collect artifact", false),
 	}, wrap(self, "collect_artifact", self.collectArtifact))
 
@@ -159,13 +161,16 @@ poll:
 	return out, nil
 }
 
-// checkArtifact makes sure the artifact exists and has every named
-// parameter, so a typo fails here rather than silently using a
-// default.
+// checkArtifact makes sure the artifact exists, is one a client can
+// collect, and has every named parameter, so a typo fails here rather
+// than silently using a default.
 func (self *Server) checkArtifact(ctx context.Context, name string,
 	parameters map[string]string) error {
 	artifact, err := self.fetchArtifact(ctx, name)
 	if err != nil {
+		return err
+	}
+	if err := self.checkClientArtifact(artifact); err != nil {
 		return err
 	}
 	known := map[string]bool{}
@@ -179,6 +184,35 @@ func (self *Server) checkArtifact(ctx context.Context, name string,
 		}
 	}
 	return nil
+}
+
+// checkClientArtifact refuses an artifact that is not a client
+// artifact. The server schedules any type, but an event artifact
+// collected once runs its monitoring query until the collection's
+// timeout, and a server artifact works on the server's own data
+// (clients, hunts, users), which a client doesn't have.
+func (self *Server) checkClientArtifact(artifact *artifacts_proto.Artifact) error {
+	name := artifact.GetName()
+	kind := strings.ToLower(artifact.GetType())
+	switch kind {
+	case "", "client":
+		return nil
+	case "client_event":
+		return fmt.Errorf("%s is a client_event artifact: a monitoring query that runs "+
+			"continuously on clients once a person adds it to client monitoring in the GUI. "+
+			"It can't be collected or hunted; pick a client artifact (list_artifacts)", name)
+	case "server", "server_event":
+		run := ""
+		if kind == "server" && self.opts.Tiers[TierQuery] {
+			run = fmt.Sprintf(" Run it on the server with run_vql: SELECT * FROM Artifact.%s()", name)
+		}
+		return fmt.Errorf("%s is a %s artifact: it works on the Velociraptor server's own data "+
+			"(its clients, hunts and users), so collecting it from a client or hunting it returns "+
+			"nothing useful; pick a client artifact (list_artifacts).%s",
+			name, kind, run)
+	}
+	return fmt.Errorf("%s is a %s artifact, not a client artifact; it can't be collected or hunted",
+		name, kind)
 }
 
 // collectorArgs is the request for one artifact with its parameters,

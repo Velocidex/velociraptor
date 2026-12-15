@@ -150,7 +150,7 @@ func (self *Server) addHuntReadTools(server *sdk.Server) {
 func (self *Server) addHuntTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "create_hunt",
-		Description: "Create a hunt that collects one or more artifacts on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. " +
+		Description: "Create a hunt that collects one or more client artifacts (not event or server artifacts) on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. " +
 			"Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
 		Annotations: changes("Create hunt", false),
 	}, wrap(self, "create_hunt", self.createHunt))

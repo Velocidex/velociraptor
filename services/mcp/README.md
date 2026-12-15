@@ -34,6 +34,11 @@ user.
 | hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
 | query | `--enable query` | `run_vql` | `reader` role plus `any_query`, on its own API user |
 
+`collect_artifact` and `create_hunt` take client artifacts only: a
+`client_event` artifact is a monitoring query that would run until the
+collection's timeout, and `server` and `server_event` artifacts run on
+the server, not on clients.
+
 `collect_artifact` refuses an artifact meant for another OS than the
 client. If the model sets `force`, the user is asked to confirm through
 the AI client (MCP elicitation); a client that cannot ask, or a user
@@ -57,14 +62,17 @@ that cannot ask, or a user who declines, means the hunt stays paused.
 `--start_hunt_without_confirmation` skips the question, for unattended
 agents only.
 
-`validate_vql` checks VQL through the LSP endpoint without running
-it. `run_vql` runs VQL on the server like a notebook cell: it validates
+`validate_vql` checks VQL through the LSP endpoint without running it.
+`run_vql` runs VQL on the server like a notebook cell: it validates
 the query first and refuses one with errors, then returns at most
-`--page_rows` rows and stops the query there. The rows aren't stored,
-so there is no next page; the model is told to narrow the query
-instead. The query runs with the API user's own permissions, so with
-only `any_query` it can read and process data on the server but not
-run programs, write files, collect from clients or start hunts.
+`--page_rows` rows and stops the query there. The server stops a query
+a few seconds before `--call_timeout`, so a slow query returns the
+rows it had with a note rather than failing as if the server were
+down. The rows aren't stored, so there is no next page; the model is
+told to narrow the query instead. The query runs with the API user's
+own permissions, so with only `any_query` it can read and process data
+on the server but not run programs, write files, collect from clients
+or start hunts.
 
 Give the query tier its own API user. VQL has its own `collect_client()`
 and `hunt()` functions, so a user that has `any_query` together with

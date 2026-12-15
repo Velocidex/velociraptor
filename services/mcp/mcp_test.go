@@ -134,8 +134,11 @@ func newFake() *fakeAPI {
 				State: flows_proto.ArtifactCollectorContext_ERROR},
 		},
 		artifacts: map[string]*artifacts_proto.Artifact{
-			"Generic.Client.Info":   {Name: "Generic.Client.Info"},
-			"Windows.System.Pslist": {Name: "Windows.System.Pslist"},
+			"Generic.Client.Info":      {Name: "Generic.Client.Info", Type: "client"},
+			"Generic.Client.Stats":     {Name: "Generic.Client.Stats", Type: "client_event"},
+			"Server.Monitor.Health":    {Name: "Server.Monitor.Health", Type: "server_event"},
+			"Server.Information.Users": {Name: "Server.Information.Users", Type: "server"},
+			"Windows.System.Pslist":    {Name: "Windows.System.Pslist"},
 			"MacOS.Sys.Pslist": {Name: "MacOS.Sys.Pslist",
 				Parameters: []*artifacts_proto.ArtifactParameter{{Name: "processRegex"}}},
 		},
@@ -434,6 +437,31 @@ func TestCollectSendsLimitsAndParameters(t *testing.T) {
 		Artifact: "Windows.System.Pslist", Force: true})
 	require.ErrorContains(t, err, "cannot ask")
 	assert.Len(t, api.collected, 1)
+}
+
+// Only client artifacts can be collected: an event artifact would run
+// its monitoring query until the timeout, and a server artifact can't
+// run on a client.
+func TestCollectRefusesEventAndServerArtifacts(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	for name, kind := range map[string]string{
+		"Generic.Client.Stats":     "client_event",
+		"Server.Monitor.Health":    "server_event",
+		"Server.Information.Users": "server",
+	} {
+		_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac, Artifact: name})
+		require.ErrorContains(t, err, name+" is a "+kind+" artifact")
+		assert.NotContains(t, err.Error(), "run_vql", "the query tier is off")
+	}
+	assert.Empty(t, api.collected)
+
+	// With the query tier, a server artifact can run through run_vql.
+	s.opts.Tiers = map[string]bool{TierQuery: true}
+	_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
+		Artifact: "Server.Information.Users"})
+	require.ErrorContains(t, err, "run_vql: SELECT * FROM Artifact.Server.Information.Users()")
+	assert.Empty(t, api.collected)
 }
 
 // ------------------------------------------- Reply size, all tools

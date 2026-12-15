@@ -109,7 +109,7 @@
    "readOnlyHint": false,
    "title": "Collect artifact"
   },
-  "description": "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. Row, upload, time and CPU limits are set by the operator. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
+  "description": "Start collecting one artifact on one client. Returns the flow ID at once (or after wait_seconds); follow it with get_collection, then read rows with get_results. Row, upload, time and CPU limits are set by the operator. Only client artifacts can be collected, not event or server artifacts. Refuses an artifact meant for a different OS than the client; with force, the user is asked to confirm first.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -243,7 +243,7 @@
    "readOnlyHint": false,
    "title": "Create hunt"
   },
-  "description": "Create a hunt that collects one or more artifacts on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
+  "description": "Create a hunt that collects one or more client artifacts (not event or server artifacts) on many clients. The hunt is created paused: nothing runs until start_hunt, or a person starts it in the GUI. Returns the hunt ID and how many clients it targets. Row, upload, time and CPU limits are set by the operator.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -1590,7 +1590,7 @@
    "readOnlyHint": false,
    "title": "Run VQL"
   },
-  "description": "Run VQL on the Velociraptor server, like a notebook cell, and return its rows. The query is checked first and not run if it has errors. It runs with this connection's permissions, so plugins and functions that need more (for example execve, collect_client or hunt) are refused and listed in denied; a refused function still returns a row with null, so check denied before trusting the rows. Other errors the server logs, such as an unknown column, are listed in errors. Results are not stored: if the query returns more rows than fit, narrow it with WHERE, LIMIT or fewer columns.",
+  "description": "Run VQL on the Velociraptor server, like a notebook cell, and return its rows. The query is checked first and not run if it has errors. It runs with this connection's permissions, so plugins and functions that need more (for example execve, collect_client or hunt) are refused and listed in denied; a refused function still returns a row with null, so check denied before trusting the rows. Other errors the server logs, such as an unknown column, are listed in errors. Results are not stored: if the query returns more rows than fit, narrow it with WHERE, LIMIT or fewer columns. A query that runs past the time limit in limits is stopped, and returns the rows it had so far with a note.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {

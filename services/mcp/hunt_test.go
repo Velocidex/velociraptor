@@ -615,6 +615,17 @@ func TestHuntFlowsAndResultsSurfaceBackendErrors(t *testing.T) {
 	require.ErrorContains(t, err, "hunt result table unreadable")
 }
 
+func TestCreateHuntRefusesEventAndServerArtifacts(t *testing.T) {
+	api := newHuntFake()
+	s := newHuntServer(api)
+	for _, name := range []string{"Generic.Client.Stats", "Server.Monitor.Health", "Server.Information.Users"} {
+		_, err := s.createHunt(context.Background(), CreateHuntIn{
+			Artifacts: []string{"Generic.Client.Info", name}, Description: "Mixed"})
+		require.ErrorContains(t, err, name+" is a ")
+	}
+	assert.Empty(t, api.created)
+}
+
 func TestCreateHuntEstimateFailureDoesNotOrphanHunt(t *testing.T) {
 	api := newHuntFake()
 	api.estimateErr = fmt.Errorf("estimate rpc timeout")
