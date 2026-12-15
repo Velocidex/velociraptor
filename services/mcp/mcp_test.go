@@ -677,3 +677,34 @@ func TestWrongOSWithoutForceNeverAsks(t *testing.T) {
 	assert.Len(t, asked, 0)
 	assert.Len(t, api.collected, 0)
 }
+
+func TestResultsSurfacesGetTableError(t *testing.T) {
+	api := newFake()
+	api.table = &api_proto.GetTableResponse{
+		Error: &api_proto.Error{
+			Code: api_proto.ErrorCode_ERROR,
+			Str:  "corrupt result table",
+		},
+	}
+	s := newTestServer(api)
+	_, err := s.getResults(context.Background(), ResultsIn{
+		ClientID: mac, FlowID: "F.DONE", Artifact: "Generic.Client.Info/BasicInformation",
+	})
+	require.ErrorContains(t, err, "corrupt result table")
+}
+
+func TestForceRefusedWhenClientOnlySupportsURLElicitation(t *testing.T) {
+	api := newFake()
+	session := connectWith(t, api, collectTier, &sdk.ClientOptions{
+		Capabilities: &sdk.ClientCapabilities{
+			Elicitation: &sdk.ElicitationCapabilities{
+				URL: &sdk.URLElicitationCapabilities{},
+			},
+		},
+	})
+
+	res := forceWindowsPslist(t, session)
+	assert.True(t, res.IsError)
+	assert.Contains(t, toolText(t, res), "cannot ask")
+	assert.Empty(t, api.collected)
+}

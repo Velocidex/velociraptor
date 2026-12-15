@@ -339,6 +339,11 @@ func canElicit(session *sdk.ServerSession) bool {
 		return false
 	}
 	params := session.InitializeParams()
-	return params != nil && params.Capabilities != nil &&
-		params.Capabilities.Elicitation != nil
+	if params == nil || params.Capabilities == nil || params.Capabilities.Elicitation == nil {
+		return false
+	}
+	e := params.Capabilities.Elicitation
+	// confirm() only sends Mode "form". Clients that advertise URL-only
+	// elicitation (Form == nil && URL != nil) cannot answer form prompts.
+	return e.Form != nil || e.URL == nil
 }

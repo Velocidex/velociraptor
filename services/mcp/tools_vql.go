@@ -242,6 +242,9 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	stream, err := self.api().Query(query_ctx, &actions_proto.VQLCollectorArgs{
 		Query: []*actions_proto.VQLRequest{{Name: "mcp", VQL: in.Query}},
 		Env:   env,
+		// Flush promptly and avoid buffering unbounded rows on the server.
+		MaxRow:  self.opts.MaxPageRows + 1,
+		MaxWait: 1,
 		// The tool call's own deadline, so the server stops too.
 		Timeout:  uint64(self.opts.CallTimeout.Seconds()),
 		CpuLimit: self.opts.CollectCPULimit,
@@ -298,8 +301,11 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 			continue
 		}
 
+		// UseNumber keeps 64-bit integers exact; float64 rounds values above 2^53.
 		var rows []map[string]any
-		if err := json.Unmarshal([]byte(resp.GetResponse()), &rows); err != nil {
+		dec := json.NewDecoder(strings.NewReader(resp.GetResponse()))
+		dec.UseNumber()
+		if err := dec.Decode(&rows); err != nil {
 			return RunVQLOut{}, fmt.Errorf("reading the query's rows: %w", err)
 		}
 		for _, c := range resp.GetColumns() {

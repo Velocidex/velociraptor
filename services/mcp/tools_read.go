@@ -21,6 +21,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -450,6 +451,19 @@ func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
 	return out, nil
 }
 
+// tableError returns any backend error embedded in GetTableResponse instead
+// of letting handlers fall through to "no rows" diagnostics.
+func tableError(resp *api_proto.GetTableResponse) error {
+	e := resp.GetError()
+	if e == nil || (e.GetCode() == api_proto.ErrorCode_OK && e.GetStr() == "") {
+		return nil
+	}
+	if s := e.GetStr(); s != "" {
+		return errors.New(s)
+	}
+	return errors.New(e.GetCode().String())
+}
+
 // tableRows turns a GetTableResponse (one JSON array per row, in
 // column order) into one map per row.
 func tableRows(resp *api_proto.GetTableResponse) []map[string]any {
@@ -630,6 +644,9 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		Rows:     rows,
 	})
 	if err != nil {
+		return ResultsOut{}, err
+	}
+	if err := tableError(resp); err != nil {
 		return ResultsOut{}, err
 	}
 
