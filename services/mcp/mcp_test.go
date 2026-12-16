@@ -1076,3 +1076,21 @@ func TestResultsWithoutAnIndex(t *testing.T) {
 	assert.Contains(t, out.Note, "no index")
 	assert.Contains(t, out.Note, "can't be paged")
 }
+
+// Rows from a collection that is still running are the rows so far.
+func TestResultsWhileTheCollectionRuns(t *testing.T) {
+	api := newFake()
+	api.table = table(42, 3, 10, "Name")
+	s := newTestServer(api)
+
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.BUSY",
+		Artifact: "MacOS.Search.FileFinder", Rows: 3})
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 3)
+	assert.Contains(t, out.Note, "The collection is still running: more rows may arrive")
+
+	out, err = s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "Generic.Client.Info/BasicInformation", Rows: 3})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note, "a finished collection's rows are all there is")
+}

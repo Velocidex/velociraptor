@@ -849,6 +849,14 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 			return ResultsOut{}, err
 		}
 		out.Note = note
+	} else if f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID); err == nil {
+		// Rows from a collection that is still running are the rows
+		// so far, and its total grows.
+		if state := collectionState(f); isActive(state) {
+			out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
+				"The collection is still %s: more rows may arrive, and total_rows is the count so far.",
+				state))
+		}
 	}
 	return out, nil
 }

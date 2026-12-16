@@ -575,6 +575,46 @@ func TestHuntResultsUnknownSetListsTheRightOnes(t *testing.T) {
 	require.ErrorContains(t, err, "artifact is required")
 }
 
+// Rows from a running hunt are the rows so far, even when every
+// scheduled client has finished: offline clients join later.
+func TestHuntResultsSayWhileRunning(t *testing.T) {
+	api := newHuntFake()
+	api.results = table(0, 3, 10, "Hostname")
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 1, TotalFinishedClients: 1}
+	s := newHuntServer(api)
+	out, err := s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 3)
+	assert.Contains(t, out.Note, "The hunt is still running, so these are the rows so far: "+
+		"1 of 1 scheduled clients have finished")
+
+	// At its client limit, a hunt takes no more clients: once those
+	// have finished, its rows are all there will be.
+	api.hunts["H.RUNNING"].ClientLimit = 1
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note)
+
+	api.hunts["H.RUNNING"].ClientLimit = 2
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 2, TotalFinishedClients: 1}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "1 of 2 scheduled clients have finished. "+
+		"It has reached its client limit, so only those may add rows.")
+
+	// A stopped hunt's rows are all there will be.
+	api.hunts["H.STOPPED"].ArtifactSources = []string{"Generic.Client.Info/BasicInformation"}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.STOPPED", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note)
+}
+
 func TestHuntResultsEmptyWhileRunning(t *testing.T) {
 	s := newHuntServer(newHuntFake())
 	out, err := s.getHuntResults(context.Background(), HuntResultsIn{

@@ -543,7 +543,32 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 			huntState(h), h.GetStats().GetTotalFinishedClients(),
 			h.GetStats().GetTotalClientsScheduled())
 	}
+	if len(all) > 0 && huntState(h) == "running" {
+		if note := stillRunningNote(h); note != "" {
+			out.Note = strings.TrimSpace(out.Note + " " + note)
+		}
+	}
 	return out, nil
+}
+
+// stillRunningNote says why a running hunt's rows may not be all of
+// them, or "" if they are. Clients are scheduled as they come online,
+// so "all scheduled clients finished" doesn't mean done: an offline
+// client isn't scheduled yet. Only a hunt that has reached its client
+// limit takes no more clients.
+func stillRunningNote(h *api_proto.Hunt) string {
+	scheduled := h.GetStats().GetTotalClientsScheduled()
+	finished := h.GetStats().GetTotalFinishedClients()
+	if limit := h.GetClientLimit(); limit > 0 && scheduled >= limit {
+		if finished >= scheduled {
+			return ""
+		}
+		return fmt.Sprintf("The hunt is still running, so these are the rows so far: %d of %d "+
+			"scheduled clients have finished. It has reached its client limit, so only those may add rows.",
+			finished, scheduled)
+	}
+	return fmt.Sprintf("The hunt is still running, so these are the rows so far: %d of %d scheduled "+
+		"clients have finished, and clients that come online later may add rows.", finished, scheduled)
 }
 
 func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
