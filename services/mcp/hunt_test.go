@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
@@ -43,6 +46,9 @@ type fakeHunts struct {
 
 	// GetHunt fails for the hunt CreateHunt made.
 	failNewHunt bool
+
+	// What GetHunt fails with, by hunt.
+	getHuntErr map[string]error
 }
 
 func newHuntFake() *fakeHunts {
@@ -80,10 +86,14 @@ func (self *fakeHunts) GetHunt(ctx context.Context, in *api_proto.GetHuntRequest
 	if self.failNewHunt && in.HuntId == "H.NEW" {
 		return nil, fmt.Errorf("hunt not found")
 	}
+	if err, ok := self.getHuntErr[in.HuntId]; ok {
+		return nil, err
+	}
 	if h, ok := self.hunts[in.HuntId]; ok {
 		return h, nil
 	}
-	return nil, fmt.Errorf("hunt not found")
+	// What api.Status makes of HuntNotFoundError.
+	return nil, status.Error(codes.NotFound, "Not Found")
 }
 
 // GetHuntTable pages through order like the real hunt table: the
@@ -538,6 +548,51 @@ func TestListHuntsSkipsVanishedHunts(t *testing.T) {
 	require.Len(t, out.Hunts, 2)
 	assert.Equal(t, "H.PAUSED", out.Hunts[0].HuntID)
 	assert.Equal(t, "H.RUNNING", out.Hunts[1].HuntID)
+}
+
+// Only a hunt that is gone is left out; any other error is the
+// tool's, not a hunt quietly missing from the list.
+func TestListHuntsReportsOtherErrors(t *testing.T) {
+	api := newHuntFake()
+	api.getHuntErr = map[string]error{
+		"H.RUNNING": status.Error(codes.PermissionDenied, "not allowed")}
+	s := newHuntServer(api)
+	_, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.ErrorContains(t, err, "not allowed")
+}
+
+// A page cut to fit goes on from the row after the last hunt shown,
+// counting the rows of hunts left out before it, so the next page
+// neither repeats nor skips a hunt.
+func TestListHuntsCutAfterSkippedHunts(t *testing.T) {
+	api := newHuntFake()
+	api.order = []string{"H.GONE1", "H.GONE2"}
+	for i := 0; i < 30; i++ {
+		id := fmt.Sprintf("H.BIG%02d", i)
+		api.hunts[id] = &api_proto.Hunt{HuntId: id, State: api_proto.Hunt_STOPPED,
+			HuntDescription: strings.Repeat("d", 1500)}
+		api.order = append(api.order, id)
+	}
+	s := newHuntServer(api)
+	s.opts.MaxReplyBytes = 8000
+	seen := map[string]bool{}
+	start := uint64(0)
+	cut := false
+	for page := 0; page < 30; page++ {
+		out, err := s.listHunts(context.Background(), ListHuntsIn{StartRow: start, Limit: 100})
+		require.NoError(t, err)
+		cut = cut || strings.Contains(out.Note, "to stay under the reply size limit")
+		for _, h := range out.Hunts {
+			assert.False(t, seen[h.HuntID], "%s shown twice", h.HuntID)
+			seen[h.HuntID] = true
+		}
+		if out.NextStartRow == 0 {
+			break
+		}
+		start = out.NextStartRow
+	}
+	assert.True(t, cut, "the first page is cut to fit")
+	assert.Len(t, seen, 30, "every hunt shown once")
 }
 
 func TestListHuntsPastTheEnd(t *testing.T) {

@@ -26,6 +26,8 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 )
@@ -335,7 +337,11 @@ func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 
 	out := ListHuntsOut{Total: resp.GetTotalRows(), Hunts: []HuntSummary{}}
 	rows := tableRows(resp)
-	for _, row := range rows {
+	// covered[i] is how many table rows the hunts up to out.Hunts[i]
+	// take, skipped rows before them included: a page cut to fit goes
+	// on from the row after the last hunt shown.
+	covered := []uint64{}
+	for i, row := range rows {
 		hunt_id, _ := row["HuntId"].(string)
 		if hunt_id == "" {
 			continue
@@ -343,18 +349,20 @@ func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 		h, err := self.api().GetHunt(ctx, &api_proto.GetHuntRequest{
 			HuntId: hunt_id,
 		})
-		if err != nil {
-			if ctx.Err() != nil {
-				return ListHuntsOut{}, ctx.Err()
-			}
+		if status.Code(err) == codes.NotFound {
 			// The hunt went away between the two calls, for example
-			// it was archived: leave it out.
+			// it was deleted: leave it out.
 			continue
+		}
+		if err != nil {
+			// Anything else would drop hunts from the list unseen.
+			return ListHuntsOut{}, err
 		}
 		if h.GetHuntId() == "" {
 			continue
 		}
 		out.Hunts = append(out.Hunts, summarizeHunt(h))
+		covered = append(covered, uint64(i+1))
 	}
 
 	next := in.StartRow + uint64(len(rows))
@@ -364,7 +372,7 @@ func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 	if cut {
 		out.Hunts = shown
 		out.Note = cutNote(len(shown), out.Total, "hunts", true)
-		next = in.StartRow + uint64(len(shown))
+		next = in.StartRow + covered[len(shown)-1]
 	}
 	if int64(next) < out.Total {
 		out.NextStartRow = next
