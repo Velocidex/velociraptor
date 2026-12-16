@@ -18,6 +18,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/uploads"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 )
 
 var (
@@ -95,13 +96,11 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 	} else {
 		base_offset := offset - BUFSIZE
 
-		// The buffer is too small for the pool buffer - just allocate
-		// it from heap.
+		// If the buffer is smaller than the pool buffer - just
+		// allocate it from heap.
 		buffer_size := offset - base_offset
-		if buffer_size < BUFSIZE && buffer_size > 0 {
-			buf = make([]byte, buffer_size)
-
-		} else {
+		buf, err = allocs.MakeByteSlice(int(buffer_size), BUFSIZE)
+		if err != nil {
 			// Buffer is large enough so we can use the pool.
 			buf = pool.Get().([]byte)
 			defer pool.Put(buf)

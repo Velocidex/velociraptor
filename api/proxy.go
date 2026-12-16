@@ -75,6 +75,8 @@ func AddProxyMux(config_obj *config_proto.Config, mux *api_utils.ServeMux) error
 			handler = api_utils.StripPrefix(reverse_proxy_config.Route,
 				api_utils.HandlerFunc(nil,
 					func(w http.ResponseWriter, r *http.Request) {
+						defer utils.CheckForPanic("NewSingleHostReverseProxy")
+
 						r.URL.Host = target.Host
 						r.URL.Scheme = target.Scheme
 						r.Header.Set("X-Forwarded-Host", r.Header.Get("Host"))

@@ -39,6 +39,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/uploads"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	"www.velocidex.com/golang/velociraptor/vql"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/functions"
@@ -302,7 +303,11 @@ func (self *scanReporter) scanFileByAccessor(
 }
 
 func (self *scanReporter) scanRange(start, end uint64, f accessors.ReadSeekCloser) {
-	buf := make([]byte, self.blocksize)
+	buf, err := allocs.MakeByteSlice(int(self.blocksize), constants.MAX_MEMORY_MEDIUM)
+	if err != nil {
+		self.logger.Log(self.scope.Log, "Blocksize too large %v", err)
+		return
+	}
 
 	if self.log_level >= 1 {
 		self.logger.Log(self.scope.Log,
@@ -492,7 +497,10 @@ func (self *scanReporter) RuleMatching(
 		context_end := int(match_string.Offset) + len(match_string.Data) + self.context
 
 		// Make a copy of the underlying data.
-		data := make([]byte, context_end-context_start)
+		data, err := allocs.MakeByteSlice(int(context_end-context_start), constants.MAX_MEMORY_MEDIUM)
+		if err != nil {
+			return false, err
+		}
 		n, _ := self.reader.ReadAt(data, int64(context_start)+int64(match_string.Base))
 		data = data[:n]
 

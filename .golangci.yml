@@ -9,6 +9,22 @@ run:
   tests: false
   allow-parallel-runners: false
 linters:
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - bodyclose
+    - fatcontext
+    - gocritic
+    - gosec
+    - makezero
+    - nilerr
+    - nilnil
+    - noctx
+    - testifylint
+
   settings:
     staticcheck:
       checks:

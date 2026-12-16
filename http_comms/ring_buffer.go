@@ -19,6 +19,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/responder"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	"www.velocidex.com/golang/vfilter"
 )
 
@@ -265,15 +266,12 @@ func (self *FileBasedRingBuffer) Lease(size uint64) []byte {
 		if err == nil && n == len(self.read_buf) {
 			length := int64(binary.LittleEndian.Uint64(self.read_buf))
 
-			// File might be corrupt - just reset the entire file.
-			if length > constants.MAX_MEMORY*2 || length <= 0 {
-				self.log_ctx.Error(
-					"Possible corruption detected - item length is too large.")
+			item, err := allocs.MakeByteSlice(int(length), constants.MAX_MEMORY*2)
+			if err != nil {
+				self.log_ctx.Error("Possible corruption detected: %v.", err)
 				self._Truncate()
 				return nil
 			}
-
-			item := make([]byte, length)
 			n, err := self.fd.ReadAt(item, self.leased_pointer+8)
 			if err != nil || int64(n) != length {
 				self.log_ctx.Errorf(

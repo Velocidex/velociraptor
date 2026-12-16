@@ -32,6 +32,8 @@ func toolUploadHandler(
 ) http.Handler {
 	return api_utils.HandlerFunc(nil,
 		func(w http.ResponseWriter, r *http.Request) {
+			defer utils.CheckForPanic("toolUploadHandler")
+
 			org_id := authenticators.GetOrgIdFromRequest(r)
 			org_manager, err := services.GetOrgManager()
 			if err != nil {
@@ -153,6 +155,8 @@ func formUploadHandler(
 ) http.Handler {
 	return api_utils.HandlerFunc(nil,
 		func(w http.ResponseWriter, r *http.Request) {
+			defer utils.CheckForPanic("formUploadHandler")
+
 			org_id := authenticators.GetOrgIdFromRequest(r)
 			org_manager, err := services.GetOrgManager()
 			if err != nil {

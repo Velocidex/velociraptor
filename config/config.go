@@ -42,7 +42,7 @@ var (
 
 func GetVersion() *config_proto.Version {
 	return &config_proto.Version{
-		Name:         "velociraptor",
+		Name:         constants.PROGRAM_NAME,
 		Version:      constants.VERSION,
 		BuildTime:    build_time,
 		Commit:       commit_hash,

@@ -11,6 +11,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/allocs"
 )
 
@@ -70,7 +72,11 @@ func GetEfiVariables() ([]EfiVariable, error) {
 		if err != nil {
 			return nil, err
 		}
-		nameString := make([]uint16, (elementSize-20)/2)
+
+		nameString, err := allocs.AllocUint16(int(elementSize-20)/2, constants.MAX_MEMORY_MEDIUM)
+		if err != nil {
+			return nil, utils.MemoryError
+		}
 		err = binary.Read(reader, binary.LittleEndian, &nameString)
 		if err != nil {
 			return nil, err

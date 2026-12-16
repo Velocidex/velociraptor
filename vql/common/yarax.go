@@ -37,8 +37,10 @@ import (
 	yara_x "github.com/Velocidex/yara-x-go"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/uploads"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/functions"
 	vfilter "www.velocidex.com/golang/vfilter"
@@ -114,8 +116,8 @@ func (self YaraXScanPlugin) Call(
 			arg.NumberOfHits = 1
 		}
 
-		if arg.Blocksize == 0 {
-			arg.Blocksize = 10 * 1024 * 1024
+		if arg.Blocksize <= 0 || arg.Blocksize > constants.MAX_MEMORY_MEDIUM {
+			arg.Blocksize = constants.MAX_MEMORY_MEDIUM
 		}
 
 		rules, err := yaraXgetYaraRules(arg.Key, arg.Namespace, arg.Rules,
@@ -416,7 +418,11 @@ func (self *yaraXscanReporter) scanRange(
 	scanner *yara_x.Scanner,
 	f accessors.ReadSeekCloser,
 	scan_in_block_mode bool) {
-	buf := make([]byte, self.blocksize)
+
+	buf, err := allocs.MakeByteSlice(int(self.blocksize), constants.MAX_MEMORY_MEDIUM)
+	if err != nil {
+		return
+	}
 
 	// self.scope.Log("Scanning %v from %#0x to %#0x", self.filename, start, end)
 
@@ -566,7 +572,11 @@ func (self *yaraXscanReporter) ReportMatch(rule *yara_x.Rule) {
 			int64(match_string.Length) + int64(self.context)
 
 		// Make a copy of the underlying data.
-		data := make([]byte, context_end-context_start)
+		data, err := allocs.MakeByteSlice(
+			int(context_end-context_start), constants.MAX_MEMORY_MEDIUM)
+		if err != nil {
+			return
+		}
 		n, _ := self.reader.ReadAt(data, int64(context_start))
 		data = data[:n]
 

@@ -10,6 +10,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/third_party/cache"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 )
 
 type CompressedDirectoryReader struct {
@@ -29,8 +30,13 @@ func (self *CompressedDirectoryReader) uncompressChunk(
 		return value.([]byte), nil
 	}
 
-	compressed := make([]byte, chunk.CompressedLength)
-	_, err := self.reader.Seek(chunk.ChunkOffset, os.SEEK_SET)
+	compressed, err := allocs.MakeByteSlice(
+		int(chunk.CompressedLength), constants.MAX_MEMORY_LARGE)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = self.reader.Seek(chunk.ChunkOffset, os.SEEK_SET)
 	if err != nil {
 		return nil, err
 	}

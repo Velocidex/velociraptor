@@ -33,6 +33,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/accessors"
 	file_store_accessor "www.velocidex.com/golang/velociraptor/accessors/file_store"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
@@ -43,6 +44,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/startup"
 	"www.velocidex.com/golang/velociraptor/uploads"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	vfilter "www.velocidex.com/golang/vfilter"
@@ -453,7 +455,11 @@ func doZCat(chunk_fd, file_fd *os.File) error {
 			return err
 		}
 
-		compressed := make([]byte, chunk.CompressedLength)
+		compressed, err := allocs.MakeByteSlice(
+			int(chunk.CompressedLength), constants.MAX_MEMORY_LARGE)
+		if err != nil {
+			return err
+		}
 		_, err = file_fd.Seek(chunk.ChunkOffset, os.SEEK_SET)
 		if err != nil {
 			return err

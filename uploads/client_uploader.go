@@ -21,6 +21,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/responder"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/types"
@@ -627,7 +628,11 @@ func (self *VelociraptorUploader) maybeUploadSparse(
 				to_read_buf = BUFF_SIZE
 			}
 
-			buffer := make([]byte, to_read_buf)
+			buffer, err := allocs.MakeByteSlice(
+				int(to_read_buf), constants.MAX_MEMORY_MEDIUM)
+			if err != nil {
+				return nil, err
+			}
 			read_bytes, err := range_reader.Read(buffer)
 			// Hard read error - give up.
 			if err != nil && err != io.EOF {

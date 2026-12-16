@@ -113,7 +113,7 @@ generate:
 	go generate ./api/mock/
 
 check:
-	staticcheck ./...
+	staticcheck -tags "velomain server_vql extras" ./...
 
 check_versions:
 	python3 -X utf8 ./scripts/check_versions.py 3

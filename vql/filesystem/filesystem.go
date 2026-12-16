@@ -20,7 +20,6 @@ package filesystem
 import (
 	"context"
 	"io"
-	"os"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/go-errors/errors"
@@ -28,7 +27,9 @@ import (
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/acls"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/glob"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/psutils"
 	"www.velocidex.com/golang/vfilter"
@@ -188,7 +189,12 @@ func (self ReadFilePlugin) processFile(
 	}
 	defer fd.Close()
 
-	buf := make([]byte, arg.Chunk)
+	buf, err := allocs.MakeByteSlice(arg.Chunk, constants.MAX_MEMORY_MEDIUM)
+	if err != nil {
+		scope.Log("read_file: chunk size invalid %v: %v", arg.Chunk, err)
+		return
+	}
+
 	for {
 		n, err := io.ReadAtLeast(fd, buf, arg.Chunk)
 		if err != nil &&
@@ -299,8 +305,8 @@ func (self *ReadFileFunction) Call(ctx context.Context,
 		return ""
 	}
 
-	if arg.Length == 0 {
-		arg.Length = 4 * 1024 * 1024
+	if arg.Length <= 0 || arg.Length > constants.MAX_MEMORY_LARGE {
+		arg.Length = constants.MAX_MEMORY_MEDIUM
 	}
 
 	accessor, err := accessors.GetAccessor(arg.Accessor, scope)
@@ -309,7 +315,11 @@ func (self *ReadFileFunction) Call(ctx context.Context,
 		return ""
 	}
 
-	buf := make([]byte, arg.Length)
+	buf, err := allocs.MakeByteSlice(arg.Length, constants.MAX_MEMORY_LARGE)
+	if err != nil {
+		scope.Log("read_file: %v", err)
+		return ""
+	}
 
 	fd, err := accessor.OpenWithOSPath(arg.Filename)
 	if err != nil {
@@ -319,7 +329,7 @@ func (self *ReadFileFunction) Call(ctx context.Context,
 	defer fd.Close()
 
 	if arg.Offset > 0 {
-		_, _ = fd.Seek(arg.Offset, os.SEEK_SET)
+		_, _ = fd.Seek(arg.Offset, io.SeekCurrent)
 	}
 
 	n, err := io.ReadAtLeast(fd, buf, len(buf))
