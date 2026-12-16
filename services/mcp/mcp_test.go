@@ -975,6 +975,31 @@ func TestServerErrorsAreNotCalledDown(t *testing.T) {
 	assert.NotContains(t, text, "rpc error")
 }
 
+// A call that lost its connection is reported as the server being
+// unreachable, even if the server is back by the time of the ping: a
+// restart mid-call.
+func TestLostConnectionIsReportedPlainly(t *testing.T) {
+	for _, msg := range []string{
+		"error reading from server: EOF",
+		"transport is closing",
+		"the connection is draining",
+		`last connection error: connection error: desc = "transport: Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`,
+		"transport: Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused",
+	} {
+		api := newFake()
+		api.getClientErr = status.Error(codes.Unavailable, msg)
+		session := connect(t, api, Options{})
+		res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+			Name:      "get_client",
+			Arguments: map[string]any{"client_id": mac},
+		})
+		require.NoError(t, err)
+		text := toolText(t, res)
+		assert.Contains(t, text, "get_client: can't reach the Velociraptor server", msg)
+	}
+	assert.False(t, isTransportError(status.Error(codes.Unavailable, "Invalid client id: bad spec")))
+}
+
 // The instructions say what start_hunt really does.
 func TestInstructionsFollowStartHuntConfirmation(t *testing.T) {
 	asks := connect(t, newFake(), Options{}).InitializeResult().Instructions

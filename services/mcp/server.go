@@ -33,6 +33,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -310,7 +311,7 @@ func wrap[In, Out any](self *Server, tool string,
 				"it may be busy or unreachable: %w", self.opts.CallTimeout, err)
 		}
 		if status.Code(err) == codes.Unavailable {
-			if !self.answers(ctx) {
+			if isTransportError(err) || !self.answers(ctx) {
 				// The raw gRPC text (connection refused, dial tcp
 				// ...) says nothing the model can act on. The log
 				// keeps it.
@@ -338,13 +339,32 @@ func wrap[In, Out any](self *Server, tool string,
 	}
 }
 
+// transportErrorRegex matches the messages grpc-go itself gives a
+// call that could not reach the server or lost its connection
+// (internal/transport, rpc_util.toRPCErr, picker_wrapper). These say
+// nothing about the request, even when the server is back by the time
+// of a ping: a server restarting mid-call ends the call with "error
+// reading from server: EOF".
+var transportErrorRegex = regexp.MustCompile(`^(transport: |connection error: |` +
+	`error reading (from server|server preface)|transport is closing|the connection is draining|` +
+	`the stream is rejected because server is draining|closing transport due to|` +
+	`SubConn state is not Ready|last (connection|resolver) error|name resolver error|` +
+	`there is no address available)`)
+
+// isTransportError is true for an Unavailable that grpc-go made on
+// this side, not one the server sent.
+func isTransportError(err error) bool {
+	return transportErrorRegex.MatchString(status.Convert(err).Message())
+}
+
 // pingTimeout bounds the check that the server is up.
 var pingTimeout = 5 * time.Second
 
 // answers is true if the API server answers a ping. A call that
 // failed with Unavailable may have reached the server or not: grpc-go
 // uses the code when it can't connect, and api.Status uses it for the
-// server's own errors. The ping tells the two apart. It gets its own
+// server's own errors. isTransportError catches grpc-go's own
+// messages; for any other, the ping tells the two apart. It gets its own
 // time, as the call may have used up the call's.
 func (self *Server) answers(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pingTimeout)
