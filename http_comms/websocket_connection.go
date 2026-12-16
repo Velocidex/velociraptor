@@ -306,7 +306,7 @@ func (WebSocketConnectionFactoryImpl) NewWebSocketConnection(
 	key := req.URL.String()
 	ws_, response, err := dialer.Dial(key, nil)
 	if err != nil {
-		if response.Body != nil {
+		if response != nil && response.Body != nil {
 			response.Body.Close()
 		}
 		return nil, err

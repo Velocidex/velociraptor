@@ -75,7 +75,7 @@ func UncompressWithLimit(
 	// Copy a bit more than we are supposed to so we can detect if we
 	// hit the limit.
 	n, err := CopyN(ctx, result, z, max_size+1)
-	if err != nil {
+	if err != nil && err != io.EOF {
 		return nil, errors.Wrap(err, 0)
 	}
 
