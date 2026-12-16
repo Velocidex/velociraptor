@@ -19,6 +19,7 @@ package launcher
 
 import (
 	"context"
+	"strings"
 
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
@@ -154,21 +155,22 @@ func (self *Launcher) CancelFlow(
 			Request: true,
 		})
 
-	if err == nil {
-		switch collection_context.State {
-		case flows_proto.ArtifactCollectorContext_RUNNING,
-			flows_proto.ArtifactCollectorContext_WAITING,
-			flows_proto.ArtifactCollectorContext_IN_PROGRESS,
-			flows_proto.ArtifactCollectorContext_UNRESPONSIVE:
+	if err != nil {
+		return nil, err
+	}
 
-		default:
-			//			return nil, errors.New("Flow is not in the running state. " +
-			//	"Can only cancel running flows.")
-		}
+	// Decide if the flow should be marked as cancelled. Even if it is
+	// not marked as cancelled, the client is still sent a
+	// cancellation message.
+	if shouldFlowBeCancelled(collection_context) {
 
+		// Mark the flow as errored and save it.
 		collection_context.State = flows_proto.ArtifactCollectorContext_ERROR
 		old_status := collection_context.Status
 		new_status := "Cancelled by " + username
+
+		// If there are previous error messages, we retain them after
+		// the cancellation message.
 		if old_status != "" {
 			collection_context.Status = new_status + ": " + old_status
 		} else {
@@ -369,4 +371,34 @@ func UpdateFlowStats(collection_context *flows_proto.ArtifactCollectorContext) {
 
 func (self *Launcher) Storage() services.FlowStorer {
 	return self.Storage_
+}
+
+// Decide if the flow should be marked as cancelled.
+func shouldFlowBeCancelled(collection_context *flows_proto.ArtifactCollectorContext) bool {
+	switch collection_context.State {
+	case flows_proto.ArtifactCollectorContext_RUNNING,
+		flows_proto.ArtifactCollectorContext_WAITING,
+		flows_proto.ArtifactCollectorContext_IN_PROGRESS,
+		flows_proto.ArtifactCollectorContext_UNRESPONSIVE,
+		flows_proto.ArtifactCollectorContext_UNSET:
+		return true
+
+	case flows_proto.ArtifactCollectorContext_ERROR:
+		// If the collection has no more outstanding queries but it is
+		// in the error state we should not cancel it.
+		if collection_context.OutstandingRequests == 0 {
+			return false
+		}
+
+		// If the collection_context is already cancelled, do not
+		// cancel it again.
+		if strings.HasPrefix(collection_context.Status, "Cancelled") {
+			return false
+		}
+		return true
+
+	case flows_proto.ArtifactCollectorContext_FINISHED:
+		return false
+	}
+	return false
 }
