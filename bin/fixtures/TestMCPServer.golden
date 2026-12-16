@@ -499,6 +499,9 @@ Test Case 3 List tools (read tier):
       "hunt_id": {
        "type": "string"
       },
+      "note": {
+       "type": "string"
+      },
       "parameters": {
        "items": {
         "type": "string"

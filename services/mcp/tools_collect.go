@@ -85,7 +85,7 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 	}
 	if strings.TrimSpace(in.ClientID) == serverClientID {
 		return CollectOut{}, fmt.Errorf("collect_artifact collects from clients. %s",
-			self.serverArtifactHint(""))
+			self.serverArtifactHint())
 	}
 
 	if err := self.checkArtifact(ctx, in.Artifact, in.Parameters); err != nil {
@@ -220,7 +220,7 @@ func (self *Server) checkClientArtifact(artifact *artifacts_proto.Artifact) erro
 	case "server", "server_event":
 		run := ""
 		if kind == "server" {
-			run = " " + self.serverArtifactHint(name)
+			run = " " + self.serverArtifactHint()
 		}
 		return fmt.Errorf("%s is a %s artifact: it works on the Velociraptor server's own data "+
 			"(its clients, hunts and users), so collecting it from a client or hunting it returns "+
@@ -296,7 +296,11 @@ func osPrefix(system string) string {
 func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 	CollectionOut, error) {
 	// CancelFlow on a finished collection marks it as an error, which
-	// would rewrite a good result, so check the state first.
+	// would rewrite a good result, so check the state first. A
+	// collection that finishes between this check and CancelFlow is
+	// still marked as an error: the launcher doesn't check the state
+	// itself (launcher.CancelFlow), so only the server can close that
+	// gap.
 	f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID)
 	if err != nil {
 		return CollectionOut{}, err

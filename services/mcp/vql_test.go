@@ -1,10 +1,13 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -220,7 +223,7 @@ func TestRunVQLStopsAtTheRowCap(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Results.Rows, 3)
 	assert.True(t, out.Results.Truncated)
-	assert.Contains(t, out.Results.Note, "Stopped after 3 rows")
+	assert.Contains(t, out.Results.Note, "Stopped after the first 3 rows")
 	assert.Zero(t, out.Results.NextStartRow)
 }
 
@@ -331,7 +334,7 @@ func TestRunVQLReportsPermissionDenied(t *testing.T) {
 		"User mcp-query is not allowed to launch flows COLLECT_CLIENT",
 	}, out.Denied)
 	assert.Contains(t, out.Results.Note, "refused for lack of permission")
-	assert.Len(t, out.Logs, 3, "denied lines also stay in the logs")
+	assert.Equal(t, []string{"some other line"}, out.Logs, "denied lines are not repeated in the logs")
 }
 
 func TestRunVQLNoDeniedWhenAllowed(t *testing.T) {
@@ -364,7 +367,8 @@ func TestRunVQLReportsErrors(t *testing.T) {
 	assert.Empty(t, out.Denied)
 	assert.Equal(t, []string{"ERROR:Symbol client_id not found. Current Scope is [NULL]"}, out.Errors)
 	assert.Contains(t, out.Results.Note, "logged errors")
-	assert.Len(t, out.Logs, 2)
+	assert.Equal(t, []string{"Will throttle query to 50 percent of 10 available CPU resources"}, out.Logs,
+		"error lines are not repeated in the logs")
 }
 
 // A refusal is reported as denied, not as an error, even when the
@@ -399,4 +403,132 @@ func TestRunVQLKeepsBigIntegersExact(t *testing.T) {
 	data, err := json.Marshal(out.Results.Rows[0])
 	require.NoError(t, err)
 	assert.Equal(t, `{"MFTId":18446744073709551557}`, string(data))
+}
+
+// --------------------------------------- Counts and notes (audit fixes)
+
+// bigRowsPart is n rows, each about size bytes.
+func bigRowsPart(start, n, size int) *actions_proto.VQLResponse {
+	rows := []map[string]any{}
+	for i := start; i < start+n; i++ {
+		rows = append(rows, map[string]any{"N": i, "Big": strings.Repeat("x", size)})
+	}
+	data, _ := json.Marshal(rows)
+	return &actions_proto.VQLResponse{Response: string(data), Columns: []string{"N", "Big"}}
+}
+
+// total_rows is what the reply holds: rows aren't stored, so there is
+// nothing more to page to. The note says how many the query produced.
+func TestRunVQLCountsWhatFits(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{bigRowsPart(0, 120, 600)}
+	s := newVQLServer(api, Options{})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM big()"})
+	require.NoError(t, err)
+	shown := len(out.Results.Rows)
+	require.Less(t, shown, 120)
+	assert.Equal(t, int64(shown), out.Results.TotalRows)
+	assert.Zero(t, out.Results.NextStartRow)
+	assert.True(t, out.Results.Truncated)
+	assert.Contains(t, out.Results.Note, fmt.Sprintf("The query returned 120 rows; only %d fit", shown))
+}
+
+// Over the row cap and over the byte cap: the note gives both counts.
+func TestRunVQLStoppedAndCut(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{bigRowsPart(0, 300, 600)}
+	s := newVQLServer(api, Options{})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM big()"})
+	require.NoError(t, err)
+	shown := len(out.Results.Rows)
+	assert.Equal(t, int64(shown), out.Results.TotalRows)
+	assert.True(t, out.Results.Truncated)
+	assert.Contains(t, out.Results.Note, fmt.Sprintf(
+		"Stopped after the first %d rows: the query returns more, and only %d of those fit",
+		s.opts.MaxPageRows, shown))
+}
+
+// A refusal and the row cap together: both are reported, and the
+// reply is marked truncated.
+func TestRunVQLDeniedAndStopped(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{
+		logPart("read_file: PermissionDenied: Permission denied: [FILESYSTEM_READ]"),
+		rowsPart(0, 5),
+	}
+	s := newVQLServer(api, Options{MaxPageRows: 3})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT read_file() FROM range()"})
+	require.NoError(t, err)
+	assert.Len(t, out.Results.Rows, 3)
+	assert.True(t, out.Results.Truncated)
+	assert.Contains(t, out.Results.Note, "refused for lack of permission")
+	assert.Contains(t, out.Results.Note, "The refused calls did not run.")
+	assert.Contains(t, out.Results.Note, "Stopped after the first 3 rows")
+}
+
+// Many refusals don't push the other log lines out.
+func TestRunVQLDeniedDoesNotCrowdOutLogs(t *testing.T) {
+	api := newVQLFake()
+	for i := 0; i < maxLogLines+5; i++ {
+		api.responses = append(api.responses,
+			logPart("read_file: PermissionDenied: Permission denied: [FILESYSTEM_READ]"))
+	}
+	api.responses = append(api.responses, logPart("a line worth seeing"))
+	s := newVQLServer(api, Options{})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT read_file() FROM range()"})
+	require.NoError(t, err)
+	assert.Len(t, out.Denied, maxLogLines)
+	assert.Equal(t, []string{"a line worth seeing"}, out.Logs)
+}
+
+// Only the server's refusal messages count as refusals.
+func TestIsPermissionDenied(t *testing.T) {
+	for _, line := range []string{
+		"execve: PermissionDenied: Permission denied: [EXECVE]",
+		"Artifact Server.Utils.ListUsers invalid: PermissionDenied: User mcp-query is not allowed to launch flows COLLECT_CLIENT.",
+		"User mcp-query is not allowed to launch flows COLLECT_CLIENT",
+		"User  is not allowed to launch flows COLLECT_CLIENT.",
+		"Error: x, User bob is not allowed to change options for alice",
+	} {
+		assert.True(t, isPermissionDenied(line), line)
+	}
+	for _, line := range []string{
+		"this setting is not allowed to exceed 10",
+		"Will throttle query to 50 percent of 10 available CPU resources",
+	} {
+		assert.False(t, isPermissionDenied(line), line)
+	}
+}
+
+// The --log line says what the server refused within a call that
+// worked, as the reply does: an attempt to collect or label in VQL
+// should show in the log, not only in the reply.
+func TestLogShowsDeniedCalls(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{
+		logPart("label: PermissionDenied: Permission denied: [LABEL_CLIENT]"),
+		{Response: `[{"label":null}]`, Columns: []string{"label"}},
+	}
+	var log bytes.Buffer
+	session := connectVQL(t, api, Options{Logger: slog.New(slog.NewJSONHandler(&log, nil))})
+
+	res := callTool(t, session, "run_vql", map[string]any{
+		"query": "SELECT label(client_id='C.1', labels='x', op='set') FROM scope()"})
+	require.False(t, res.IsError, toolText(t, res))
+	res = callTool(t, session, "validate_vql", map[string]any{"query": "SELECT * FROM info()"})
+	require.False(t, res.IsError, toolText(t, res))
+
+	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+	require.Len(t, lines, 2)
+	var run, validate map[string]any
+	require.NoError(t, json.Unmarshal([]byte(lines[0]), &run))
+	require.NoError(t, json.Unmarshal([]byte(lines[1]), &validate))
+	assert.Equal(t, "run_vql", run["tool"])
+	assert.Equal(t, []any{"label: PermissionDenied: Permission denied: [LABEL_CLIENT]"}, run["denied"])
+	assert.NotContains(t, run, "error")
+	assert.NotContains(t, validate, "denied", "only when something was refused")
 }
