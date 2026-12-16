@@ -98,12 +98,12 @@ func TestCollectArtifactPointsAtTheServerTier(t *testing.T) {
 	require.ErrorContains(t, err, "collect_artifact collects from clients")
 	require.ErrorContains(t, err, "collect_server_artifact")
 
-	// Without the server tier, and with the query tier, run_vql is the
-	// way; the hint names no client artifact.
+	// The query tier is not a way to run server artifacts: VQL checks
+	// Artifact.Server.X() against COLLECT_CLIENT, not COLLECT_SERVER.
 	s.opts.Tiers = map[string]bool{TierRead: true, TierQuery: true}
 	_, err = s.collectArtifact(ctx, CollectIn{ClientID: "server", Artifact: "Generic.Client.Info"})
-	require.ErrorContains(t, err, "Artifact.<name>()")
-	assert.NotContains(t, err.Error(), "Artifact.Generic.Client.Info")
+	require.ErrorContains(t, err, "needs the server tier")
+	assert.NotContains(t, err.Error(), "run_vql")
 
 	s.opts.Tiers = map[string]bool{TierRead: true}
 	_, err = s.collectArtifact(ctx, CollectIn{ClientID: "server", Artifact: "Generic.Client.Info"})
@@ -141,4 +141,36 @@ func TestServerToolIsDestructive(t *testing.T) {
 		}
 	}
 	t.Fatal("collect_server_artifact not listed")
+}
+
+// One velociraptor mcp runs as one API user, so query together with a
+// tier that collects would let run_vql collect without that tier's
+// confirmations. It is refused unless explicitly allowed.
+func TestCheckTiers(t *testing.T) {
+	for _, tiers := range []map[string]bool{
+		{TierRead: true},
+		{TierRead: true, TierQuery: true},
+		{TierRead: true, TierCollect: true, TierHunt: true, TierServer: true},
+	} {
+		warning, err := CheckTiers(tiers, false)
+		assert.NoError(t, err, "%v", tiers)
+		assert.Empty(t, warning, "%v", tiers)
+	}
+
+	for _, other := range []string{TierCollect, TierHunt, TierServer} {
+		tiers := map[string]bool{TierRead: true, TierQuery: true, other: true}
+		_, err := CheckTiers(tiers, false)
+		require.Error(t, err, other)
+		assert.Contains(t, err.Error(), "--enable query with "+other)
+		assert.Contains(t, err.Error(), "its own API user")
+		assert.Contains(t, err.Error(), "--allow_query_with_collect")
+
+		warning, err := CheckTiers(tiers, true)
+		require.NoError(t, err, other)
+		assert.Contains(t, warning, "warning: --enable query with "+other)
+		assert.Contains(t, warning, "allowed by --allow_query_with_collect")
+	}
+
+	_, err := CheckTiers(map[string]bool{TierQuery: true, TierCollect: true, TierHunt: true}, false)
+	require.ErrorContains(t, err, "--enable query with collect, hunt:")
 }

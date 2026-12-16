@@ -481,11 +481,22 @@ func TestCollectRefusesEventAndServerArtifacts(t *testing.T) {
 	}
 	assert.Empty(t, api.collected)
 
-	// With the query tier, a server artifact can run through run_vql.
-	s.opts.Tiers = map[string]bool{TierQuery: true}
+	// The hint never points at run_vql: VQL checks Artifact.Server.X()
+	// against COLLECT_CLIENT, not COLLECT_SERVER.
+	for _, tiers := range []map[string]bool{
+		{TierQuery: true},
+		{TierQuery: true, TierCollect: true},
+	} {
+		s.opts.Tiers = tiers
+		_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
+			Artifact: "Server.Information.Users"})
+		require.ErrorContains(t, err, "needs the server tier (--enable server)")
+		assert.NotContains(t, err.Error(), "run_vql")
+	}
+	s.opts.Tiers = map[string]bool{TierServer: true}
 	_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
 		Artifact: "Server.Information.Users"})
-	require.ErrorContains(t, err, "run_vql: SELECT * FROM Artifact.Server.Information.Users()")
+	require.ErrorContains(t, err, "with collect_server_artifact")
 	assert.Empty(t, api.collected)
 }
 

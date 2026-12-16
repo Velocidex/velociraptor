@@ -88,10 +88,16 @@ own permissions, so with only `any_query` it can read and process data
 on the server but not run programs, write files, collect from clients
 or start hunts.
 
-Give the query tier its own API user. VQL has its own `collect_client()`
-and `hunt()` functions, so a user that has `any_query` together with
-`collect_client` or `start_hunt` can collect and start hunts through
-`run_vql`, without the hunt tier's confirmation.
+Give the query tier its own API user, which means its own `velociraptor
+mcp`: one process runs as one API user, whatever tiers it enables. VQL
+has its own `collect_client()` and `hunt()` functions, so a user that
+has `any_query` together with `collect_client` or `start_hunt` can
+collect and start hunts through `run_vql`, without the confirmations,
+OS check and limits of the collect, hunt and server tools. So
+`velociraptor mcp` refuses to start with `--enable query` together with
+`collect`, `hunt` or `server`. `--allow_query_with_collect` allows it
+anyway; the server then prints a warning on every start and records it
+in the `--log` file.
 
 `get_hunt_results` returns a hunt's first 100 rows from all clients,
 which is all the API gives. For more, page through `get_hunt_flows`
@@ -215,6 +221,7 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | The client shows the server as failed at start | A relative path, a binary without `mcp`, or a file that is not an API client config | Run the configured command by hand |
 | `PermissionDenied ... COLLECT_CLIENT` | `--enable collect` without the `collect_client` permission | Grant it, or drop `--enable collect` |
 | `PermissionDenied ... COLLECT_SERVER` | `--enable server` without the `collect_server` permission | Grant it, or drop `--enable server` |
+| `--enable query with collect ...` at start | The query tier enabled together with `collect`, `hunt` or `server` | Run `query` as its own `velociraptor mcp` with its own API user, or pass `--allow_query_with_collect` |
 | "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
 
 ## Flags
@@ -232,6 +239,7 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | `--call_timeout` | 60 | Seconds before a tool call with no answer from the server fails |
 | `--force_without_confirmation` | off | Let `force` run without asking the user; unattended agents only |
 | `--start_hunt_without_confirmation` | off | Let `start_hunt` run without asking the user; unattended agents only |
+| `--allow_query_with_collect` | off | Allow `--enable query` together with `collect`, `hunt` or `server`, which lets `run_vql` collect without those tools' confirmations |
 
 ## Logging
 

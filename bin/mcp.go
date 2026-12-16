@@ -75,6 +75,11 @@ var (
 		"Let start_hunt run without asking the user to confirm. "+
 			"Only for unattended agents.").Bool()
 
+	mcp_allow_query_with_collect = mcp_cmd.Flag("allow_query_with_collect",
+		"Allow --enable query together with collect, hunt or server. They share one "+
+			"API user, so run_vql can then collect and start hunts in VQL without "+
+			"those tools' confirmations and limits.").Bool()
+
 	mcp_collect_cpu = mcp_cmd.Flag("collect_cpu_limit",
 		"CPU limit in percent for collections a model starts").
 		Default("50").Float64()
@@ -126,6 +131,16 @@ func doMCP() error {
 		}
 	}
 
+	tier_warning, err := mcp_proxy.CheckTiers(tiers, *mcp_allow_query_with_collect)
+	if err != nil {
+		return err
+	}
+	if tier_warning != "" {
+		// stdout carries the protocol; stderr ends up in the AI
+		// client's log.
+		fmt.Fprintln(os.Stderr, tier_warning)
+	}
+
 	var log_out io.Writer = io.Discard
 	if *mcp_log_file != "" {
 		fd, err := os.OpenFile(*mcp_log_file,
@@ -166,6 +181,9 @@ func doMCP() error {
 		})
 
 	logger.Info("mcp server starting", "tiers", tiers)
+	if tier_warning != "" {
+		logger.Warn(tier_warning, "allow_query_with_collect", true)
+	}
 	// The MCP protocol runs over stdio. It is important that nothing
 	// else writes to stdout.
 	return server.Run(ctx, &sdk.StdioTransport{})

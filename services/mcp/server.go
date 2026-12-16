@@ -33,6 +33,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -116,6 +117,37 @@ func (self Options) withDefaults() Options {
 		self.Logger = slog.New(slog.DiscardHandler)
 	}
 	return self
+}
+
+// CheckTiers refuses the query tier together with a tier that can
+// collect, unless allow is set. One velociraptor mcp runs as one API
+// user, so with --enable query,collect that user has both any_query
+// and collect_client, and run_vql can collect from clients, run server
+// artifacts or start hunts in VQL (collect_client(), hunt()), without
+// the confirmations, OS check and limits the collect, hunt and server
+// tools apply. With allow it returns a warning to show instead.
+func CheckTiers(tiers map[string]bool, allow bool) (warning string, err error) {
+	if !tiers[TierQuery] {
+		return "", nil
+	}
+	others := []string{}
+	for _, t := range []string{TierCollect, TierHunt, TierServer} {
+		if tiers[t] {
+			others = append(others, t)
+		}
+	}
+	if len(others) == 0 {
+		return "", nil
+	}
+	problem := fmt.Sprintf("--enable query with %s: one velociraptor mcp runs as one API user, "+
+		"so run_vql could collect from clients, run server artifacts or start hunts in VQL "+
+		"(collect_client(), hunt()) without the confirmations, OS check and limits of the %s tools",
+		strings.Join(others, ", "), strings.Join(others, ", "))
+	if !allow {
+		return "", fmt.Errorf("%s. Run the query tier as a separate velociraptor mcp with its own "+
+			"API user (any_query only), or pass --allow_query_with_collect to allow this anyway", problem)
+	}
+	return "warning: " + problem + " (allowed by --allow_query_with_collect).", nil
 }
 
 type Server struct {
