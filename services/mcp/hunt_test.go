@@ -49,6 +49,10 @@ type fakeHunts struct {
 
 	// What GetHunt fails with, by hunt.
 	getHuntErr map[string]error
+
+	// If set, the state a hunt moves to right after ModifyHunt, as
+	// when it expires or a user changes it: not the state asked for.
+	meanwhile api_proto.Hunt_State
 }
 
 func newHuntFake() *fakeHunts {
@@ -137,6 +141,9 @@ func (self *fakeHunts) CreateHunt(ctx context.Context, in *api_proto.Hunt,
 func (self *fakeHunts) ModifyHunt(ctx context.Context, in *api_proto.HuntMutation,
 	opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	self.mutations = append(self.mutations, in)
+	if h, ok := self.hunts[in.HuntId]; ok && self.meanwhile != 0 {
+		h.State = self.meanwhile
+	}
 	if _, ok := self.hunts[in.HuntId]; ok {
 		if self.pending == nil {
 			self.pending = map[string]api_proto.Hunt_State{}
@@ -493,6 +500,22 @@ func TestStartAndStopHuntReportTheNewStateWhenSlow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "stopped", out.State)
 	assert.Contains(t, out.Note, "accepted the change to stopped")
+}
+
+// A hunt that moves to some other state meanwhile is reported as it
+// is: start_hunt must not say "running" for a hunt that is stopped.
+func TestStartHuntReportsAnotherChange(t *testing.T) {
+	defer shortHuntChangeWait()()
+	api := newHuntFake()
+	api.lag = -1
+	api.meanwhile = api_proto.Hunt_STOPPED
+	s := newHuntServer(api)
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err := s.startHunt(context.Background(), HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", out.State)
+	assert.Contains(t, out.Note, "accepted the change to running, but the hunt is now stopped")
+	assert.NotContains(t, out.Note, "Don't repeat the call")
 }
 
 func shortHuntChangeWait() func() {

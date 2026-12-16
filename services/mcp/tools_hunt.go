@@ -759,6 +759,7 @@ func (self *Server) startHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 		}
 	}
 
+	from := h.GetState()
 	_, err = self.api().ModifyHunt(ctx, &api_proto.HuntMutation{
 		HuntId: h.GetHuntId(),
 		State:  api_proto.Hunt_RUNNING,
@@ -766,7 +767,7 @@ func (self *Server) startHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 	if err != nil {
 		return HuntOut{}, err
 	}
-	return self.huntAfterChange(ctx, h.GetHuntId(), api_proto.Hunt_RUNNING)
+	return self.huntAfterChange(ctx, h.GetHuntId(), from, api_proto.Hunt_RUNNING)
 }
 
 func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
@@ -780,6 +781,7 @@ func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 		return HuntOut{}, fmt.Errorf("hunt %s is already %s; there is nothing to stop",
 			in.HuntID, huntState(h))
 	}
+	from := h.GetState()
 	_, err = self.api().ModifyHunt(ctx, &api_proto.HuntMutation{
 		HuntId: h.GetHuntId(),
 		State:  api_proto.Hunt_STOPPED,
@@ -787,7 +789,7 @@ func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 	if err != nil {
 		return HuntOut{}, err
 	}
-	return self.huntAfterChange(ctx, h.GetHuntId(), api_proto.Hunt_STOPPED)
+	return self.huntAfterChange(ctx, h.GetHuntId(), from, api_proto.Hunt_STOPPED)
 }
 
 // How long huntAfterChange waits for a hunt to show its new state, and
@@ -804,9 +806,12 @@ var (
 // state would tell the model the change failed, and a second
 // start_hunt would ask the user again. So wait briefly for the new
 // state, and if it hasn't shown by then, report the state that was
-// set, with a note.
+// set, with a note. That is only while the hunt still shows the state
+// it had before (from): any other state is real, for example a hunt
+// that expired or that someone stopped in the GUI meanwhile, and is
+// reported as it is.
 func (self *Server) huntAfterChange(ctx context.Context, hunt_id string,
-	want api_proto.Hunt_State) (HuntOut, error) {
+	from, want api_proto.Hunt_State) (HuntOut, error) {
 	deadline := time.Now().Add(huntChangeWait)
 	for {
 		h, err := self.fetchHunt(ctx, hunt_id)
@@ -815,6 +820,13 @@ func (self *Server) huntAfterChange(ctx context.Context, hunt_id string,
 		}
 		if h.GetState() == want {
 			return describeHunt(h), nil
+		}
+		if h.GetState() != from {
+			out := describeHunt(h)
+			out.Note = fmt.Sprintf("The server accepted the change to %s, but the hunt is now %s: "+
+				"something else changed it meanwhile, for example it expired or a user changed it.",
+				strings.ToLower(want.String()), out.State)
+			return out, nil
 		}
 		if !time.Now().Before(deadline) {
 			out := describeHunt(h)
