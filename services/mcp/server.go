@@ -33,6 +33,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
+	"strings"
+	"sync"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -83,6 +86,10 @@ type Options struct {
 	// unattended agents where nobody can answer.
 	StartHuntWithoutConfirmation bool
 
+	// Let the query tier run as an API user that can also collect,
+	// start hunts or grant itself those (--allow_query_with_collect).
+	AllowQueryWithCollect bool
+
 	// Where to log one line per tool call. Never stdout: stdio
 	// carries the protocol.
 	Logger *slog.Logger
@@ -118,11 +125,50 @@ func (self Options) withDefaults() Options {
 	return self
 }
 
+// CheckTiers refuses the query tier together with a tier that can
+// collect, unless allow is set. One velociraptor mcp runs as one API
+// user, so with --enable query,collect that user has both any_query
+// and collect_client, and run_vql can collect from clients, run server
+// artifacts or start hunts in VQL (collect_client(), hunt()), without
+// the confirmations, OS check and limits the collect, hunt and server
+// tools apply. With allow it returns a warning to show instead.
+func CheckTiers(tiers map[string]bool, allow bool) (warning string, err error) {
+	if !tiers[TierQuery] {
+		return "", nil
+	}
+	others := []string{}
+	for _, t := range []string{TierCollect, TierHunt, TierServer} {
+		if tiers[t] {
+			others = append(others, t)
+		}
+	}
+	if len(others) == 0 {
+		return "", nil
+	}
+	problem := fmt.Sprintf("--enable query with %s: one velociraptor mcp runs as one API user, "+
+		"so run_vql could collect from clients, run server artifacts or start hunts in VQL "+
+		"(collect_client(), hunt()) without the confirmations, OS check and limits of the %s tools",
+		strings.Join(others, ", "), strings.Join(others, ", "))
+	if !allow {
+		return "", fmt.Errorf("%s. Run the query tier as a separate velociraptor mcp with its own "+
+			"API user (only the api role), or pass --allow_query_with_collect to allow this anyway", problem)
+	}
+	return "warning: " + problem + " (allowed by --allow_query_with_collect).", nil
+}
+
 type Server struct {
 	// Returns the current API connection; the watchdog may replace
 	// it, so call it for every request.
 	get_api func() api_proto.APIClient
 	opts    Options
+
+	// What run_vql learned of the API user's permissions
+	// (checkQueryUser).
+	query_user struct {
+		sync.Mutex
+		checked time.Time
+		err     error
+	}
 }
 
 func (self *Server) api() api_proto.APIClient {
@@ -224,8 +270,15 @@ func newServer(get_api func() api_proto.APIClient, opts Options) *sdk.Server {
 	return server
 }
 
+// deniedCalls is a reply that lists what the server refused within a
+// call that otherwise worked, such as run_vql's denied.
+type deniedCalls interface {
+	deniedCalls() []string
+}
+
 // logCall records one line per tool call: the tool, its arguments,
-// how long it took, how big the reply was and any error.
+// how long it took, how big the reply was, what the server refused
+// within it and any error.
 func (self *Server) logCall(tool string, args any, started time.Time,
 	reply any, err error) {
 	size := 0
@@ -239,6 +292,9 @@ func (self *Server) logCall(tool string, args any, started time.Time,
 		"args", args,
 		"ms", time.Since(started).Milliseconds(),
 		"reply_bytes", size,
+	}
+	if d, ok := reply.(deniedCalls); ok && len(d.deniedCalls()) > 0 {
+		attrs = append(attrs, "denied", d.deniedCalls())
 	}
 	if err != nil {
 		attrs = append(attrs, "error", err.Error())
@@ -278,10 +334,18 @@ func wrap[In, Out any](self *Server, tool string,
 				"it may be busy or unreachable: %w", self.opts.CallTimeout, err)
 		}
 		if status.Code(err) == codes.Unavailable {
-			// The raw gRPC text (connection refused, dial tcp ...) says
-			// nothing the model can act on. The log keeps it.
-			self.logCall(tool, in, started, nil, err)
-			return nil, zero, fmt.Errorf("%s: %w", tool, errUnreachable)
+			if isTransportError(err) || !self.answers(ctx) {
+				// The raw gRPC text (connection refused, dial tcp
+				// ...) says nothing the model can act on. The log
+				// keeps it.
+				self.logCall(tool, in, started, nil, err)
+				return nil, zero, fmt.Errorf("%s: %w", tool, errUnreachable)
+			}
+			// The server is up, so the error is its own: in production
+			// api.Status gives Unavailable to every error it has no
+			// other code for, a bad request included. Pass its words
+			// on without the gRPC wrapping.
+			err = errors.New(status.Convert(err).Message())
 		}
 		var need *needsInput
 		if errors.As(err, &need) {
@@ -296,6 +360,49 @@ func wrap[In, Out any](self *Server, tool string,
 		}
 		return nil, out, nil
 	}
+}
+
+// transportErrorRegex matches the messages grpc-go itself gives a
+// call that could not reach the server or lost its connection
+// (internal/transport, rpc_util.toRPCErr, picker_wrapper). These say
+// nothing about the request, even when the server is back by the time
+// of a ping: a server restarting mid-call ends the call with "error
+// reading from server: EOF".
+var transportErrorRegex = regexp.MustCompile(`^(transport: |connection error: |` +
+	`error reading (from server|server preface)|transport is closing|the connection is draining|` +
+	`the stream is rejected because server is draining|closing transport due to|` +
+	`SubConn state is not Ready|last (connection|resolver) error|name resolver error|` +
+	`there is no address available)`)
+
+// isTransportError is true for an Unavailable that grpc-go made on
+// this side, not one the server sent.
+func isTransportError(err error) bool {
+	return transportErrorRegex.MatchString(status.Convert(err).Message())
+}
+
+// pingTimeout bounds the check that the server is up.
+var pingTimeout = 5 * time.Second
+
+// answers is true if the API server answers a ping. A call that
+// failed with Unavailable may have reached the server or not: grpc-go
+// uses the code when it can't connect, and api.Status uses it for the
+// server's own errors. isTransportError catches grpc-go's own
+// messages; for any other, the ping tells the two apart. It gets its own
+// time, as the call may have used up the call's.
+func (self *Server) answers(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pingTimeout)
+	defer cancel()
+	// Any answer means the server is up, a refusal included: the ping
+	// needs read_results, which a query-only user may lack.
+	err := mcpPing(ctx, self.api())
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	switch status.Code(err) {
+	case codes.Unavailable, codes.DeadlineExceeded, codes.Canceled:
+		return false
+	}
+	return true
 }
 
 // errUnreachable is what a tool returns when the API server does not

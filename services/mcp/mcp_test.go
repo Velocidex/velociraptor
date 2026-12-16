@@ -14,8 +14,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
+	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 )
@@ -42,7 +45,63 @@ type fakeAPI struct {
 	// The state CollectArtifact gives the new collection; RUNNING
 	// when unset, like the real launcher.
 	newState flows_proto.ArtifactCollectorContext_State
+
+	// How many artifacts a list_artifacts search matches.
+	searchMatches int
+
+	// What GetClient fails with, if set.
+	getClientErr error
+
+	// The API user's permissions, as GetUserUITraits gives them; the api
+	// role when unset. traitsErr fails the call; traitsCalls counts them.
+	permissions   *acl_proto.ApiClientACL
+	traitsErr     error
+	traitsCalls   int
+	noPermissions bool
+
+	// The other orgs the API user belongs to, its effective permissions
+	// in each, and what GetUserRoles fails with for an org.
+	orgs     []*api_proto.OrgRecord
+	orgRoles map[string][]string
+	orgErr   map[string]error
+
+	// What GetArtifacts (the ping) fails with, if set.
+	artifactsErr error
 }
+
+func (self *fakeAPI) GetUserRoles(ctx context.Context, in *api_proto.UserRequest,
+	opts ...grpc.CallOption) (*api_proto.UserRoles, error) {
+	if err := self.orgErr[in.Org]; err != nil {
+		return nil, err
+	}
+	return &api_proto.UserRoles{Name: in.Name, Org: in.Org,
+		EffectivePermissions: self.orgRoles[in.Org]}, nil
+}
+
+func (self *fakeAPI) GetUserUITraits(ctx context.Context, in *emptypb.Empty,
+	opts ...grpc.CallOption) (*api_proto.ApiUser, error) {
+	self.traitsCalls++
+	if self.down {
+		return nil, downErr
+	}
+	if self.traitsErr != nil {
+		return nil, self.traitsErr
+	}
+	p := self.permissions
+	if p == nil {
+		p = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true}
+	}
+	if self.noPermissions {
+		p = nil
+	}
+	orgs := append([]*api_proto.OrgRecord{{Id: "root", Name: "<root>"}}, self.orgs...)
+	return &api_proto.ApiUser{Username: "mcp-test", Orgs: orgs,
+		InterfaceTraits: &api_proto.ApiUserInterfaceTraits{Permissions: p}}, nil
+}
+
+// downErr is what grpc-go returns when nothing listens on the API port.
+var downErr = status.Error(codes.Unavailable, `connection error: desc = "transport: `+
+	`Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`)
 
 func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
 	opts ...grpc.CallOption) (*api_proto.ApiClient, error) {
@@ -51,9 +110,10 @@ func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientReque
 		return nil, ctx.Err()
 	}
 	if self.down {
-		// What grpc-go returns when nothing listens on the API port.
-		return nil, status.Error(codes.Unavailable, `connection error: desc = "transport: `+
-			`Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`)
+		return nil, downErr
+	}
+	if self.getClientErr != nil {
+		return nil, self.getClientErr
 	}
 	if c, ok := self.clients[in.ClientId]; ok {
 		return c, nil
@@ -89,7 +149,23 @@ func (self *fakeAPI) GetTable(ctx context.Context, in *api_proto.GetTableRequest
 
 func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifactsRequest,
 	opts ...grpc.CallOption) (*artifacts_proto.ArtifactDescriptors, error) {
+	if self.down {
+		return nil, downErr
+	}
+	if self.artifactsErr != nil {
+		return nil, self.artifactsErr
+	}
 	out := &artifacts_proto.ArtifactDescriptors{}
+	if len(in.Names) == 0 {
+		// A search: this many matching artifacts, cut at the number
+		// asked for, like the real server.
+		for i := 0; i < self.searchMatches && i < int(in.NumberOfResults); i++ {
+			out.Items = append(out.Items, &artifacts_proto.Artifact{
+				Name: fmt.Sprintf("Generic.Fake.A%03d", i), Type: "client",
+				Description: strings.Repeat("d", 100)})
+		}
+		return out, nil
+	}
 	for _, name := range in.Names {
 		if a, ok := self.artifacts[name]; ok {
 			out.Items = append(out.Items, a)
@@ -206,21 +282,27 @@ func TestFlowStateNames(t *testing.T) {
 		state    flows_proto.ArtifactCollectorContext_State
 		client   string
 		inflight uint64
+		reported bool
 		want     string
 	}{
-		// Not delivered yet: no in-flight time.
-		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, "queued"},
-		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 1796852189, "running"},
+		// Not delivered yet: no in-flight time, nothing reported.
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, false, "queued"},
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 1796852189, false, "running"},
+		// No in-flight time, but the client has reported on it: the
+		// server isn't tracking in-flight flows (checks off, or an
+		// older client).
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, true, "running"},
 		// Server artifacts are never delivered to a client.
-		{flows_proto.ArtifactCollectorContext_RUNNING, "server", 0, "running"},
-		{flows_proto.ArtifactCollectorContext_WAITING, mac, 1796852189, "running"},
-		{flows_proto.ArtifactCollectorContext_IN_PROGRESS, mac, 1796852189, "running"},
-		{flows_proto.ArtifactCollectorContext_UNRESPONSIVE, mac, 1796852189, "unresponsive"},
-		{flows_proto.ArtifactCollectorContext_FINISHED, mac, 0, "finished"},
-		{flows_proto.ArtifactCollectorContext_ERROR, mac, 0, "error"},
+		{flows_proto.ArtifactCollectorContext_RUNNING, "server", 0, false, "running"},
+		{flows_proto.ArtifactCollectorContext_WAITING, mac, 1796852189, false, "running"},
+		{flows_proto.ArtifactCollectorContext_IN_PROGRESS, mac, 1796852189, true, "running"},
+		{flows_proto.ArtifactCollectorContext_UNRESPONSIVE, mac, 1796852189, true, "unresponsive"},
+		{flows_proto.ArtifactCollectorContext_FINISHED, mac, 0, true, "finished"},
+		{flows_proto.ArtifactCollectorContext_ERROR, mac, 0, false, "error"},
 	} {
-		if got := flowState(c.state, c.client, c.inflight); got != c.want {
-			t.Errorf("flowState(%s, %s, %d) = %q, want %q", c.state, c.client, c.inflight, got, c.want)
+		if got := flowState(c.state, c.client, c.inflight, c.reported); got != c.want {
+			t.Errorf("flowState(%s, %s, %d, %v) = %q, want %q",
+				c.state, c.client, c.inflight, c.reported, got, c.want)
 		}
 	}
 	for state, want := range map[string]bool{
@@ -255,6 +337,51 @@ func TestGetCollectionSaysQueued(t *testing.T) {
 	out, err = s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.BUSY"})
 	require.NoError(t, err)
 	assert.Empty(t, out.Note)
+}
+
+// With in-flight checks off (Defaults.disable_active_inflight_checks),
+// or for an older client, a collection the client is running stays
+// RUNNING with no in-flight time. Once the client has reported on it,
+// it is running, not queued.
+func TestRunningWithoutInflightTracking(t *testing.T) {
+	api := newFake()
+	api.flows["F.UNTRACKED"] = &flows_proto.ArtifactCollectorContext{
+		ClientId: mac, SessionId: "F.UNTRACKED",
+		State:              flows_proto.ArtifactCollectorContext_RUNNING,
+		ActiveTime:         1796852189000000,
+		TotalCollectedRows: 42,
+		QueryStats: []*crypto_proto.VeloStatus{{
+			Status: crypto_proto.VeloStatus_PROGRESS}},
+	}
+	api.table = table(42, 3, 10, "Name")
+	s := newTestServer(api)
+	ctx := context.Background()
+
+	out, err := s.getCollection(ctx, CollectionIn{ClientID: mac, FlowID: "F.UNTRACKED"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.State)
+	assert.NotContains(t, out.Note, "not been delivered")
+
+	res, err := s.getResults(ctx, ResultsIn{ClientID: mac, FlowID: "F.UNTRACKED",
+		Artifact: "MacOS.Search.FileFinder", Rows: 3})
+	require.NoError(t, err)
+	assert.Contains(t, res.Note, "The collection is still running")
+	assert.NotContains(t, res.Note, "queued")
+
+	// The list_collections fallback rows carry Last Active and Rows.
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State", "Last Active", "Rows"},
+		TotalRows: 2,
+		Rows: []*api_proto.Row{
+			{Json: `["F.5","RUNNING",1796852189000000,42]`},
+			{Json: `["F.6","RUNNING",0,0]`},
+		},
+	}
+	list, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, "running", list.Collections[0].State)
+	assert.Equal(t, "queued", list.Collections[1].State)
+	assert.Contains(t, list.Note, "1 collection is queued")
 }
 
 func TestQueuedCollectionCanBeCancelled(t *testing.T) {
@@ -468,11 +595,22 @@ func TestCollectRefusesEventAndServerArtifacts(t *testing.T) {
 	}
 	assert.Empty(t, api.collected)
 
-	// With the query tier, a server artifact can run through run_vql.
-	s.opts.Tiers = map[string]bool{TierQuery: true}
+	// The hint never points at run_vql: VQL checks Artifact.Server.X()
+	// against COLLECT_CLIENT, not COLLECT_SERVER.
+	for _, tiers := range []map[string]bool{
+		{TierQuery: true},
+		{TierQuery: true, TierCollect: true},
+	} {
+		s.opts.Tiers = tiers
+		_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
+			Artifact: "Server.Information.Users"})
+		require.ErrorContains(t, err, "needs the server tier (--enable server)")
+		assert.NotContains(t, err.Error(), "run_vql")
+	}
+	s.opts.Tiers = map[string]bool{TierServer: true}
 	_, err := s.collectArtifact(context.Background(), CollectIn{ClientID: mac,
 		Artifact: "Server.Information.Users"})
-	require.ErrorContains(t, err, "run_vql: SELECT * FROM Artifact.Server.Information.Users()")
+	require.ErrorContains(t, err, "with collect_server_artifact")
 	assert.Empty(t, api.collected)
 }
 
@@ -504,12 +642,19 @@ func (self *fakeAPI) GetClientFlows(ctx context.Context, in *api_proto.GetTableR
 // flowRow is one row of the GUI flows table, with the _Flow blob the
 // real server sends (keys as in a live capture).
 func flowRow(id, state, status string) *api_proto.Row {
-	flow := fmt.Sprintf(`{"session_id":%q,"client_id":%q,"state":%q,"status":%q,
-		"create_time":1796852189439239,"execution_duration":278945000,
+	// A RUNNING flow here is one never delivered: the client has sent
+	// nothing on it yet.
+	reported := `"execution_duration":278945000,
 		"artifacts_with_results":["MacOS.Sys.Pslist"],"total_collected_rows":2,
-		"backtrace":"","dirty":false,"query_stats":[{"status":"OK","result_rows":2}],
+		"query_stats":[{"status":"OK","result_rows":2}],`
+	if state == "RUNNING" {
+		reported = ""
+	}
+	flow := fmt.Sprintf(`{"session_id":%q,"client_id":%q,"state":%q,"status":%q,
+		"create_time":1796852189439239,%s
+		"backtrace":"","dirty":false,
 		"request":{"DoNotSchedule":false,"artifacts":["MacOS.Sys.Pslist"],"creator":"mcp-collect",
-		"max_rows":10000,"specs":[]}}`, id, mac, state, status)
+		"max_rows":10000,"specs":[]}}`, id, mac, state, status, reported)
 	return &api_proto.Row{Json: fmt.Sprintf(`[%q,%q,%s]`, id, state, flow)}
 }
 
@@ -861,6 +1006,68 @@ func TestServerDownIsReportedPlainly(t *testing.T) {
 	assert.NotContains(t, text, "Unavailable")
 }
 
+// In production the API gives Unavailable to its own errors too
+// (api.Status). When the server answers, its words reach the model,
+// not "the server may be down".
+func TestServerErrorsAreNotCalledDown(t *testing.T) {
+	api := newFake()
+	api.getClientErr = status.Error(codes.Unavailable, "Invalid client id: bad spec")
+	session := connect(t, api, Options{})
+
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	text := toolText(t, res)
+	assert.Contains(t, text, "get_client: Invalid client id: bad spec")
+	assert.NotContains(t, text, "can't reach")
+	assert.NotContains(t, text, "rpc error")
+}
+
+// A call that lost its connection is reported as the server being
+// unreachable, even if the server is back by the time of the ping: a
+// restart mid-call.
+func TestLostConnectionIsReportedPlainly(t *testing.T) {
+	for _, msg := range []string{
+		"error reading from server: EOF",
+		"transport is closing",
+		"the connection is draining",
+		`last connection error: connection error: desc = "transport: Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`,
+		"transport: Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused",
+	} {
+		api := newFake()
+		api.getClientErr = status.Error(codes.Unavailable, msg)
+		session := connect(t, api, Options{})
+		res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+			Name:      "get_client",
+			Arguments: map[string]any{"client_id": mac},
+		})
+		require.NoError(t, err)
+		text := toolText(t, res)
+		assert.Contains(t, text, "get_client: can't reach the Velociraptor server", msg)
+	}
+	assert.False(t, isTransportError(status.Error(codes.Unavailable, "Invalid client id: bad spec")))
+}
+
+// A ping the server refuses still means the server is up: a query-only
+// user may lack the read_results the ping needs.
+func TestRefusedPingMeansTheServerIsUp(t *testing.T) {
+	api := newFake()
+	api.getClientErr = status.Error(codes.Unavailable, "Invalid client id: bad spec")
+	api.artifactsErr = status.Error(codes.PermissionDenied, "Permission denied: [READ_RESULTS]")
+	session := connect(t, api, Options{})
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	text := toolText(t, res)
+	assert.Contains(t, text, "get_client: Invalid client id: bad spec")
+	assert.NotContains(t, text, "can't reach")
+}
+
 // The instructions say what start_hunt really does.
 func TestInstructionsFollowStartHuntConfirmation(t *testing.T) {
 	asks := connect(t, newFake(), Options{}).InitializeResult().Instructions
@@ -1000,4 +1207,115 @@ func TestForceRefusedWhenClientOnlySupportsURLElicitation(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, toolText(t, res), "cannot ask")
 	assert.Empty(t, api.collected)
+}
+
+// ------------------------------------- Counts and notes (audit fixes)
+
+// A list cut to fit the reply says to continue from next_start_row,
+// which it sets, not to narrow the search.
+func TestCutListsSayToContinue(t *testing.T) {
+	s := newTestServer(newFake())
+	s.opts.MaxReplyBytes = 4000
+	out, err := s.findClients(context.Background(), FindClientsIn{Limit: 100})
+	require.NoError(t, err)
+	require.NotZero(t, out.NextStartRow)
+	assert.Equal(t, uint64(len(out.Clients)), out.NextStartRow)
+	assert.Contains(t, out.Note, "continue from next_start_row")
+	assert.NotContains(t, out.Note, "narrow the search")
+}
+
+// list_artifacts can't page: it says when more artifacts match than
+// it shows.
+func TestListArtifactsSaysWhenMoreMatch(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	ctx := context.Background()
+
+	api.searchMatches = 5
+	out, err := s.listArtifacts(ctx, ListArtifactsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Len(t, out.Artifacts, 5)
+	assert.Empty(t, out.Note, "exactly the limit is not more")
+
+	api.searchMatches = 6
+	out, err = s.listArtifacts(ctx, ListArtifactsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Len(t, out.Artifacts, 5)
+	assert.Contains(t, out.Note, "More than 5 artifacts match")
+	assert.Contains(t, out.Note, "limit (at most 100)")
+
+	api.searchMatches = 150
+	out, err = s.listArtifacts(ctx, ListArtifactsIn{Limit: 100})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "More than 100 artifacts match: narrow the search.")
+
+	// Cut to fit: still says there are more, and to narrow the search.
+	s.opts.MaxReplyBytes = 3000
+	out, err = s.listArtifacts(ctx, ListArtifactsIn{Limit: 100})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "of more than 100 artifacts")
+	assert.Contains(t, out.Note, "narrow the search")
+}
+
+// A result set with no index can't be paged and has no known size.
+// A result set with no index has no known size, but still pages: the
+// API returns up to 100 rows from start_row (api/tables.GetTable).
+func TestResultsWithoutAnIndex(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	ctx := context.Background()
+	in := ResultsIn{ClientID: mac, FlowID: "F.DONE", Artifact: "Generic.Client.Info/BasicInformation"}
+
+	// A short page is the end.
+	api.table = table(-1, 3, 10, "Name")
+	out, err := s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 3)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "no index")
+	assert.Contains(t, out.Note, "3 rows from row 0")
+	assert.NotContains(t, out.Note, "continue")
+
+	// A full page may not be.
+	api.table = table(-1, noIndexRows, 10, "Name")
+	in.StartRow = 200
+	out, err = s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, noIndexRows)
+	assert.Equal(t, uint64(300), out.NextStartRow)
+	assert.Contains(t, out.Note, "100 rows from row 200")
+	assert.Contains(t, out.Note, "continue from next_start_row")
+
+	// A page cut to fit goes on after the rows shown.
+	api.table = table(-1, noIndexRows, 2000, "Name")
+	out, err = s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Less(t, len(out.Rows), noIndexRows)
+	assert.Equal(t, uint64(200+len(out.Rows)), out.NextStartRow)
+	assert.Contains(t, out.Note, "Page cut to")
+
+	// Past the end.
+	api.table = table(-1, 0, 10, "Name")
+	out, err = s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "start_row 200 is past its end")
+}
+
+// Rows from a collection that is still running are the rows so far.
+func TestResultsWhileTheCollectionRuns(t *testing.T) {
+	api := newFake()
+	api.table = table(42, 3, 10, "Name")
+	s := newTestServer(api)
+
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.BUSY",
+		Artifact: "MacOS.Search.FileFinder", Rows: 3})
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 3)
+	assert.Contains(t, out.Note, "The collection is still running: more rows may arrive")
+
+	out, err = s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "Generic.Client.Info/BasicInformation", Rows: 3})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note, "a finished collection's rows are all there is")
 }

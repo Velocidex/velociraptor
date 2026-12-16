@@ -4,15 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 )
 
 // fakeHunts adds the hunt API calls to fakeAPI.
@@ -32,6 +37,22 @@ type fakeHunts struct {
 	// that lags behind the dispatcher.
 	order     []string
 	huntTable *api_proto.GetTableResponse
+
+	// Like the real server, which applies ModifyHunt through the
+	// journal: a new state shows only after this many GetHunt calls.
+	// Negative means it never shows within the test.
+	lag     int
+	pending map[string]api_proto.Hunt_State
+
+	// GetHunt fails for the hunt CreateHunt made.
+	failNewHunt bool
+
+	// What GetHunt fails with, by hunt.
+	getHuntErr map[string]error
+
+	// If set, the state a hunt moves to right after ModifyHunt, as
+	// when it expires or a user changes it: not the state asked for.
+	meanwhile api_proto.Hunt_State
 }
 
 func newHuntFake() *fakeHunts {
@@ -48,7 +69,7 @@ func newHuntFake() *fakeHunts {
 				Artifacts:       []string{"Generic.Client.Info"},
 				ArtifactSources: []string{"Generic.Client.Info/BasicInformation"},
 				Stats: &api_proto.HuntStats{TotalClientsScheduled: 4,
-					TotalFinishedClients: 1}},
+					TotalFinishedClients: 1, TotalCollectedRows: 4321}},
 			"H.STOPPED": {HuntId: "H.STOPPED", State: api_proto.Hunt_STOPPED},
 		},
 		estimate: 42,
@@ -58,10 +79,25 @@ func newHuntFake() *fakeHunts {
 
 func (self *fakeHunts) GetHunt(ctx context.Context, in *api_proto.GetHuntRequest,
 	opts ...grpc.CallOption) (*api_proto.Hunt, error) {
+	if state, ok := self.pending[in.HuntId]; ok {
+		if self.lag == 0 {
+			self.hunts[in.HuntId].State = state
+			delete(self.pending, in.HuntId)
+		} else if self.lag > 0 {
+			self.lag--
+		}
+	}
+	if self.failNewHunt && in.HuntId == "H.NEW" {
+		return nil, fmt.Errorf("hunt not found")
+	}
+	if err, ok := self.getHuntErr[in.HuntId]; ok {
+		return nil, err
+	}
 	if h, ok := self.hunts[in.HuntId]; ok {
 		return h, nil
 	}
-	return nil, fmt.Errorf("hunt not found")
+	// What api.Status makes of HuntNotFoundError.
+	return nil, status.Error(codes.NotFound, "Not Found")
 }
 
 // GetHuntTable pages through order like the real hunt table: the
@@ -105,8 +141,14 @@ func (self *fakeHunts) CreateHunt(ctx context.Context, in *api_proto.Hunt,
 func (self *fakeHunts) ModifyHunt(ctx context.Context, in *api_proto.HuntMutation,
 	opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	self.mutations = append(self.mutations, in)
-	if h, ok := self.hunts[in.HuntId]; ok {
-		h.State = in.State
+	if h, ok := self.hunts[in.HuntId]; ok && self.meanwhile != 0 {
+		h.State = self.meanwhile
+	}
+	if _, ok := self.hunts[in.HuntId]; ok {
+		if self.pending == nil {
+			self.pending = map[string]api_proto.Hunt_State{}
+		}
+		self.pending[in.HuntId] = in.State
 	}
 	return &emptypb.Empty{}, nil
 }
@@ -266,6 +308,43 @@ func TestCreateHuntWithSeveralArtifacts(t *testing.T) {
 	assert.Contains(t, out.Note, "Targets darwin clients only, as MacOS.Sys.Pslist is written for darwin")
 }
 
+// Parameters say which artifact they belong to: two artifacts can
+// have a parameter of the same name.
+func TestHuntParametersNameTheirArtifact(t *testing.T) {
+	api := newHuntFake()
+	api.artifacts["Generic.System.Pstree"] = &artifacts_proto.Artifact{Name: "Generic.System.Pstree",
+		Parameters: []*artifacts_proto.ArtifactParameter{{Name: "PidFilter"}}}
+	api.artifacts["Generic.System.ProcessSiblings"] = &artifacts_proto.Artifact{
+		Name:       "Generic.System.ProcessSiblings",
+		Parameters: []*artifacts_proto.ArtifactParameter{{Name: "PidFilter"}}}
+	s := newHuntServer(api)
+	out, err := s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.System.Pstree", "Generic.System.ProcessSiblings"},
+		Parameters: map[string]map[string]string{
+			"Generic.System.Pstree":          {"PidFilter": "111"},
+			"Generic.System.ProcessSiblings": {"PidFilter": "222"}},
+		Description: "Two artifacts, one parameter name"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"Generic.System.Pstree: PidFilter=111",
+		"Generic.System.ProcessSiblings: PidFilter=222",
+	}, out.Hunt.Parameters)
+}
+
+// If the new hunt can't be read back, the reply says where its result
+// sets are.
+func TestCreateHuntReadBackFails(t *testing.T) {
+	api := newHuntFake()
+	api.failNewHunt = true
+	s := newHuntServer(api)
+	out, err := s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.Client.Info"}, Description: "x"})
+	require.NoError(t, err)
+	assert.Equal(t, "H.NEW", out.Hunt.HuntID)
+	assert.Empty(t, out.Hunt.ResultSets)
+	assert.Contains(t, out.Note, "result_sets is empty here; get_hunt shows them")
+}
+
 func TestCreateHuntSeveralArtifactsGuards(t *testing.T) {
 	api := newHuntFake()
 	s := newHuntServer(api)
@@ -380,6 +459,71 @@ func TestStopHunt(t *testing.T) {
 	assert.Len(t, api.mutations, 1)
 }
 
+// The server applies start and stop after ModifyHunt returns, so the
+// hunt can show its old state for a moment. The tools wait for the
+// new state, and never report the old one.
+func TestStartAndStopHuntWaitForTheNewState(t *testing.T) {
+	defer shortHuntChangeWait()()
+	ctx := context.Background()
+
+	api := newHuntFake()
+	api.lag = 3
+	s := newHuntServer(api)
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err := s.startHunt(ctx, HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.State)
+	assert.Empty(t, out.Note, "the new state showed in time")
+
+	api.lag = 3
+	out, err = s.stopHunt(ctx, HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", out.State)
+	assert.Empty(t, out.Note)
+}
+
+func TestStartAndStopHuntReportTheNewStateWhenSlow(t *testing.T) {
+	defer shortHuntChangeWait()()
+	ctx := context.Background()
+
+	api := newHuntFake()
+	api.lag = -1
+	s := newHuntServer(api)
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err := s.startHunt(ctx, HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.State, "never the old state")
+	assert.Contains(t, out.Note, "accepted the change to running")
+	assert.Contains(t, out.Note, "Don't repeat the call")
+
+	out, err = s.stopHunt(ctx, HuntIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", out.State)
+	assert.Contains(t, out.Note, "accepted the change to stopped")
+}
+
+// A hunt that moves to some other state meanwhile is reported as it
+// is: start_hunt must not say "running" for a hunt that is stopped.
+func TestStartHuntReportsAnotherChange(t *testing.T) {
+	defer shortHuntChangeWait()()
+	api := newHuntFake()
+	api.lag = -1
+	api.meanwhile = api_proto.Hunt_STOPPED
+	s := newHuntServer(api)
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err := s.startHunt(context.Background(), HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", out.State)
+	assert.Contains(t, out.Note, "accepted the change to running, but the hunt is now stopped")
+	assert.NotContains(t, out.Note, "Don't repeat the call")
+}
+
+func shortHuntChangeWait() func() {
+	wait, poll := huntChangeWait, huntChangePoll
+	huntChangeWait, huntChangePoll = 50*time.Millisecond, time.Millisecond
+	return func() { huntChangeWait, huntChangePoll = wait, poll }
+}
+
 // --------------------------------------------------------------- Read
 
 func TestListHunts(t *testing.T) {
@@ -429,6 +573,51 @@ func TestListHuntsSkipsVanishedHunts(t *testing.T) {
 	assert.Equal(t, "H.RUNNING", out.Hunts[1].HuntID)
 }
 
+// Only a hunt that is gone is left out; any other error is the
+// tool's, not a hunt quietly missing from the list.
+func TestListHuntsReportsOtherErrors(t *testing.T) {
+	api := newHuntFake()
+	api.getHuntErr = map[string]error{
+		"H.RUNNING": status.Error(codes.PermissionDenied, "not allowed")}
+	s := newHuntServer(api)
+	_, err := s.listHunts(context.Background(), ListHuntsIn{})
+	require.ErrorContains(t, err, "not allowed")
+}
+
+// A page cut to fit goes on from the row after the last hunt shown,
+// counting the rows of hunts left out before it, so the next page
+// neither repeats nor skips a hunt.
+func TestListHuntsCutAfterSkippedHunts(t *testing.T) {
+	api := newHuntFake()
+	api.order = []string{"H.GONE1", "H.GONE2"}
+	for i := 0; i < 30; i++ {
+		id := fmt.Sprintf("H.BIG%02d", i)
+		api.hunts[id] = &api_proto.Hunt{HuntId: id, State: api_proto.Hunt_STOPPED,
+			HuntDescription: strings.Repeat("d", 1500)}
+		api.order = append(api.order, id)
+	}
+	s := newHuntServer(api)
+	s.opts.MaxReplyBytes = 8000
+	seen := map[string]bool{}
+	start := uint64(0)
+	cut := false
+	for page := 0; page < 30; page++ {
+		out, err := s.listHunts(context.Background(), ListHuntsIn{StartRow: start, Limit: 100})
+		require.NoError(t, err)
+		cut = cut || strings.Contains(out.Note, "to stay under the reply size limit")
+		for _, h := range out.Hunts {
+			assert.False(t, seen[h.HuntID], "%s shown twice", h.HuntID)
+			seen[h.HuntID] = true
+		}
+		if out.NextStartRow == 0 {
+			break
+		}
+		start = out.NextStartRow
+	}
+	assert.True(t, cut, "the first page is cut to fit")
+	assert.Len(t, seen, 30, "every hunt shown once")
+}
+
 func TestListHuntsPastTheEnd(t *testing.T) {
 	s := newHuntServer(newHuntFake())
 	out, err := s.listHunts(context.Background(), ListHuntsIn{StartRow: 10})
@@ -470,6 +659,9 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 10)
 	assert.Contains(t, out.Note, "first 100 rows only")
+	// 1 of its 4 clients has finished: the hunt's count covers that one.
+	assert.Contains(t, out.Note, "The hunt's own count, 4321 rows in all its result sets together, "+
+		"covers only the clients that have finished")
 	assert.Contains(t, out.Note, "get_hunt_flows")
 	assert.NotContains(t, out.Note, "run_vql")
 
@@ -478,6 +670,46 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 50)
 	assert.Equal(t, uint64(50), out.NextStartRow)
+	assert.Contains(t, out.Note, "total_rows counts only them", "the first page says so too")
+
+	// With clients still running, the hunt's count covers only the
+	// finished ones, and can be below the rows already returned.
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 3, TotalFinishedClients: 0, TotalCollectedRows: 0}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "The hunt's own count, 0 rows in all its result sets together, "+
+		"covers only the clients that have finished, so the full total isn't known yet.")
+	assert.NotContains(t, out.Note, "the hunt has collected 0 rows")
+
+	// Once every scheduled client has finished, the count is the total.
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 3, TotalFinishedClients: 3, TotalCollectedRows: 4321}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "the hunt has collected 4321 rows in all its result sets together")
+
+	// The cap note is added to the page's own notes, not in their
+	// place: a page cut to fit, and a start_row past the end.
+	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	for _, row := range api.results.Rows {
+		row.Json = strings.Replace(row.Json, `"`, `"`+strings.Repeat("w", 3000), 1)
+	}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation", Rows: 50})
+	require.NoError(t, err)
+	assert.Less(t, len(out.Rows), 50)
+	assert.Contains(t, out.Note, "Page cut to")
+	assert.Contains(t, out.Note, "first 100 rows only")
+
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation", StartRow: 150})
+	require.NoError(t, err)
+	assert.Empty(t, out.Rows)
+	assert.Contains(t, out.Note, "start_row 150 is past the end")
+	assert.Contains(t, out.Note, "first 100 rows only")
 }
 
 // With the query tier, the model can read all of a hunt's rows.
@@ -504,6 +736,46 @@ func TestHuntResultsUnknownSetListsTheRightOnes(t *testing.T) {
 
 	_, err = s.getHuntResults(context.Background(), HuntResultsIn{HuntID: "H.RUNNING"})
 	require.ErrorContains(t, err, "artifact is required")
+}
+
+// Rows from a running hunt are the rows so far, even when every
+// scheduled client has finished: offline clients join later.
+func TestHuntResultsSayWhileRunning(t *testing.T) {
+	api := newHuntFake()
+	api.results = table(0, 3, 10, "Hostname")
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 1, TotalFinishedClients: 1}
+	s := newHuntServer(api)
+	out, err := s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 3)
+	assert.Contains(t, out.Note, "The hunt is still running, so these are the rows so far: "+
+		"1 of 1 scheduled clients have finished")
+
+	// At its client limit, a hunt takes no more clients: once those
+	// have finished, its rows are all there will be.
+	api.hunts["H.RUNNING"].ClientLimit = 1
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note)
+
+	api.hunts["H.RUNNING"].ClientLimit = 2
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 2, TotalFinishedClients: 1}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "1 of 2 scheduled clients have finished. "+
+		"It has reached its client limit, so only those may add rows.")
+
+	// A stopped hunt's rows are all there will be.
+	api.hunts["H.STOPPED"].ArtifactSources = []string{"Generic.Client.Info/BasicInformation"}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.STOPPED", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Empty(t, out.Note)
 }
 
 func TestHuntResultsEmptyWhileRunning(t *testing.T) {
@@ -547,6 +819,41 @@ func TestHuntFlowsSayQueued(t *testing.T) {
 	require.Len(t, out.Rows, 1)
 	assert.Equal(t, "queued", out.Rows[0]["State"])
 	assert.Contains(t, out.Note, "1 collection on this page is queued")
+
+	// A RUNNING row with rows is one the client is running, though the
+	// server doesn't track it in flight (checks off, or an older client).
+	row, _ = json.Marshal([]any{mac, "Mac", "F.1", 0, "RUNNING", 0, 0, 12})
+	api.flows.Rows = []*api_proto.Row{{Json: string(row)}}
+	out, err = s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.Rows[0]["State"])
+	assert.NotContains(t, out.Note, "queued")
+
+	// The client has reported (the start time is set from its first
+	// status), but has no rows or bytes yet and ran for under a second.
+	row, _ = json.Marshal([]any{mac, "Mac", "F.1", 1700000000000, "RUNNING", 0, 0, 0})
+	api.flows.Rows = []*api_proto.Row{{Json: string(row)}}
+	out, err = s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.Rows[0]["State"])
+	assert.NotContains(t, out.Note, "queued")
+}
+
+// Past the last row the API reports a total of 0: that is not "no
+// clients have run this hunt".
+func TestHuntFlowsPastTheEnd(t *testing.T) {
+	s := newHuntServer(newHuntFake())
+	ctx := context.Background()
+
+	out, err := s.getHuntFlows(ctx, HuntFlowsIn{HuntID: "H.RUNNING", StartRow: 5})
+	require.NoError(t, err)
+	assert.Empty(t, out.Rows)
+	assert.Contains(t, out.Note, "start_row 5 is past the last collection: the hunt has 4 scheduled so far")
+	assert.NotContains(t, out.Note, "No clients have run")
+
+	out, err = s.getHuntFlows(ctx, HuntFlowsIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "No clients have run this hunt yet; it is paused.")
 }
 
 func TestHuntToolsNeedTheHuntTier(t *testing.T) {
