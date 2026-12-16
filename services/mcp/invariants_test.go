@@ -145,6 +145,14 @@ func TestPagingRulesHoldForEveryPagedTool(t *testing.T) {
 		require.NoError(t, err)
 		checkPage(t, resultsPage("get_hunt_results", out))
 	}
+	// And a hunt at the API's 100-row cap, whose note joins the page's.
+	hr.results = table(0, huntResultsCap, 10, "Hostname")
+	for _, start := range []uint64{0, 90, 150} {
+		out, err := newHuntServer(hr).getHuntResults(ctx, HuntResultsIn{HuntID: "H.RUNNING",
+			Artifact: "Generic.Client.Info/BasicInformation", StartRow: start, Rows: 20})
+		require.NoError(t, err)
+		checkPage(t, resultsPage("get_hunt_results", out))
+	}
 }
 
 // fakeTable sets what GetTable returns for this server's fake.

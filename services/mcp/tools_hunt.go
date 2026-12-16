@@ -539,16 +539,17 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 		first := fmt.Sprintf("These are the first %d rows only, and total_rows counts only them: "+
 			"the hunt has collected %d rows in all its result sets together.",
 			huntResultsCap, h.GetStats().GetTotalCollectedRows())
+		rest := " For the rest, page through get_hunt_flows and read each client with get_results."
 		if self.opts.Tiers[TierQuery] {
 			// hunt_results() has no such limit.
-			out.Note = fmt.Sprintf("%s For the rest, use run_vql with "+
+			rest = fmt.Sprintf(" For the rest, use run_vql with "+
 				"SELECT * FROM hunt_results(hunt_id=%q, artifact=%q), filtered with WHERE "+
 				"(run_vql returns one page of rows), or page through get_hunt_flows and read "+
-				"each client with get_results.", first, in.HuntID, in.Artifact)
-		} else {
-			out.Note = first + " For the rest, page through " +
-				"get_hunt_flows and read each client with get_results."
+				"each client with get_results.", in.HuntID, in.Artifact)
 		}
+		// Added to shapePage's note (a page cut to fit, a start_row
+		// past the end), not in place of it.
+		out.Note = strings.TrimSpace(out.Note + " " + first + rest)
 	case len(all) == 0:
 		known := false
 		for _, s := range sources {

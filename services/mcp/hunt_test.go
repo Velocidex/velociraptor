@@ -669,6 +669,26 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	assert.Len(t, out.Rows, 50)
 	assert.Equal(t, uint64(50), out.NextStartRow)
 	assert.Contains(t, out.Note, "total_rows counts only them", "the first page says so too")
+
+	// The cap note is added to the page's own notes, not in their
+	// place: a page cut to fit, and a start_row past the end.
+	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	for _, row := range api.results.Rows {
+		row.Json = strings.Replace(row.Json, `"`, `"`+strings.Repeat("w", 3000), 1)
+	}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation", Rows: 50})
+	require.NoError(t, err)
+	assert.Less(t, len(out.Rows), 50)
+	assert.Contains(t, out.Note, "Page cut to")
+	assert.Contains(t, out.Note, "first 100 rows only")
+
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation", StartRow: 150})
+	require.NoError(t, err)
+	assert.Empty(t, out.Rows)
+	assert.Contains(t, out.Note, "start_row 150 is past the end")
+	assert.Contains(t, out.Note, "first 100 rows only")
 }
 
 // With the query tier, the model can read all of a hunt's rows.
