@@ -296,7 +296,11 @@ func osPrefix(system string) string {
 func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 	CollectionOut, error) {
 	// CancelFlow on a finished collection marks it as an error, which
-	// would rewrite a good result, so check the state first.
+	// would rewrite a good result, so check the state first. A
+	// collection that finishes between this check and CancelFlow is
+	// still marked as an error: the launcher doesn't check the state
+	// itself (launcher.CancelFlow), so only the server can close that
+	// gap.
 	f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID)
 	if err != nil {
 		return CollectionOut{}, err

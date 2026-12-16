@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -32,6 +33,12 @@ type fakeHunts struct {
 	// that lags behind the dispatcher.
 	order     []string
 	huntTable *api_proto.GetTableResponse
+
+	// Like the real server, which applies ModifyHunt through the
+	// journal: a new state shows only after this many GetHunt calls.
+	// Negative means it never shows within the test.
+	lag     int
+	pending map[string]api_proto.Hunt_State
 }
 
 func newHuntFake() *fakeHunts {
@@ -58,6 +65,14 @@ func newHuntFake() *fakeHunts {
 
 func (self *fakeHunts) GetHunt(ctx context.Context, in *api_proto.GetHuntRequest,
 	opts ...grpc.CallOption) (*api_proto.Hunt, error) {
+	if state, ok := self.pending[in.HuntId]; ok {
+		if self.lag == 0 {
+			self.hunts[in.HuntId].State = state
+			delete(self.pending, in.HuntId)
+		} else if self.lag > 0 {
+			self.lag--
+		}
+	}
 	if h, ok := self.hunts[in.HuntId]; ok {
 		return h, nil
 	}
@@ -105,8 +120,11 @@ func (self *fakeHunts) CreateHunt(ctx context.Context, in *api_proto.Hunt,
 func (self *fakeHunts) ModifyHunt(ctx context.Context, in *api_proto.HuntMutation,
 	opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	self.mutations = append(self.mutations, in)
-	if h, ok := self.hunts[in.HuntId]; ok {
-		h.State = in.State
+	if _, ok := self.hunts[in.HuntId]; ok {
+		if self.pending == nil {
+			self.pending = map[string]api_proto.Hunt_State{}
+		}
+		self.pending[in.HuntId] = in.State
 	}
 	return &emptypb.Empty{}, nil
 }
@@ -378,6 +396,55 @@ func TestStopHunt(t *testing.T) {
 	_, err = s.stopHunt(context.Background(), HuntIn{HuntID: "H.STOPPED"})
 	require.ErrorContains(t, err, "already stopped")
 	assert.Len(t, api.mutations, 1)
+}
+
+// The server applies start and stop after ModifyHunt returns, so the
+// hunt can show its old state for a moment. The tools wait for the
+// new state, and never report the old one.
+func TestStartAndStopHuntWaitForTheNewState(t *testing.T) {
+	defer shortHuntChangeWait()()
+	ctx := context.Background()
+
+	api := newHuntFake()
+	api.lag = 3
+	s := newHuntServer(api)
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err := s.startHunt(ctx, HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.State)
+	assert.Empty(t, out.Note, "the new state showed in time")
+
+	api.lag = 3
+	out, err = s.stopHunt(ctx, HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", out.State)
+	assert.Empty(t, out.Note)
+}
+
+func TestStartAndStopHuntReportTheNewStateWhenSlow(t *testing.T) {
+	defer shortHuntChangeWait()()
+	ctx := context.Background()
+
+	api := newHuntFake()
+	api.lag = -1
+	s := newHuntServer(api)
+	s.opts.StartHuntWithoutConfirmation = true
+	out, err := s.startHunt(ctx, HuntIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.State, "never the old state")
+	assert.Contains(t, out.Note, "accepted the change to running")
+	assert.Contains(t, out.Note, "Don't repeat the call")
+
+	out, err = s.stopHunt(ctx, HuntIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", out.State)
+	assert.Contains(t, out.Note, "accepted the change to stopped")
+}
+
+func shortHuntChangeWait() func() {
+	wait, poll := huntChangeWait, huntChangePoll
+	huntChangeWait, huntChangePoll = 50*time.Millisecond, time.Millisecond
+	return func() { huntChangeWait, huntChangePoll = wait, poll }
 }
 
 // --------------------------------------------------------------- Read

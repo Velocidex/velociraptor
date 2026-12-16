@@ -102,6 +102,7 @@ type HuntOut struct {
 	ClientLimit uint64   `json:"client_limit,omitempty"`
 	ResultSets  []string `json:"result_sets"`
 	Parameters  []string `json:"parameters,omitempty"`
+	Note        string   `json:"note,omitempty"`
 }
 
 type ListHuntsOut struct {
@@ -700,7 +701,7 @@ func (self *Server) startHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 	if err != nil {
 		return HuntOut{}, err
 	}
-	return self.getHunt(ctx, in)
+	return self.huntAfterChange(ctx, h.GetHuntId(), api_proto.Hunt_RUNNING)
 }
 
 func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
@@ -721,7 +722,48 @@ func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 	if err != nil {
 		return HuntOut{}, err
 	}
-	return self.getHunt(ctx, in)
+	return self.huntAfterChange(ctx, h.GetHuntId(), api_proto.Hunt_STOPPED)
+}
+
+// How long huntAfterChange waits for a hunt to show its new state, and
+// how often it looks. Tests shorten them.
+var (
+	huntChangeWait = 2 * time.Second
+	huntChangePoll = 200 * time.Millisecond
+)
+
+// huntAfterChange reports a hunt after start_hunt or stop_hunt changed
+// its state. The server applies the change through the journal
+// (hunt_dispatcher.MutateHunt), after ModifyHunt has returned, so the
+// hunt can still show its old state for a moment. Reporting that old
+// state would tell the model the change failed, and a second
+// start_hunt would ask the user again. So wait briefly for the new
+// state, and if it hasn't shown by then, report the state that was
+// set, with a note.
+func (self *Server) huntAfterChange(ctx context.Context, hunt_id string,
+	want api_proto.Hunt_State) (HuntOut, error) {
+	deadline := time.Now().Add(huntChangeWait)
+	for {
+		h, err := self.fetchHunt(ctx, hunt_id)
+		if err != nil {
+			return HuntOut{}, err
+		}
+		if h.GetState() == want {
+			return describeHunt(h), nil
+		}
+		if !time.Now().Before(deadline) {
+			out := describeHunt(h)
+			out.State = strings.ToLower(want.String())
+			out.Note = fmt.Sprintf("The server accepted the change to %s, but has not applied it yet; "+
+				"get_hunt may show the old state for a moment. Don't repeat the call.", out.State)
+			return out, nil
+		}
+		select {
+		case <-ctx.Done():
+			return HuntOut{}, ctx.Err()
+		case <-time.After(huntChangePoll):
+		}
+	}
 }
 
 // uniqueNames drops empty and repeated names, keeping the order.
