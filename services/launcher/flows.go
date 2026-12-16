@@ -154,18 +154,26 @@ func (self *Launcher) CancelFlow(
 			Request: true,
 		})
 
-	if err == nil {
-		switch collection_context.State {
-		case flows_proto.ArtifactCollectorContext_RUNNING,
-			flows_proto.ArtifactCollectorContext_WAITING,
-			flows_proto.ArtifactCollectorContext_IN_PROGRESS,
-			flows_proto.ArtifactCollectorContext_UNRESPONSIVE:
-
-		default:
-			//			return nil, errors.New("Flow is not in the running state. " +
-			//	"Can only cancel running flows.")
-		}
-
+	// A finished collection keeps its state and status: marking it
+	// cancelled would turn a complete result into an error. That also
+	// covers a collection that finished just before the cancel arrived:
+	// LoadCollectionContext works the state out from the client's
+	// latest stats, so it already reads as finished here.
+	//
+	// Every other state is still cancelled, not only the running ones.
+	// A collection is marked as an error as soon as one of its queries
+	// fails, while its other queries may still be running on the
+	// client; cancelling it is how those are stopped.
+	//
+	// The client is sent the cancel message below whatever the state,
+	// finished included: "finished" is only worked out from the
+	// client's last stats, and a collection can be resumed (resumed
+	// uploads, shell collections). If it is in fact still running, the
+	// client cancels it and its next stats mark the queries cancelled,
+	// which records the cancellation from what the client did. A
+	// client that has already finished the flow ignores the message.
+	if err == nil &&
+		collection_context.State != flows_proto.ArtifactCollectorContext_FINISHED {
 		collection_context.State = flows_proto.ArtifactCollectorContext_ERROR
 		old_status := collection_context.Status
 		new_status := "Cancelled by " + username
