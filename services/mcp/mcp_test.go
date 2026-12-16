@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
+	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 )
@@ -230,21 +231,27 @@ func TestFlowStateNames(t *testing.T) {
 		state    flows_proto.ArtifactCollectorContext_State
 		client   string
 		inflight uint64
+		reported bool
 		want     string
 	}{
-		// Not delivered yet: no in-flight time.
-		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, "queued"},
-		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 1796852189, "running"},
+		// Not delivered yet: no in-flight time, nothing reported.
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, false, "queued"},
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 1796852189, false, "running"},
+		// No in-flight time, but the client has reported on it: the
+		// server isn't tracking in-flight flows (checks off, or an
+		// older client).
+		{flows_proto.ArtifactCollectorContext_RUNNING, mac, 0, true, "running"},
 		// Server artifacts are never delivered to a client.
-		{flows_proto.ArtifactCollectorContext_RUNNING, "server", 0, "running"},
-		{flows_proto.ArtifactCollectorContext_WAITING, mac, 1796852189, "running"},
-		{flows_proto.ArtifactCollectorContext_IN_PROGRESS, mac, 1796852189, "running"},
-		{flows_proto.ArtifactCollectorContext_UNRESPONSIVE, mac, 1796852189, "unresponsive"},
-		{flows_proto.ArtifactCollectorContext_FINISHED, mac, 0, "finished"},
-		{flows_proto.ArtifactCollectorContext_ERROR, mac, 0, "error"},
+		{flows_proto.ArtifactCollectorContext_RUNNING, "server", 0, false, "running"},
+		{flows_proto.ArtifactCollectorContext_WAITING, mac, 1796852189, false, "running"},
+		{flows_proto.ArtifactCollectorContext_IN_PROGRESS, mac, 1796852189, true, "running"},
+		{flows_proto.ArtifactCollectorContext_UNRESPONSIVE, mac, 1796852189, true, "unresponsive"},
+		{flows_proto.ArtifactCollectorContext_FINISHED, mac, 0, true, "finished"},
+		{flows_proto.ArtifactCollectorContext_ERROR, mac, 0, false, "error"},
 	} {
-		if got := flowState(c.state, c.client, c.inflight); got != c.want {
-			t.Errorf("flowState(%s, %s, %d) = %q, want %q", c.state, c.client, c.inflight, got, c.want)
+		if got := flowState(c.state, c.client, c.inflight, c.reported); got != c.want {
+			t.Errorf("flowState(%s, %s, %d, %v) = %q, want %q",
+				c.state, c.client, c.inflight, c.reported, got, c.want)
 		}
 	}
 	for state, want := range map[string]bool{
@@ -279,6 +286,51 @@ func TestGetCollectionSaysQueued(t *testing.T) {
 	out, err = s.getCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.BUSY"})
 	require.NoError(t, err)
 	assert.Empty(t, out.Note)
+}
+
+// With in-flight checks off (Defaults.disable_active_inflight_checks),
+// or for an older client, a collection the client is running stays
+// RUNNING with no in-flight time. Once the client has reported on it,
+// it is running, not queued.
+func TestRunningWithoutInflightTracking(t *testing.T) {
+	api := newFake()
+	api.flows["F.UNTRACKED"] = &flows_proto.ArtifactCollectorContext{
+		ClientId: mac, SessionId: "F.UNTRACKED",
+		State:              flows_proto.ArtifactCollectorContext_RUNNING,
+		ActiveTime:         1796852189000000,
+		TotalCollectedRows: 42,
+		QueryStats: []*crypto_proto.VeloStatus{{
+			Status: crypto_proto.VeloStatus_PROGRESS}},
+	}
+	api.table = table(42, 3, 10, "Name")
+	s := newTestServer(api)
+	ctx := context.Background()
+
+	out, err := s.getCollection(ctx, CollectionIn{ClientID: mac, FlowID: "F.UNTRACKED"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.State)
+	assert.NotContains(t, out.Note, "not been delivered")
+
+	res, err := s.getResults(ctx, ResultsIn{ClientID: mac, FlowID: "F.UNTRACKED",
+		Artifact: "MacOS.Search.FileFinder", Rows: 3})
+	require.NoError(t, err)
+	assert.Contains(t, res.Note, "The collection is still running")
+	assert.NotContains(t, res.Note, "queued")
+
+	// The list_collections fallback rows carry Last Active and Rows.
+	flowsTable = &api_proto.GetTableResponse{
+		Columns:   []string{"FlowId", "State", "Last Active", "Rows"},
+		TotalRows: 2,
+		Rows: []*api_proto.Row{
+			{Json: `["F.5","RUNNING",1796852189000000,42]`},
+			{Json: `["F.6","RUNNING",0,0]`},
+		},
+	}
+	list, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac})
+	require.NoError(t, err)
+	assert.Equal(t, "running", list.Collections[0].State)
+	assert.Equal(t, "queued", list.Collections[1].State)
+	assert.Contains(t, list.Note, "1 collection is queued")
 }
 
 func TestQueuedCollectionCanBeCancelled(t *testing.T) {
@@ -539,12 +591,19 @@ func (self *fakeAPI) GetClientFlows(ctx context.Context, in *api_proto.GetTableR
 // flowRow is one row of the GUI flows table, with the _Flow blob the
 // real server sends (keys as in a live capture).
 func flowRow(id, state, status string) *api_proto.Row {
-	flow := fmt.Sprintf(`{"session_id":%q,"client_id":%q,"state":%q,"status":%q,
-		"create_time":1796852189439239,"execution_duration":278945000,
+	// A RUNNING flow here is one never delivered: the client has sent
+	// nothing on it yet.
+	reported := `"execution_duration":278945000,
 		"artifacts_with_results":["MacOS.Sys.Pslist"],"total_collected_rows":2,
-		"backtrace":"","dirty":false,"query_stats":[{"status":"OK","result_rows":2}],
+		"query_stats":[{"status":"OK","result_rows":2}],`
+	if state == "RUNNING" {
+		reported = ""
+	}
+	flow := fmt.Sprintf(`{"session_id":%q,"client_id":%q,"state":%q,"status":%q,
+		"create_time":1796852189439239,%s
+		"backtrace":"","dirty":false,
 		"request":{"DoNotSchedule":false,"artifacts":["MacOS.Sys.Pslist"],"creator":"mcp-collect",
-		"max_rows":10000,"specs":[]}}`, id, mac, state, status)
+		"max_rows":10000,"specs":[]}}`, id, mac, state, status, reported)
 	return &api_proto.Row{Json: fmt.Sprintf(`[%q,%q,%s]`, id, state, flow)}
 }
 

@@ -424,7 +424,19 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 		if s, ok := row["State"].(string); ok {
 			if v, ok := flows_proto.ArtifactCollectorContext_State_value[s]; ok {
 				client_id, _ := row["ClientId"].(string)
-				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v), client_id, 0)
+				// The table has no query stats: a start time (the
+				// launcher sets it from the client's first status),
+				// rows, bytes or run time show the client has
+				// reported on the flow.
+				reported := false
+				for _, col := range []string{"StartedTime", "TotalRows", "TotalBytes", "Duration"} {
+					if n, ok := row[col].(json.Number); ok {
+						if f, err := n.Float64(); err == nil && f > 0 {
+							reported = true
+						}
+					}
+				}
+				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v), client_id, 0, reported)
 				if row["State"] == "queued" {
 					queued++
 				}

@@ -700,6 +700,24 @@ func TestHuntFlowsSayQueued(t *testing.T) {
 	require.Len(t, out.Rows, 1)
 	assert.Equal(t, "queued", out.Rows[0]["State"])
 	assert.Contains(t, out.Note, "1 collection on this page is queued")
+
+	// A RUNNING row with rows is one the client is running, though the
+	// server doesn't track it in flight (checks off, or an older client).
+	row, _ = json.Marshal([]any{mac, "Mac", "F.1", 0, "RUNNING", 0, 0, 12})
+	api.flows.Rows = []*api_proto.Row{{Json: string(row)}}
+	out, err = s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.Rows[0]["State"])
+	assert.NotContains(t, out.Note, "queued")
+
+	// The client has reported (the start time is set from its first
+	// status), but has no rows or bytes yet and ran for under a second.
+	row, _ = json.Marshal([]any{mac, "Mac", "F.1", 1700000000000, "RUNNING", 0, 0, 0})
+	api.flows.Rows = []*api_proto.Row{{Json: string(row)}}
+	out, err = s.getHuntFlows(context.Background(), HuntFlowsIn{HuntID: "H.RUNNING"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", out.Rows[0]["State"])
+	assert.NotContains(t, out.Note, "queued")
 }
 
 // Past the last row the API reports a total of 0: that is not "no

@@ -655,8 +655,12 @@ func collectionFromRow(client_id string, columns []string, row_json string) Coll
 	out.Created = fromFlowTime(created)
 	var state string
 	_ = json.Unmarshal(cell("State"), &state)
+	var active, mb float64
+	_ = json.Unmarshal(cell("Last Active"), &active)
+	_ = json.Unmarshal(cell("Mb"), &mb)
 	if v, ok := flows_proto.ArtifactCollectorContext_State_value[state]; ok {
-		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v), out.ClientID, 0)
+		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v), out.ClientID, 0,
+			active > 0 || mb > 0 || out.TotalRows > 0)
 	} else {
 		out.State = strings.ToLower(state)
 	}
@@ -665,12 +669,8 @@ func collectionFromRow(client_id string, columns []string, row_json string) Coll
 
 // flowState names a collection's state for the model:
 //
-//   - queued: scheduled, but not delivered to the client yet, for
-//     example because it is offline. The launcher keeps a client
-//     flow RUNNING until the client reports it in flight
-//     (inflight_time, from the client info's InFlightFlows), then
-//     moves it on to WAITING, IN_PROGRESS or UNRESPONSIVE
-//     (launcher.UpdateFlowStats).
+//   - queued: scheduled, but the client has not picked it up yet, for
+//     example because it is offline.
 //   - running: delivered, and waiting for a slot (WAITING) or running
 //     (IN_PROGRESS). Server artifacts run on the server, so RUNNING
 //     means running.
@@ -678,14 +678,20 @@ func collectionFromRow(client_id string, columns []string, row_json string) Coll
 //     300 seconds.
 //   - finished or error.
 //
-// Rows that only carry the state (the hunt flows table) pass 0 for
-// inflight_time: they come from the same launcher, so a client flow
-// still RUNNING there was never delivered either.
+// The launcher keeps a client flow RUNNING until the client reports it
+// in flight (inflight_time, from the client info's InFlightFlows), then
+// moves it on to WAITING, IN_PROGRESS or UNRESPONSIVE
+// (launcher.UpdateFlowStats). But InFlightFlows is only kept when
+// in-flight checks are on (Defaults.disable_active_inflight_checks),
+// and is cleared for older clients, so a flow the client is running
+// can stay RUNNING with no inflight_time. reported is true once the
+// client has sent anything on the flow (query stats, rows, a last
+// active time); only a flow with neither is queued.
 func flowState(s flows_proto.ArtifactCollectorContext_State,
-	client_id string, inflight_time uint64) string {
+	client_id string, inflight_time uint64, reported bool) string {
 	switch s {
 	case flows_proto.ArtifactCollectorContext_RUNNING:
-		if inflight_time == 0 && client_id != serverClientID {
+		if inflight_time == 0 && !reported && client_id != serverClientID {
 			return "queued"
 		}
 		return "running"
@@ -698,7 +704,9 @@ func flowState(s flows_proto.ArtifactCollectorContext_State,
 
 // collectionState is flowState for a full collection record.
 func collectionState(f *flows_proto.ArtifactCollectorContext) string {
-	return flowState(f.GetState(), f.GetClientId(), f.GetInflightTime())
+	reported := len(f.GetQueryStats()) > 0 || f.GetActiveTime() > 0 ||
+		f.GetTotalCollectedRows() > 0 || f.GetTotalUploadedBytes() > 0
+	return flowState(f.GetState(), f.GetClientId(), f.GetInflightTime(), reported)
 }
 
 // `isActive` is true while a collection can still change: queued,
