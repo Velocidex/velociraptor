@@ -481,7 +481,11 @@ func (self *HuntDispatcher) StartRefresh(
 				json.MustMarshalString(stats), err)
 
 			// Flush the index immediately
-			self.Store.FlushIndex(ctx)
+			_, err = self.Store.FlushIndex(ctx)
+			if err != nil {
+				return
+			}
+
 		}
 
 		refresh := HuntDispatcherRefresh(config_obj)

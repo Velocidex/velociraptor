@@ -31,7 +31,7 @@ func (self *UnhexFunction) Call(ctx context.Context,
 	}
 
 	// Strip all spaces
-	str := strings.Replace(arg.String, " ", "", -1)
+	str := strings.ReplaceAll(arg.String, " ", "")
 	res, _ := hex.DecodeString(strings.TrimPrefix(str, "0x"))
 	return string(res)
 }

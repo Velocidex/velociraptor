@@ -374,8 +374,8 @@ func cleanPathForWindows(result string) string {
 	// Sanitize it on windows to convert back to a common format
 	// for comparisons.
 	if runtime.GOOS == "windows" {
-		return path.Clean(strings.Replace(strings.TrimPrefix(
-			result, path_specs.WINDOWS_LFN_PREFIX), "\\", "/", -1))
+		return path.Clean(strings.ReplaceAll(strings.TrimPrefix(
+			result, path_specs.WINDOWS_LFN_PREFIX), "\\", "/"))
 	}
 
 	return result

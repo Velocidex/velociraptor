@@ -84,7 +84,10 @@ func (self *ApiServer) FSWriteBuffer(
 	defer file.Close()
 
 	if in.Truncate {
-		file.Truncate()
+		err = file.Truncate()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if in.UncompressedSize > 0 {

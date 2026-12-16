@@ -389,11 +389,11 @@ func encryptStream(key []byte, w io.Writer) (io.Writer, error) {
 func newEncryptionWriter(w io.Writer, password passwordFn, fw *fileWriter, aesstrength byte) (io.Writer, error) {
 	keysize := aesKeyLen(aesstrength)
 	salt := make([]byte, keysize/2)
-	_, err := rand.Read(salt[:])
+	_, err := rand.Read(salt)
 	if err != nil {
 		return nil, errors.New("zip: unable to generate random salt")
 	}
-	ekey, akey, pwv := generateKeys(password(), salt[:], keysize)
+	ekey, akey, pwv := generateKeys(password(), salt, keysize)
 	fw.hmac = hmac.New(sha1.New, akey)
 	aw := &authWriter{
 		hmac: fw.hmac,
@@ -405,7 +405,7 @@ func newEncryptionWriter(w io.Writer, password passwordFn, fw *fileWriter, aesst
 	}
 	ew := &encryptionWriter{
 		pwv:   pwv,
-		salt:  salt[:],
+		salt:  salt,
 		w:     w,
 		es:    es,
 		first: true,

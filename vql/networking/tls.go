@@ -66,7 +66,7 @@ func normalizeThumbPrints(thumbprints []string) []string {
 // This function is based on
 // https://go.dev/src/crypto/tls/handshake_client.go::verifyServerCertificate
 func customVerifyConnection(
-	CA_Pool *x509.CertPool,
+	ca_pool *x509.CertPool,
 	config_obj *config_proto.ClientConfig) func(conn tls.ConnectionState) error {
 
 	// Check if the cert was signed by the Velociraptor CA
@@ -92,7 +92,7 @@ func customVerifyConnection(
 			CurrentTime:   time.Now(),
 			Intermediates: x509.NewCertPool(),
 			DNSName:       conn.ServerName,
-			Roots:         CA_Pool,
+			Roots:         ca_pool,
 		}
 
 		// First parse all the server certs so we can verify them. The

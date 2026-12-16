@@ -52,7 +52,10 @@ func newNotebookCellLogger(
 		return nil, err
 	}
 
-	scope.AddDestructor(rs_writer.Close)
+	err = scope.AddDestructor(rs_writer.Close)
+	if err != nil {
+		return nil, err
+	}
 
 	return &notebookCellLogger{
 		ctx:        ctx,

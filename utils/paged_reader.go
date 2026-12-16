@@ -1,10 +1,12 @@
 package utils
 
 import (
+	"fmt"
 	"io"
 	"sync"
 
 	"github.com/Velocidex/ordereddict"
+	"www.velocidex.com/golang/velociraptor/constants"
 )
 
 // Keep pages in a free list to avoid allocations.
@@ -163,6 +165,10 @@ func (self *PagedReader) Stats() *ordereddict.Dict {
 }
 
 func NewPagedReader(reader io.ReaderAt, pagesize int64, cache_size int) (*PagedReader, error) {
+	if pagesize <= 0 || pagesize > constants.MAX_MEMORY_SMALL {
+		return nil, fmt.Errorf("Invalid pagesize %v: %w", pagesize, InvalidArgError)
+	}
+
 	self := &PagedReader{
 		reader:   reader,
 		pagesize: pagesize,

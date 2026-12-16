@@ -34,7 +34,7 @@ import (
 
 func hard_wrap(text string, colBreak int) string {
 	text = strings.TrimSpace(text)
-	text = strings.Replace(text, "\r\n", "\n", -1)
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	wrapped := ""
 	var i int
 	for i = 0; len(text[i:]) > colBreak; i += colBreak {

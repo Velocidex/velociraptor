@@ -67,6 +67,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/uploads"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 )
 
@@ -139,6 +140,8 @@ func vfsFileDownloadHandler(
 ) http.Handler {
 	return api_utils.HandlerFunc(nil,
 		func(w http.ResponseWriter, r *http.Request) {
+			defer utils.CheckForPanic("vfsFileDownloadHandler")
+
 			request := vfsFileDownloadRequest{}
 			decoder := schema.NewDecoder()
 			decoder.IgnoreUnknownKeys(true)
@@ -296,14 +299,13 @@ func vfsFileDownloadHandler(
 			length_sent := 0
 			headers_sent := false
 
-			// Only allow limited size buffers to be requested by the user.
-			var buf []byte
-			if request.Length == 0 || request.Length >= BUFSIZE {
+			// Only allow limited size buffers to be requested by the
+			// user. If the buffer is smaller than the pool allocate
+			// on the heap but otherwise use the pool.
+			buf, err := allocs.MakeByteSlice(int(request.Length), BUFSIZE)
+			if err != nil {
 				buf = pool.Get().([]byte)
 				defer pool.Put(buf)
-
-			} else {
-				buf = make([]byte, request.Length)
 			}
 
 			for {
@@ -591,6 +593,8 @@ func downloadFileStore(
 	prefix []string) http.Handler {
 	return api_utils.HandlerFunc(nil,
 		func(w http.ResponseWriter, r *http.Request) {
+			defer utils.CheckForPanic("downloadFileStore")
+
 			components := utils.SplitComponents(r.URL.Path)
 
 			// make sure the prefix is correct
@@ -714,6 +718,8 @@ func downloadTable(
 ) http.Handler {
 	return api_utils.HandlerFunc(nil,
 		func(w http.ResponseWriter, r *http.Request) {
+			defer utils.CheckForPanic("downloadTable")
+
 			request := &api_proto.GetTableRequest{}
 			decoder := schema.NewDecoder()
 			decoder.IgnoreUnknownKeys(true)
@@ -758,7 +764,7 @@ func downloadTable(
 
 			download_name := request.DownloadFilename
 			if download_name == "" {
-				download_name = strings.Replace(log_path.Base(), "\"", "", -1)
+				download_name = strings.ReplaceAll(log_path.Base(), "\"", "")
 			}
 
 			err = checkUserReadPermission(org_config_obj, principal)
@@ -863,8 +869,12 @@ func (self *ApiServer) vfsGetBuffer(
 
 	var reader_at = utils.MakeReaderAtter(file)
 
+	buf, err := allocs.MakeByteSlice(int(length), constants.MAX_MEMORY_MEDIUM)
+	if err != nil {
+		return nil, err
+	}
 	result := &api_proto.VFSFileBuffer{
-		Data: make([]byte, length),
+		Data: buf,
 	}
 
 	// Try to get the index if it is there.

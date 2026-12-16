@@ -9,6 +9,8 @@ import (
 	"io"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"www.velocidex.com/golang/velociraptor/constants"
 )
 
 var (
@@ -107,6 +109,9 @@ func ParseTerminatedUTF16String(reader io.ReaderAt, offset int64) string {
 }
 
 func ParseUTF16String(reader io.ReaderAt, offset int64, length int64) string {
+	if length < 0 || length > constants.MAX_MEMORY_MEDIUM {
+		return ""
+	}
 	data := make([]byte, length)
 	n, err := reader.ReadAt(data, offset)
 	if err != nil && err != io.EOF {

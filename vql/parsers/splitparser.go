@@ -28,7 +28,9 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/constants"
 	utils "www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -86,11 +88,15 @@ func (self SplitRecordParser) processFile(
 	}
 	defer fd.Close()
 
-	if arg.BufferSize == 0 {
-		arg.BufferSize = 64 * 1024
+	if arg.BufferSize <= 0 {
+		arg.BufferSize = constants.MAX_MEMORY_MEDIUM
 	}
 
-	buffer := make([]byte, arg.BufferSize)
+	buffer, err := allocs.MakeByteSlice(arg.BufferSize, constants.MAX_MEMORY_LARGE)
+	if err != nil {
+		scope.Log("split_records: %v", err)
+		return
+	}
 	offset := 0
 	for {
 		n, _ := fd.Read(buffer[offset:])

@@ -3,7 +3,7 @@ package build
 import (
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"os"
 	"strconv"
 	"strings"
 
@@ -11,10 +11,11 @@ import (
 	"github.com/magefile/mage/mg"
 	"github.com/magefile/mage/sh"
 	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 func UpdateVersionInfo() error {
-	read, err := ioutil.ReadFile("docs/winres/winres_template.json")
+	read, err := os.ReadFile("docs/winres/winres_template.json")
 	if err != nil {
 		return err
 	}
@@ -40,8 +41,8 @@ func UpdateVersionInfo() error {
 	version := fmt.Sprintf("%d.%d.%d.%d", v.Major(), v.Minor(),
 		v.Patch(), prerelease)
 	newContents := strings.Replace(string(read), "0.0.0.0", version, -1)
-	err = ioutil.WriteFile("docs/winres/winres.json",
-		[]byte(newContents), 0644)
+	err = os.WriteFile("docs/winres/winres.json",
+		[]byte(newContents), utils.DEFAULT_PERMISSION)
 	if err != nil {
 		return err
 	}

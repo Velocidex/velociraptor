@@ -15,7 +15,9 @@ import (
 	"os"
 	"time"
 
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 )
 
 var (
@@ -305,7 +307,10 @@ func readDirectoryHeader(f *File, r io.Reader, startOfArchive int64) error {
 	b = b[4:] // skipped start disk number and internal attributes (2x uint16)
 	f.ExternalAttrs = b.uint32()
 	f.headerOffset = int64(b.uint32()) + startOfArchive
-	d := make([]byte, filenameLen+extraLen+commentLen)
+	d, err := allocs.MakeByteSlice(filenameLen+extraLen+commentLen, constants.MAX_MEMORY_SMALL)
+	if err != nil {
+		return err
+	}
 	if _, err := io.ReadFull(r, d); err != nil {
 		return err
 	}

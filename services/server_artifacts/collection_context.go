@@ -316,7 +316,7 @@ func (self *contextManager) Cancel(
 		self.wg.Wait()
 
 		// Now mark the flow as errored.
-		CancelFlow(ctx, config_obj, flow_id, principal)
+		_ = CancelFlow(ctx, config_obj, flow_id, principal)
 	}()
 
 	return nil
@@ -362,7 +362,7 @@ func (self *contextManager) maybeSendCompletionMessage(ctx context.Context) {
 		func() {
 			// Make sure the flow completion event happens **after**
 			// the flow is written.
-			flows.SendFlowCompletion(ctx, self.config_obj, flow_context)
+			_ = flows.SendFlowCompletion(ctx, self.config_obj, flow_context)
 		})
 	if err != nil {
 		logger := logging.GetLogger(self.config_obj, &logging.FrontendComponent)
@@ -650,7 +650,10 @@ func CancelFlow(
 
 	// Send notification if needed
 	if !collection_context.UserNotified {
-		flows.SendFlowCompletion(ctx, config_obj, collection_context)
+		err = flows.SendFlowCompletion(ctx, config_obj, collection_context)
+		if err != nil {
+			return err
+		}
 	}
 
 	err = launcher.Storage().WriteFlow(
@@ -664,7 +667,10 @@ func CancelFlow(
 
 	// Send notification if needed
 	if !collection_context.UserNotified {
-		flows.SendFlowCompletion(ctx, config_obj, collection_context)
+		err = flows.SendFlowCompletion(ctx, config_obj, collection_context)
+		if err != nil {
+			return err
+		}
 	}
 
 	return nil

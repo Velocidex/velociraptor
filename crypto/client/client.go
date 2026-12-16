@@ -105,6 +105,5 @@ func NewClientCryptoManager(
 		result.unauthenticated_lru.Close()
 	}()
 
-	result.unauthenticated_lru.SetTTL(time.Hour)
-	return result, nil
+	return result, result.unauthenticated_lru.SetTTL(time.Hour)
 }

@@ -137,7 +137,7 @@ func (self _PEDumpFunction) Call(
 	}
 
 	_, err = utils.CopyN(ctx, writer, fd, 0x2000)
-	if err != nil {
+	if err != nil && err != io.EOF {
 		scope.Log("pe_dump: %v", err)
 	}
 
@@ -164,7 +164,7 @@ func (self _PEDumpFunction) Call(
 
 		// TODO: Restrict the size to be reasonable.
 		_, err = utils.CopyN(ctx, writer, fd, section.Size)
-		if err != nil {
+		if err != nil && err != io.EOF {
 			scope.Log("pe_dump: %v", err)
 		}
 	}

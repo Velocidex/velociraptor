@@ -7,8 +7,10 @@ import (
 	"sync"
 
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	crypto_server "www.velocidex.com/golang/velociraptor/crypto/server"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 )
 
 type ReaderAtCloser interface {
@@ -66,13 +68,19 @@ func (self *CryptoFileReader) readPacket(
 
 	switch message.Type {
 	case PUB_KEY_TYPE:
-		buf := make([]byte, message.Length)
-		_, err := self.fd.ReadAt(buf, int64(message.Start))
+		buf, err := allocs.MakeByteSlice(int(message.Length), constants.MAX_MEMORY_SMALL)
+		if err != nil {
+			return 0, err
+		}
+		_, err = self.fd.ReadAt(buf, int64(message.Start))
 		// Should verify the cert belongs to us
 		return message.Next, err
 
 	case CLIENT_CSR:
-		buf := make([]byte, message.Length)
+		buf, err := allocs.MakeByteSlice(int(message.Length), constants.MAX_MEMORY_SMALL)
+		if err != nil {
+			return 0, err
+		}
 		n, err := self.fd.ReadAt(buf, int64(message.Start))
 		if err != nil {
 			return 0, err
@@ -86,7 +94,10 @@ func (self *CryptoFileReader) readPacket(
 		return message.Next, nil
 
 	case PACKET_TYPE:
-		buf := make([]byte, message.Length)
+		buf, err := allocs.MakeByteSlice(int(message.Length), constants.MAX_MEMORY_LARGE)
+		if err != nil {
+			return 0, err
+		}
 		n, err := self.fd.ReadAt(buf, int64(message.Start))
 		if err != nil {
 			return 0, err

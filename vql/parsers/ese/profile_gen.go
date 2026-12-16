@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"www.velocidex.com/golang/velociraptor/constants"
 )
 
 var (
@@ -94,6 +96,9 @@ func (self *SID) Subauthority() []uint32 {
 }
 
 func ParseArray_uint32(profile *MiscProfile, reader io.ReaderAt, offset int64, count int) []uint32 {
+	if count < 0 || count > constants.MAX_MEMORY_SMALL {
+		return nil
+	}
 	result := make([]uint32, 0, count)
 	for i := 0; i < count; i++ {
 		value := ParseUint32(reader, offset)
@@ -145,6 +150,9 @@ func ParseTerminatedUTF16String(reader io.ReaderAt, offset int64) string {
 }
 
 func ParseUTF16String(reader io.ReaderAt, offset int64, length int64) string {
+	if length < 0 || length > constants.MAX_MEMORY_MEDIUM {
+		return ""
+	}
 	data := make([]byte, length)
 	n, err := reader.ReadAt(data, offset)
 	if err != nil && err != io.EOF {

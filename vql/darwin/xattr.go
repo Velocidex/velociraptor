@@ -11,6 +11,8 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -102,7 +104,10 @@ func Get(path, attr string) ([]byte, error) {
 		return nil, err
 	}
 
-	buf := make([]byte, size)
+	buf, err := allocs.MakeByteSlice(size, constants.MAX_MEMORY_LARGE)
+	if err != nil {
+		return nil, err
+	}
 	size, err = unix.Getxattr(path, attr, buf)
 	if err != nil {
 		return nil, err
@@ -122,7 +127,10 @@ func List(path string) ([]string, error) {
 	}
 
 	// read into buffer of that size
-	buf := make([]byte, size)
+	buf, err := allocs.MakeByteSlice(size, constants.MAX_MEMORY_LARGE)
+	if err != nil {
+		return nil, err
+	}
 	size, err = unix.Listxattr(path, buf)
 	if err != nil {
 		return nil, err

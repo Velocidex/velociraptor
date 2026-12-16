@@ -11,9 +11,11 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	"www.velocidex.com/golang/vfilter"
 )
 
@@ -175,7 +177,10 @@ func (self *SyslogWatcherService) findLastLineOffset(
 		return cursor
 	}
 
-	buff := make([]byte, self.buffer_size)
+	buff, err := allocs.MakeByteSlice(int(self.buffer_size), constants.MAX_MEMORY_SMALL)
+	if err != nil {
+		return cursor
+	}
 	n, err := fd.Read(buff)
 	if err != nil && err != io.EOF {
 		return cursor
@@ -282,7 +287,10 @@ func (self *SyslogWatcherService) monitorOnce(
 			return cursor
 		}
 
-		buff := make([]byte, to_read)
+		buff, err := allocs.MakeByteSlice(int(to_read), constants.MAX_MEMORY_SMALL)
+		if err != nil {
+			return cursor
+		}
 		n, err := fd.Read(buff)
 		if err != nil && err != io.EOF {
 			return cursor

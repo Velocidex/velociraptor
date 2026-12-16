@@ -35,6 +35,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/functions"
 	vfilter "www.velocidex.com/golang/vfilter"
@@ -446,7 +447,10 @@ func defaultPipeReader(
 
 	// Read as much as possible into the buffer filling the full
 	// length - even if we have to wait on the pipe.
-	buff := make([]byte, buff_length)
+	buff, err := allocs.MakeByteSlice(buff_length, constants.MAX_MEMORY_MEDIUM)
+	if err != nil {
+		return err
+	}
 
 	// The end of the valid data in the buffer.
 	offset := 0

@@ -131,7 +131,10 @@ func (self *HuntStorageManagerImpl) _FlushIndex(ctx context.Context) (int, error
 			hunt_record.Expires,
 			hunt_record.Creator,
 			base64.StdEncoding.EncodeToString(hunt_record.serialized))
-		rs_writer.WriteJSONL([]byte(jsonl), 1)
+		err = rs_writer.WriteJSONL([]byte(jsonl), 1)
+		if err != nil {
+			return 0, err
+		}
 		count++
 	}
 

@@ -21,7 +21,7 @@ func IsNil(v interface{}) bool {
 
 	switch reflect.TypeOf(v).Kind() {
 	case reflect.Ptr, reflect.Map, reflect.Chan, reflect.Slice:
-		//use of IsNil method
+		// use of IsNil method
 		return reflect.ValueOf(v).IsNil()
 
 	default:

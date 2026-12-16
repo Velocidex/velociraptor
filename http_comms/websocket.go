@@ -177,6 +177,7 @@ func makeHTTPResponse(
 				Status:     err.Error(),
 				StatusCode: http.StatusRequestTimeout,
 				Request:    req,
+				Body:       io.NopCloser(nil),
 			}
 		}
 
@@ -184,6 +185,7 @@ func makeHTTPResponse(
 			Status:     err.Error(),
 			StatusCode: http.StatusServiceUnavailable,
 			Request:    req,
+			Body:       io.NopCloser(nil),
 		}
 	}
 
@@ -197,6 +199,7 @@ func makeHTTPResponse(
 				Status:     err.Error(),
 				StatusCode: http.StatusServiceUnavailable,
 				Request:    req,
+				Body:       io.NopCloser(nil),
 			}
 		}
 
@@ -212,6 +215,7 @@ func makeHTTPResponse(
 			Status:     "500 Unknown WS message",
 			StatusCode: http.StatusServiceUnavailable,
 			Request:    req,
+			Body:       io.NopCloser(nil),
 		}
 	}
 }

@@ -357,7 +357,7 @@ func GetReaderPool(scope vfilter.Scope, lru_size int64) *ReaderPool {
 		pool := &ReaderPool{
 			lru: ttlcache.NewCache(),
 		}
-		pool.lru.SetTTL(time.Hour)
+		_ = pool.lru.SetTTL(time.Hour)
 		pool.lru.SetCacheSizeLimit(int(lru_size))
 
 		// Close the item on expiration

@@ -23,6 +23,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/constants"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	vfilter "www.velocidex.com/golang/vfilter"
 )
@@ -317,6 +318,9 @@ func buildSocketPIDMap() map[socketKey]int32 {
 
 	// Over-allocate by 20% to handle processes spawning between calls.
 	npids := nbytesNeeded/int(unsafe.Sizeof(C.int(0)))*120/100 + 1
+	if npids < 0 || npids > constants.MAX_MEMORY_MEDIUM {
+		return m
+	}
 	pids := make([]C.int, npids)
 	nbytes := C.proc_listpids(C.PROC_ALL_PIDS, 0,
 		unsafe.Pointer(&pids[0]), C.int(npids*int(unsafe.Sizeof(pids[0]))))
@@ -338,6 +342,9 @@ func buildSocketPIDMap() map[socketKey]int32 {
 		}
 
 		nfds := int(fdBufSize)/int(C.PROC_PIDLISTFD_SIZE)*120/100 + 1
+		if nfds < 0 || nfds > constants.MAX_MEMORY_MEDIUM {
+			return m
+		}
 		fds := make([]C.struct_proc_fdinfo, nfds)
 		fdBufSize = C.int(nfds) * C.int(C.PROC_PIDLISTFD_SIZE)
 		fdBufSize = C.proc_pidinfo(pid, C.PROC_PIDLISTFDS, 0,

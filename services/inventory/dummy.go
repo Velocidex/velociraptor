@@ -319,7 +319,7 @@ func (self *Dummy) materializeTool(
 	return nil
 }
 
-func getGithubRelease(ctx context.Context, Client networking.HTTPClient,
+func getGithubRelease(ctx context.Context, http_client networking.HTTPClient,
 	config_obj *config_proto.Config,
 	tool *artifacts_proto.Tool) (string, error) {
 
@@ -333,7 +333,7 @@ func getGithubRelease(ctx context.Context, Client networking.HTTPClient,
 
 	request.Header.Set("User-Agent", constants.USER_AGENT)
 	logger.Info("Resolving latest Github release for <green>%v</>", tool.Name)
-	res, err := Client.Do(request)
+	res, err := http_client.Do(request)
 	if err != nil {
 		return "", err
 	}
