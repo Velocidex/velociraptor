@@ -27,8 +27,7 @@ func ParseFileMode(in string) (os.FileMode, error) {
 	}
 
 	// special casing for backwards compatibility
-	switch in {
-	case "x":
+	if in == "x" {
 		in = "rwx"
 	}
 
@@ -49,7 +48,7 @@ func ParseFileMode(in string) (os.FileMode, error) {
 		}
 
 		shift := len(rwx) - 1 - i
-		val = val | (1 << shift)
+		val |= (1 << shift)
 	}
 	return os.FileMode(val), nil
 }

@@ -46,7 +46,8 @@ func GzipCompress(raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	writer.Write(raw)
+
+	_, err = writer.Write(raw)
 	writer.Close()
 
 	return buf.Bytes(), err

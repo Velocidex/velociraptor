@@ -37,7 +37,7 @@ func FindCollectedArtifacts(
 	}
 }
 
-// This function is deprecated.
+// Deprecated: This function is deprecated.
 func (self *HuntDispatcher) ListHunts(
 	ctx context.Context,
 	config_obj *config_proto.Config,

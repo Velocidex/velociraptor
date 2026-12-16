@@ -9,6 +9,7 @@ import (
 	"os"
 
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	constants "www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/yaml"
 )
@@ -76,7 +77,7 @@ func decode_embedded_config(encoded_string []byte) (*config_proto.Config, error)
 	}
 
 	b := &bytes.Buffer{}
-	_, err = io.Copy(b, r)
+	_, err = io.CopyN(b, r, constants.MAX_MEMORY_LARGE)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", utils.EmbeddedConfigError, err)
 	}

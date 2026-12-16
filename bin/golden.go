@@ -350,9 +350,7 @@ func runTest(fixture *testFixture, sm *services.Service,
 	}
 
 	// Purge any active index files
-	api.PurgeCache()
-
-	return result, nil
+	return result, api.PurgeCache()
 }
 
 func doGolden() error {

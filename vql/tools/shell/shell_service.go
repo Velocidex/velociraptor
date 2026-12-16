@@ -162,7 +162,11 @@ func (self *ShellManager) newShellSession(
 
 		Started: utils.GetTime().Now(),
 	}
-	vql_subsystem.GetRootScope(scope).AddDestructor(res.Close)
+
+	err = vql_subsystem.GetRootScope(scope).AddDestructor(res.Close)
+	if err != nil {
+		return nil, err
+	}
 
 	wg.Add(1)
 	go pumpFromPipeToOutput(sub_ctx, wg, stdout_pipe, func(data []byte) {
@@ -214,7 +218,7 @@ func (self *ShellManager) newShellSession(
 		case output_chan <- &ShellResult{
 			Stdin: data,
 		}:
-			stdin_pipe.Write([]byte(data))
+			_, _ = stdin_pipe.Write([]byte(data))
 		}
 	})
 

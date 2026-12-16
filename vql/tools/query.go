@@ -201,6 +201,8 @@ func (self QueryPlugin) Call(
 		defer close(output_chan)
 		defer vql_subsystem.RegisterMonitor(ctx, "query", args)()
 
+		local_ctx := ctx
+
 		// Make a new scope for each artifact.
 		manager, err := services.GetRepositoryManager(org_config_obj)
 		if err != nil {
@@ -214,13 +216,13 @@ func (self QueryPlugin) Call(
 				ctx, time.Duration(arg.Timeout)*time.Second)
 			defer cancel()
 
-			ctx = subctx
+			local_ctx = subctx
 
 		} else {
 			subctx, cancel := context.WithCancel(ctx)
 			defer cancel()
 
-			ctx = subctx
+			local_ctx = subctx
 		}
 
 		var subscope vfilter.Scope
@@ -242,10 +244,10 @@ func (self QueryPlugin) Call(
 		defer subscope.Close()
 
 		throttler, closer := throttler.NewThrottler(
-			ctx, subscope, org_config_obj, 0, arg.CpuLimit, arg.IopsLimit)
+			local_ctx, subscope, org_config_obj, 0, arg.CpuLimit, arg.IopsLimit)
 		if arg.ProgressTimeout > 0 {
-			subctx, cancel := context.WithCancel(ctx)
-			ctx = subctx
+			subctx, cancel := context.WithCancel(local_ctx)
+			local_ctx = subctx
 
 			duration := time.Duration(arg.ProgressTimeout) * time.Second
 			throttler = actions.NewProgressThrottler(
@@ -258,7 +260,7 @@ func (self QueryPlugin) Call(
 			scope.Log("query: %v", err)
 		}
 
-		runQuery(ctx, org_config_obj, subscope, output_chan, arg.Query, arg.ExitCB)
+		runQuery(local_ctx, org_config_obj, subscope, output_chan, arg.Query, arg.ExitCB)
 	}()
 
 	return output_chan

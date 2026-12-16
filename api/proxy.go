@@ -405,5 +405,5 @@ func grpcErrorHandler(ctx context.Context,
 
 	// Write your own JSON response
 	w.WriteHeader(httpStatus)
-	w.Write([]byte(message))
+	_, _ = w.Write([]byte(message))
 }

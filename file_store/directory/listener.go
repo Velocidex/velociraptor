@@ -322,7 +322,7 @@ func NewListener(
 		}
 
 		base_name := fmt.Sprintf("journal_%s_%s_", name, node_name)
-		base_name = strings.Replace(base_name, "/", "...", -1)
+		base_name = strings.ReplaceAll(base_name, "/", "...")
 		file_buffer, err := NewFileBasedRingBuffer(config_obj, base_name)
 		if err != nil {
 			return nil, err

@@ -54,7 +54,7 @@ func (self *JournalService) GetWatchers() []artifact_modes.QueueName {
 
 func (self *JournalService) publishWatchers(ctx context.Context) {
 	if self != nil && self.qm != nil {
-		self.PushRowsToArtifact(ctx, self.config_obj,
+		_ = self.PushRowsToArtifact(ctx, self.config_obj,
 			[]*ordereddict.Dict{ordereddict.NewDict().
 				Set("Events", self.GetWatchers())},
 			artifacts.MASTER_REGISTRATIONS.

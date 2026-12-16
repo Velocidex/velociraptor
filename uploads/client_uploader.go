@@ -315,7 +315,7 @@ func (self *VelociraptorUploader) Upload(
 		result = &UploadResponse{
 			StoredName: store_as_name.String(),
 			Accessor:   accessor,
-			Components: store_as_name.Components[:],
+			Components: utils.CopySlice(store_as_name.Components),
 			ID:         upload_id,
 		}
 		closer(result)
@@ -404,7 +404,7 @@ func (self *VelociraptorUploader) _Upload(
 	result = &UploadResponse{
 		StoredName: store_as_name.String(),
 		Accessor:   accessor,
-		Components: store_as_name.Components[:],
+		Components: utils.CopySlice(store_as_name.Components),
 		ID:         upload_id,
 	}
 	if accessor != "data" {

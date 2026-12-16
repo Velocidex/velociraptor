@@ -14,7 +14,7 @@ import (
 )
 
 func (self *_FIFOCache) PushWithCallback(
-	row vfilter.Row, CallBack func(rows []types.Row) bool) {
+	row vfilter.Row, callBack func(rows []types.Row) bool) {
 
 	self.mu.Lock()
 	defer self.mu.Unlock()
@@ -28,7 +28,7 @@ func (self *_FIFOCache) PushWithCallback(
 	}
 
 	// Call the callback to determine if we need to clear the cache.
-	if CallBack(rows) {
+	if callBack(rows) {
 		self.rows = list.New()
 		self.count = 0
 	}

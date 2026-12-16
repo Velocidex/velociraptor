@@ -764,7 +764,7 @@ func downloadTable(
 
 			download_name := request.DownloadFilename
 			if download_name == "" {
-				download_name = strings.Replace(log_path.Base(), "\"", "", -1)
+				download_name = strings.ReplaceAll(log_path.Base(), "\"", "")
 			}
 
 			err = checkUserReadPermission(org_config_obj, principal)

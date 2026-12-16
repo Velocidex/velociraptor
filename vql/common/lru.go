@@ -112,7 +112,7 @@ func (self LRUFunction) Call(ctx context.Context, scope vfilter.Scope,
 	result := &LRUCache{
 		lru: ttlcache.NewCache(),
 	}
-	result.lru.SetTTL(time.Hour)
+	_ = result.lru.SetTTL(time.Hour)
 	err = scope.AddDestructor(func() {
 		result.lru.Close()
 	})

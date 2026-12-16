@@ -211,7 +211,7 @@ func newMatcher(term, search_type string) (matcher, error) {
 		return &regex_matcher{re}, nil
 
 	case "hex":
-		str := strings.Replace(term, " ", "", -1)
+		str := strings.ReplaceAll(term, " ", "")
 
 		hex, err := hex.DecodeString(strings.TrimPrefix(str, "0x"))
 		if err != nil {

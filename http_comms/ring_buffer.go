@@ -268,7 +268,8 @@ func (self *FileBasedRingBuffer) Lease(size uint64) []byte {
 
 			item, err := allocs.MakeByteSlice(int(length), constants.MAX_MEMORY*2)
 			if err != nil {
-				self.log_ctx.Error("Possible corruption detected: %v.", err)
+				self.log_ctx.Error("Possible corruption detected - item length is too large %v %v.",
+					length, err)
 				self._Truncate()
 				return nil
 			}

@@ -156,7 +156,7 @@ func (self _MemoizeFunction) Call(ctx context.Context, scope vfilter.Scope,
 	// The _CacheObj will outlast this function call so we tie its
 	// context to the root scope.
 	sub_ctx, cancel := context.WithCancel(context.Background())
-	vql_subsystem.GetRootScope(scope).AddDestructor(cancel)
+	_ = vql_subsystem.GetRootScope(scope).AddDestructor(cancel)
 
 	res, err := NewCacheObj(sub_ctx, scope, opts,
 		arg.Name, arg.Query, arg.Key, period)

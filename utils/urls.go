@@ -10,5 +10,5 @@ import (
 // Javascript's decodeURIComponent
 func QueryEscape(in string) string {
 	res := url.QueryEscape(in)
-	return strings.Replace(res, "+", "%20", -1)
+	return strings.ReplaceAll(res, "+", "%20")
 }

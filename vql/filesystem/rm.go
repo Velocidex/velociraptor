@@ -86,10 +86,8 @@ func RemoveFile(
 			return
 		}
 
-	} else {
-		if retry > 0 {
-			scope.Log("rm: removed %v (After try %v)", tmpfile, retry)
-		}
+	} else if retry > 0 {
+		scope.Log("rm: removed %v (After try %v)", tmpfile, retry)
 	}
 }
 

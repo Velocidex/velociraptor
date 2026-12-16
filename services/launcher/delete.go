@@ -137,7 +137,7 @@ func (self *FlowStorageManager) DeleteFlow(
 	r.emit_notebook("Notebook", flow_path_manager.Notebook())
 
 	if options.ReallyDoIt {
-		self.DeletionManager.DeleteFlow(
+		_ = self.DeletionManager.DeleteFlow(
 			ctx, config_obj, self, client_id, flow_id, options.Sync)
 
 		r.wait()
@@ -176,7 +176,10 @@ func (self *reporter) get_responses() []*services.DeleteFlowResponse {
 		return self.responses[i].Id < self.responses[j].Id
 	})
 
-	return self.responses[:]
+	// Return a copy of the slice.
+	res := make([]*services.DeleteFlowResponse, len(self.responses))
+	copy(res, self.responses)
+	return res
 }
 
 func (self *reporter) reset() {

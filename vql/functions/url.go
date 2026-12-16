@@ -106,7 +106,7 @@ func EncodeParams(param vfilter.Any, scope vfilter.Scope) url.Values {
 
 func normalize_path(path string) string {
 	path = filepath.Clean(path)
-	path = strings.Replace(path, "\\", "/", -1)
+	path = strings.ReplaceAll(path, "\\", "/")
 	path = strings.TrimLeft(path, "/")
 	if path == "." {
 		return ""
