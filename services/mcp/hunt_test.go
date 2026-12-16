@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 )
 
 // fakeHunts adds the hunt API calls to fakeAPI.
@@ -39,6 +40,9 @@ type fakeHunts struct {
 	// Negative means it never shows within the test.
 	lag     int
 	pending map[string]api_proto.Hunt_State
+
+	// GetHunt fails for the hunt CreateHunt made.
+	failNewHunt bool
 }
 
 func newHuntFake() *fakeHunts {
@@ -72,6 +76,9 @@ func (self *fakeHunts) GetHunt(ctx context.Context, in *api_proto.GetHuntRequest
 		} else if self.lag > 0 {
 			self.lag--
 		}
+	}
+	if self.failNewHunt && in.HuntId == "H.NEW" {
+		return nil, fmt.Errorf("hunt not found")
 	}
 	if h, ok := self.hunts[in.HuntId]; ok {
 		return h, nil
@@ -282,6 +289,43 @@ func TestCreateHuntWithSeveralArtifacts(t *testing.T) {
 	// The one OS specific artifact decides the target.
 	assert.Equal(t, api_proto.HuntOsCondition_OSX, api.created[0].Condition.Os.Os)
 	assert.Contains(t, out.Note, "Targets darwin clients only, as MacOS.Sys.Pslist is written for darwin")
+}
+
+// Parameters say which artifact they belong to: two artifacts can
+// have a parameter of the same name.
+func TestHuntParametersNameTheirArtifact(t *testing.T) {
+	api := newHuntFake()
+	api.artifacts["Generic.System.Pstree"] = &artifacts_proto.Artifact{Name: "Generic.System.Pstree",
+		Parameters: []*artifacts_proto.ArtifactParameter{{Name: "PidFilter"}}}
+	api.artifacts["Generic.System.ProcessSiblings"] = &artifacts_proto.Artifact{
+		Name:       "Generic.System.ProcessSiblings",
+		Parameters: []*artifacts_proto.ArtifactParameter{{Name: "PidFilter"}}}
+	s := newHuntServer(api)
+	out, err := s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.System.Pstree", "Generic.System.ProcessSiblings"},
+		Parameters: map[string]map[string]string{
+			"Generic.System.Pstree":          {"PidFilter": "111"},
+			"Generic.System.ProcessSiblings": {"PidFilter": "222"}},
+		Description: "Two artifacts, one parameter name"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"Generic.System.Pstree: PidFilter=111",
+		"Generic.System.ProcessSiblings: PidFilter=222",
+	}, out.Hunt.Parameters)
+}
+
+// If the new hunt can't be read back, the reply says where its result
+// sets are.
+func TestCreateHuntReadBackFails(t *testing.T) {
+	api := newHuntFake()
+	api.failNewHunt = true
+	s := newHuntServer(api)
+	out, err := s.createHunt(context.Background(), CreateHuntIn{
+		Artifacts: []string{"Generic.Client.Info"}, Description: "x"})
+	require.NoError(t, err)
+	assert.Equal(t, "H.NEW", out.Hunt.HuntID)
+	assert.Empty(t, out.Hunt.ResultSets)
+	assert.Contains(t, out.Note, "result_sets is empty here; get_hunt shows them")
 }
 
 func TestCreateHuntSeveralArtifactsGuards(t *testing.T) {

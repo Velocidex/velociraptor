@@ -332,7 +332,7 @@ func TestRunVQLReportsPermissionDenied(t *testing.T) {
 		"User mcp-query is not allowed to launch flows COLLECT_CLIENT",
 	}, out.Denied)
 	assert.Contains(t, out.Results.Note, "refused for lack of permission")
-	assert.Len(t, out.Logs, 3, "denied lines also stay in the logs")
+	assert.Equal(t, []string{"some other line"}, out.Logs, "denied lines are not repeated in the logs")
 }
 
 func TestRunVQLNoDeniedWhenAllowed(t *testing.T) {
@@ -365,7 +365,8 @@ func TestRunVQLReportsErrors(t *testing.T) {
 	assert.Empty(t, out.Denied)
 	assert.Equal(t, []string{"ERROR:Symbol client_id not found. Current Scope is [NULL]"}, out.Errors)
 	assert.Contains(t, out.Results.Note, "logged errors")
-	assert.Len(t, out.Logs, 2)
+	assert.Equal(t, []string{"Will throttle query to 50 percent of 10 available CPU resources"}, out.Logs,
+		"error lines are not repeated in the logs")
 }
 
 // A refusal is reported as denied, not as an error, even when the
@@ -464,4 +465,39 @@ func TestRunVQLDeniedAndStopped(t *testing.T) {
 	assert.Contains(t, out.Results.Note, "refused for lack of permission")
 	assert.Contains(t, out.Results.Note, "The refused calls did not run.")
 	assert.Contains(t, out.Results.Note, "Stopped after the first 3 rows")
+}
+
+// Many refusals don't push the other log lines out.
+func TestRunVQLDeniedDoesNotCrowdOutLogs(t *testing.T) {
+	api := newVQLFake()
+	for i := 0; i < maxLogLines+5; i++ {
+		api.responses = append(api.responses,
+			logPart("read_file: PermissionDenied: Permission denied: [FILESYSTEM_READ]"))
+	}
+	api.responses = append(api.responses, logPart("a line worth seeing"))
+	s := newVQLServer(api, Options{})
+
+	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT read_file() FROM range()"})
+	require.NoError(t, err)
+	assert.Len(t, out.Denied, maxLogLines)
+	assert.Equal(t, []string{"a line worth seeing"}, out.Logs)
+}
+
+// Only the server's refusal messages count as refusals.
+func TestIsPermissionDenied(t *testing.T) {
+	for _, line := range []string{
+		"execve: PermissionDenied: Permission denied: [EXECVE]",
+		"Artifact Server.Utils.ListUsers invalid: PermissionDenied: User mcp-query is not allowed to launch flows COLLECT_CLIENT.",
+		"User mcp-query is not allowed to launch flows COLLECT_CLIENT",
+		"User  is not allowed to launch flows COLLECT_CLIENT.",
+		"Error: x, User bob is not allowed to change options for alice",
+	} {
+		assert.True(t, isPermissionDenied(line), line)
+	}
+	for _, line := range []string{
+		"this setting is not allowed to exceed 10",
+		"Will throttle query to 50 percent of 10 available CPU resources",
+	} {
+		assert.False(t, isPermissionDenied(line), line)
+	}
 }

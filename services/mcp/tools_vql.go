@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -190,12 +191,16 @@ const (
 )
 
 // isPermissionDenied matches the server's messages when a plugin or
-// function is refused for lack of permission.
+// function is refused for lack of permission: "PermissionDenied" and
+// "Permission denied" (vql/acls.go), and "User X is not allowed to ..."
+// (for example launcher.CheckAccess refusing collect_client()).
 func isPermissionDenied(line string) bool {
 	return strings.Contains(line, "PermissionDenied") ||
 		strings.Contains(line, "Permission denied") ||
-		strings.Contains(line, "is not allowed to")
+		notAllowedRegex.MatchString(line)
 }
+
+var notAllowedRegex = regexp.MustCompile(`\bUser\s+(\S+\s+)?is not allowed to\b`)
 
 // isQueryError matches lines the server logs at error level.
 func isQueryError(line string) bool {
@@ -253,6 +258,11 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	}
 
 	// Stop the query on the server as soon as we have enough rows.
+	// That loses no refusal or error behind the rows returned: the
+	// server sends each log line as it is logged, but holds rows back
+	// in batches (api/query.go, vfilter.GetResponseChannel), so the
+	// line for a row arrives before the batch that holds the row.
+	// Lines after the cap belong to rows that are not returned.
 	query_ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	timeout := queryTimeout(self.opts.CallTimeout)
@@ -301,7 +311,9 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 			if isQueryTimeout(line) {
 				timed_out = true
 			}
-			// Kept apart from the other logs, and never dropped.
+			// Refusals and errors are kept apart from the other logs,
+			// and not repeated there: repeats cost reply bytes, and
+			// could fill the logs' line cap and push out the rest.
 			switch {
 			case isPermissionDenied(line):
 				if len(out.Denied) < maxLogLines {
@@ -311,10 +323,9 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 				if len(out.Errors) < maxLogLines {
 					out.Errors = append(out.Errors, clip(line, maxLogBytes))
 				}
-			}
-			if len(out.Logs) < maxLogLines {
+			case len(out.Logs) < maxLogLines:
 				out.Logs = append(out.Logs, clip(line, maxLogBytes))
-			} else {
+			default:
 				dropped_logs++
 			}
 		}

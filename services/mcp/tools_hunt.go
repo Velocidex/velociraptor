@@ -229,10 +229,12 @@ func describeHunt(h *api_proto.Hunt) HuntOut {
 	if out.ResultSets == nil {
 		out.ResultSets = []string{}
 	}
+	// Each parameter with its artifact: two artifacts in one hunt can
+	// have a parameter of the same name.
 	for _, spec := range h.GetStartRequest().GetSpecs() {
 		for _, env := range spec.GetParameters().GetEnv() {
-			out.Parameters = append(out.Parameters,
-				clip(env.GetKey()+"="+env.GetValue(), 256))
+			out.Parameters = append(out.Parameters, clip(
+				spec.GetArtifact()+": "+env.GetKey()+"="+env.GetValue(), 256))
 		}
 	}
 	return out
@@ -679,9 +681,12 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 	}
 	created, err := self.fetchHunt(ctx, resp.GetFlowId())
 	if err != nil {
-		// The hunt exists; report what we sent.
+		// The hunt exists; report what we sent. That has no result
+		// sets: the server works them out from the artifacts.
 		hunt.HuntId = resp.GetFlowId()
 		created = hunt
+		out.Note += " The hunt could not be read back just now, so result_sets is empty here; " +
+			"get_hunt shows them."
 	}
 	out.Hunt = describeHunt(created)
 	if estimate == 0 {
