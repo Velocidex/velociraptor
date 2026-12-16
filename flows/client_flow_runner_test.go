@@ -1616,7 +1616,7 @@ func (self *ServerTestSuite) TestCancellingAPartlyFailedFlow() {
 
 	// If the flow is complete, then cancelling it has no effect -
 	// although a cancel message is still sent.
-	self.reportStats(self.client_id, flow_id2, flows_proto.ArtifactCollectorContext_ERROR,
+	self.reportStats(flow_id2, flows_proto.ArtifactCollectorContext_ERROR,
 		&crypto_proto.VeloStatus{
 			Status:       crypto_proto.VeloStatus_GENERIC_ERROR,
 			ErrorMessage: "Error generated", QueryId: 1},
@@ -1624,7 +1624,7 @@ func (self *ServerTestSuite) TestCancellingAPartlyFailedFlow() {
 			Status: crypto_proto.VeloStatus_OK, QueryId: 2})
 
 	// The original error is unchanged
-	details = self.cancelAndCheck(self.client_id, flow_id2)
+	details = self.cancelAndCheck(flow_id2)
 	assert.Equal(self.T(), flows_proto.ArtifactCollectorContext_ERROR,
 		details.Context.State)
 	assert.Equal(self.T(), "Error generated", details.Context.Status)
