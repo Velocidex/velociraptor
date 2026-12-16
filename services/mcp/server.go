@@ -35,6 +35,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -84,6 +85,10 @@ type Options struct {
 	// Let start_hunt run without asking the user to confirm, for
 	// unattended agents where nobody can answer.
 	StartHuntWithoutConfirmation bool
+
+	// Let the query tier run as an API user that can also collect,
+	// start hunts or grant itself those (--allow_query_with_collect).
+	AllowQueryWithCollect bool
 
 	// Where to log one line per tool call. Never stdout: stdio
 	// carries the protocol.
@@ -146,7 +151,7 @@ func CheckTiers(tiers map[string]bool, allow bool) (warning string, err error) {
 		strings.Join(others, ", "), strings.Join(others, ", "))
 	if !allow {
 		return "", fmt.Errorf("%s. Run the query tier as a separate velociraptor mcp with its own "+
-			"API user (any_query only), or pass --allow_query_with_collect to allow this anyway", problem)
+			"API user (only the api role), or pass --allow_query_with_collect to allow this anyway", problem)
 	}
 	return "warning: " + problem + " (allowed by --allow_query_with_collect).", nil
 }
@@ -156,6 +161,14 @@ type Server struct {
 	// it, so call it for every request.
 	get_api func() api_proto.APIClient
 	opts    Options
+
+	// What run_vql learned of the API user's permissions
+	// (checkQueryUser).
+	query_user struct {
+		sync.Mutex
+		checked time.Time
+		err     error
+	}
 }
 
 func (self *Server) api() api_proto.APIClient {
@@ -369,7 +382,17 @@ var pingTimeout = 5 * time.Second
 func (self *Server) answers(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pingTimeout)
 	defer cancel()
-	return mcpPing(ctx, self.api()) == nil
+	// Any answer means the server is up, a refusal included: the ping
+	// needs read_results, which a query-only user may lack.
+	err := mcpPing(ctx, self.api())
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	switch status.Code(err) {
+	case codes.Unavailable, codes.DeadlineExceeded, codes.Canceled:
+		return false
+	}
+	return true
 }
 
 // errUnreachable is what a tool returns when the API server does not

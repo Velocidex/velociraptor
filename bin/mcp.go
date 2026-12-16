@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -76,9 +77,9 @@ var (
 			"Only for unattended agents.").Bool()
 
 	mcp_allow_query_with_collect = mcp_cmd.Flag("allow_query_with_collect",
-		"Allow --enable query together with collect, hunt or server. They share one "+
-			"API user, so run_vql can then collect and start hunts in VQL without "+
-			"those tools' confirmations and limits.").Bool()
+		"Allow --enable query together with collect, hunt or server, or with an API "+
+			"user that has more than the api role. run_vql can then collect and start "+
+			"hunts in VQL without those tools' confirmations and limits.").Bool()
 
 	mcp_collect_cpu = mcp_cmd.Flag("collect_cpu_limit",
 		"CPU limit in percent for collections a model starts").
@@ -164,6 +165,24 @@ func doMCP() error {
 	}
 	defer func() { _ = closer() }()
 
+	// One velociraptor mcp sees only its own tiers; the server knows
+	// what the API user may do. Ask now, so a query tier that runs as
+	// a user that can collect fails at start. If the server can't be
+	// asked yet, run_vql asks before its first query.
+	user_warning := ""
+	if tiers[mcp_proxy.TierQuery] {
+		check_ctx, check_cancel := context.WithTimeout(ctx, 10*time.Second)
+		user_warning, err = mcp_proxy.CheckQueryUser(check_ctx, api_client,
+			*mcp_allow_query_with_collect)
+		check_cancel()
+		if err != nil {
+			return err
+		}
+		if user_warning != "" {
+			fmt.Fprintln(os.Stderr, user_warning)
+		}
+	}
+
 	server := mcp_proxy.NewMCPProxy(ctx, api_client, grpc_client.API_User,
 		config_obj, mcp_proxy.Options{
 			Tiers:                        tiers,
@@ -177,12 +196,15 @@ func doMCP() error {
 			CallTimeout:                  time.Duration(*mcp_call_timeout) * time.Second,
 			ForceWithoutConfirmation:     *mcp_force_without_confirmation,
 			StartHuntWithoutConfirmation: *mcp_start_hunt_without_confirmation,
+			AllowQueryWithCollect:        *mcp_allow_query_with_collect,
 			Logger:                       logger,
 		})
 
 	logger.Info("mcp server starting", "tiers", tiers)
-	if tier_warning != "" {
-		logger.Warn(tier_warning, "allow_query_with_collect", true)
+	for _, w := range []string{tier_warning, user_warning} {
+		if w != "" {
+			logger.Warn(w, "allow_query_with_collect", *mcp_allow_query_with_collect)
+		}
 	}
 	// The MCP protocol runs over stdio. It is important that nothing
 	// else writes to stdout.

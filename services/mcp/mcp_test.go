@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
@@ -49,6 +51,52 @@ type fakeAPI struct {
 
 	// What GetClient fails with, if set.
 	getClientErr error
+
+	// The API user's permissions, as GetUserUITraits gives them; the api
+	// role when unset. traitsErr fails the call; traitsCalls counts them.
+	permissions   *acl_proto.ApiClientACL
+	traitsErr     error
+	traitsCalls   int
+	noPermissions bool
+
+	// The other orgs the API user belongs to, its effective permissions
+	// in each, and what GetUserRoles fails with for an org.
+	orgs     []*api_proto.OrgRecord
+	orgRoles map[string][]string
+	orgErr   map[string]error
+
+	// What GetArtifacts (the ping) fails with, if set.
+	artifactsErr error
+}
+
+func (self *fakeAPI) GetUserRoles(ctx context.Context, in *api_proto.UserRequest,
+	opts ...grpc.CallOption) (*api_proto.UserRoles, error) {
+	if err := self.orgErr[in.Org]; err != nil {
+		return nil, err
+	}
+	return &api_proto.UserRoles{Name: in.Name, Org: in.Org,
+		EffectivePermissions: self.orgRoles[in.Org]}, nil
+}
+
+func (self *fakeAPI) GetUserUITraits(ctx context.Context, in *emptypb.Empty,
+	opts ...grpc.CallOption) (*api_proto.ApiUser, error) {
+	self.traitsCalls++
+	if self.down {
+		return nil, downErr
+	}
+	if self.traitsErr != nil {
+		return nil, self.traitsErr
+	}
+	p := self.permissions
+	if p == nil {
+		p = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true}
+	}
+	if self.noPermissions {
+		p = nil
+	}
+	orgs := append([]*api_proto.OrgRecord{{Id: "root", Name: "<root>"}}, self.orgs...)
+	return &api_proto.ApiUser{Username: "mcp-test", Orgs: orgs,
+		InterfaceTraits: &api_proto.ApiUserInterfaceTraits{Permissions: p}}, nil
 }
 
 // downErr is what grpc-go returns when nothing listens on the API port.
@@ -103,6 +151,9 @@ func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifact
 	opts ...grpc.CallOption) (*artifacts_proto.ArtifactDescriptors, error) {
 	if self.down {
 		return nil, downErr
+	}
+	if self.artifactsErr != nil {
+		return nil, self.artifactsErr
 	}
 	out := &artifacts_proto.ArtifactDescriptors{}
 	if len(in.Names) == 0 {
@@ -998,6 +1049,23 @@ func TestLostConnectionIsReportedPlainly(t *testing.T) {
 		assert.Contains(t, text, "get_client: can't reach the Velociraptor server", msg)
 	}
 	assert.False(t, isTransportError(status.Error(codes.Unavailable, "Invalid client id: bad spec")))
+}
+
+// A ping the server refuses still means the server is up: a query-only
+// user may lack the read_results the ping needs.
+func TestRefusedPingMeansTheServerIsUp(t *testing.T) {
+	api := newFake()
+	api.getClientErr = status.Error(codes.Unavailable, "Invalid client id: bad spec")
+	api.artifactsErr = status.Error(codes.PermissionDenied, "Permission denied: [READ_RESULTS]")
+	session := connect(t, api, Options{})
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	text := toolText(t, res)
+	assert.Contains(t, text, "get_client: Invalid client id: bad spec")
+	assert.NotContains(t, text, "can't reach")
 }
 
 // The instructions say what start_hunt really does.

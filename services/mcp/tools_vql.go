@@ -232,6 +232,9 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	if strings.TrimSpace(in.Query) == "" {
 		return RunVQLOut{}, errors.New("query is required")
 	}
+	if err := self.checkQueryUser(ctx); err != nil {
+		return RunVQLOut{}, err
+	}
 
 	diagnostics, ok, err := self.checkVQL(ctx, in.Query)
 	if err != nil {
