@@ -1,10 +1,12 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -500,4 +502,33 @@ func TestIsPermissionDenied(t *testing.T) {
 	} {
 		assert.False(t, isPermissionDenied(line), line)
 	}
+}
+
+// The --log line says what the server refused within a call that
+// worked, as the reply does: an attempt to collect or label in VQL
+// should show in the log, not only in the reply.
+func TestLogShowsDeniedCalls(t *testing.T) {
+	api := newVQLFake()
+	api.responses = []*actions_proto.VQLResponse{
+		logPart("label: PermissionDenied: Permission denied: [LABEL_CLIENT]"),
+		{Response: `[{"label":null}]`, Columns: []string{"label"}},
+	}
+	var log bytes.Buffer
+	session := connectVQL(t, api, Options{Logger: slog.New(slog.NewJSONHandler(&log, nil))})
+
+	res := callTool(t, session, "run_vql", map[string]any{
+		"query": "SELECT label(client_id='C.1', labels='x', op='set') FROM scope()"})
+	require.False(t, res.IsError, toolText(t, res))
+	res = callTool(t, session, "validate_vql", map[string]any{"query": "SELECT * FROM info()"})
+	require.False(t, res.IsError, toolText(t, res))
+
+	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+	require.Len(t, lines, 2)
+	var run, validate map[string]any
+	require.NoError(t, json.Unmarshal([]byte(lines[0]), &run))
+	require.NoError(t, json.Unmarshal([]byte(lines[1]), &validate))
+	assert.Equal(t, "run_vql", run["tool"])
+	assert.Equal(t, []any{"label: PermissionDenied: Permission denied: [LABEL_CLIENT]"}, run["denied"])
+	assert.NotContains(t, run, "error")
+	assert.NotContains(t, validate, "denied", "only when something was refused")
 }

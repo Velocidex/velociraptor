@@ -270,8 +270,15 @@ func newServer(get_api func() api_proto.APIClient, opts Options) *sdk.Server {
 	return server
 }
 
+// deniedCalls is a reply that lists what the server refused within a
+// call that otherwise worked, such as run_vql's denied.
+type deniedCalls interface {
+	deniedCalls() []string
+}
+
 // logCall records one line per tool call: the tool, its arguments,
-// how long it took, how big the reply was and any error.
+// how long it took, how big the reply was, what the server refused
+// within it and any error.
 func (self *Server) logCall(tool string, args any, started time.Time,
 	reply any, err error) {
 	size := 0
@@ -285,6 +292,9 @@ func (self *Server) logCall(tool string, args any, started time.Time,
 		"args", args,
 		"ms", time.Since(started).Milliseconds(),
 		"reply_bytes", size,
+	}
+	if d, ok := reply.(deniedCalls); ok && len(d.deniedCalls()) > 0 {
+		attrs = append(attrs, "denied", d.deniedCalls())
 	}
 	if err != nil {
 		attrs = append(attrs, "error", err.Error())

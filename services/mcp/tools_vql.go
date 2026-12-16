@@ -77,6 +77,11 @@ type RunVQLOut struct {
 	Limits   string          `json:"limits"`
 }
 
+// deniedCalls puts the refused calls in the --log line too.
+func (self RunVQLOut) deniedCalls() []string {
+	return self.Denied
+}
+
 // ------------------------------------------------------------- Tools
 
 // validate_vql runs nothing, so it is in the read tier: the LSP

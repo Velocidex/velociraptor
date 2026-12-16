@@ -284,7 +284,10 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 ## Logging
 
 `--log` writes one JSON line per tool call: the API user, the tool,
-its arguments, how long it took, the reply size and any error.
+its arguments, how long it took, the reply size and any error. When
+the server refused part of a call that otherwise worked, such as a
+`collect_client()` or `label()` inside a `run_vql` query, the line also
+lists those refusals under `denied`.
 Collections and hunts are also in the server's audit log
 (`Server.Audit.Logs`) under the API user's name.
 
