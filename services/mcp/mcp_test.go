@@ -42,6 +42,9 @@ type fakeAPI struct {
 	// The state CollectArtifact gives the new collection; RUNNING
 	// when unset, like the real launcher.
 	newState flows_proto.ArtifactCollectorContext_State
+
+	// How many artifacts a list_artifacts search matches.
+	searchMatches int
 }
 
 func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
@@ -90,6 +93,16 @@ func (self *fakeAPI) GetTable(ctx context.Context, in *api_proto.GetTableRequest
 func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifactsRequest,
 	opts ...grpc.CallOption) (*artifacts_proto.ArtifactDescriptors, error) {
 	out := &artifacts_proto.ArtifactDescriptors{}
+	if len(in.Names) == 0 {
+		// A search: this many matching artifacts, cut at the number
+		// asked for, like the real server.
+		for i := 0; i < self.searchMatches && i < int(in.NumberOfResults); i++ {
+			out.Items = append(out.Items, &artifacts_proto.Artifact{
+				Name: fmt.Sprintf("Generic.Fake.A%03d", i), Type: "client",
+				Description: strings.Repeat("d", 100)})
+		}
+		return out, nil
+	}
 	for _, name := range in.Names {
 		if a, ok := self.artifacts[name]; ok {
 			out.Items = append(out.Items, a)
@@ -1000,4 +1013,66 @@ func TestForceRefusedWhenClientOnlySupportsURLElicitation(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, toolText(t, res), "cannot ask")
 	assert.Empty(t, api.collected)
+}
+
+// ------------------------------------- Counts and notes (audit fixes)
+
+// A list cut to fit the reply says to continue from next_start_row,
+// which it sets, not to narrow the search.
+func TestCutListsSayToContinue(t *testing.T) {
+	s := newTestServer(newFake())
+	s.opts.MaxReplyBytes = 4000
+	out, err := s.findClients(context.Background(), FindClientsIn{Limit: 100})
+	require.NoError(t, err)
+	require.NotZero(t, out.NextStartRow)
+	assert.Equal(t, uint64(len(out.Clients)), out.NextStartRow)
+	assert.Contains(t, out.Note, "continue from next_start_row")
+	assert.NotContains(t, out.Note, "narrow the search")
+}
+
+// list_artifacts can't page: it says when more artifacts match than
+// it shows.
+func TestListArtifactsSaysWhenMoreMatch(t *testing.T) {
+	api := newFake()
+	s := newTestServer(api)
+	ctx := context.Background()
+
+	api.searchMatches = 5
+	out, err := s.listArtifacts(ctx, ListArtifactsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Len(t, out.Artifacts, 5)
+	assert.Empty(t, out.Note, "exactly the limit is not more")
+
+	api.searchMatches = 6
+	out, err = s.listArtifacts(ctx, ListArtifactsIn{Limit: 5})
+	require.NoError(t, err)
+	assert.Len(t, out.Artifacts, 5)
+	assert.Contains(t, out.Note, "More than 5 artifacts match")
+	assert.Contains(t, out.Note, "limit (at most 100)")
+
+	api.searchMatches = 150
+	out, err = s.listArtifacts(ctx, ListArtifactsIn{Limit: 100})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "More than 100 artifacts match: narrow the search.")
+
+	// Cut to fit: still says there are more, and to narrow the search.
+	s.opts.MaxReplyBytes = 3000
+	out, err = s.listArtifacts(ctx, ListArtifactsIn{Limit: 100})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "of more than 100 artifacts")
+	assert.Contains(t, out.Note, "narrow the search")
+}
+
+// A result set with no index can't be paged and has no known size.
+func TestResultsWithoutAnIndex(t *testing.T) {
+	api := newFake()
+	api.table = table(-1, 3, 10, "Name")
+	s := newTestServer(api)
+	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
+		Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 3)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "no index")
+	assert.Contains(t, out.Note, "can't be paged")
 }

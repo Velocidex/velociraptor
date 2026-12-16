@@ -55,7 +55,7 @@ func newHuntFake() *fakeHunts {
 				Artifacts:       []string{"Generic.Client.Info"},
 				ArtifactSources: []string{"Generic.Client.Info/BasicInformation"},
 				Stats: &api_proto.HuntStats{TotalClientsScheduled: 4,
-					TotalFinishedClients: 1}},
+					TotalFinishedClients: 1, TotalCollectedRows: 4321}},
 			"H.STOPPED": {HuntId: "H.STOPPED", State: api_proto.Hunt_STOPPED},
 		},
 		estimate: 42,
@@ -537,6 +537,7 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 10)
 	assert.Contains(t, out.Note, "first 100 rows only")
+	assert.Contains(t, out.Note, "the hunt has collected 4321 rows in all its result sets")
 	assert.Contains(t, out.Note, "get_hunt_flows")
 	assert.NotContains(t, out.Note, "run_vql")
 
@@ -545,6 +546,7 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 50)
 	assert.Equal(t, uint64(50), out.NextStartRow)
+	assert.Contains(t, out.Note, "total_rows counts only them", "the first page says so too")
 }
 
 // With the query tier, the model can read all of a hunt's rows.

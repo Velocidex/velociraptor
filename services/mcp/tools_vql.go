@@ -350,38 +350,48 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 		out.Logs = append(out.Logs, fmt.Sprintf("(%d more log lines not shown)", dropped_logs))
 	}
 
-	// There is nothing to page through: the rows are not stored.
-	out.Results.TotalRows = int64(len(out.Results.Rows))
+	// There is nothing to page through: the rows are not stored. So
+	// total_rows is what the reply holds, counted after shapePage has
+	// cut it to fit, and the note says how many the query produced.
+	produced := len(out.Results.Rows)
 	if err := self.shapePage(&out.Results, in.Columns); err != nil {
 		return RunVQLOut{}, err
 	}
+	shown := len(out.Results.Rows)
+	out.Results.TotalRows = int64(shown)
 	out.Results.NextStartRow = 0
-
-	switch {
-	case len(out.Denied) > 0:
-		out.Results.Note = "One or more calls were refused for lack of permission (see denied). " +
-			"A refused function returns null and a refused plugin returns no rows, " +
-			"so the rows don't show what was refused; the refused calls had no effect."
-		if more {
-			out.Results.Note += fmt.Sprintf(" The query was also stopped after %d rows.", len(out.Results.Rows))
-		}
-	case len(out.Errors) > 0:
-		out.Results.Note = "The query logged errors (see errors). It still returned what it could, " +
-			"so null values in the rows may be where something failed, such as a column that doesn't exist."
-		if more {
-			out.Results.Note += fmt.Sprintf(" The query was also stopped after %d rows.", len(out.Results.Rows))
-		}
-	case more:
+	if more {
 		out.Results.Truncated = true
-		out.Results.Note = fmt.Sprintf("Stopped after %d rows: the query returns more. "+
-			"Narrow it with WHERE or LIMIT, or ask for fewer columns.", len(out.Results.Rows))
-	case out.Results.Truncated:
-		out.Results.Note = fmt.Sprintf("Only %d rows fit in the reply. "+
-			"Narrow the query with WHERE or LIMIT, or ask for fewer columns.", len(out.Results.Rows))
-	case len(out.Results.Rows) == 0 && !timed_out:
-		out.Results.Note = "The query returned no rows. Check the logs: a plugin that is not allowed, " +
-			"or that failed, reports it there rather than as an error."
 	}
+
+	notes := []string{}
+	if len(out.Denied) > 0 {
+		notes = append(notes, "One or more calls were refused for lack of permission (see denied). "+
+			"A refused function returns null and a refused plugin returns no rows, "+
+			"so the rows don't show what was refused. The refused calls did not run.")
+	}
+	if len(out.Errors) > 0 {
+		notes = append(notes, "The query logged errors (see errors). It still returned what it could, "+
+			"so null values in the rows may be where something failed, such as a column that doesn't exist.")
+	}
+	narrow := "Narrow the query with WHERE or LIMIT, or ask for fewer columns."
+	switch {
+	case more && shown < produced:
+		notes = append(notes, fmt.Sprintf("Stopped after the first %d rows: the query returns more, "+
+			"and only %d of those fit in the reply. %s", produced, shown, narrow))
+	case more:
+		notes = append(notes, fmt.Sprintf("Stopped after the first %d rows: the query returns more. %s",
+			produced, narrow))
+	case shown < produced:
+		notes = append(notes, fmt.Sprintf("The query returned %d rows; only %d fit in the reply. %s",
+			produced, shown, narrow))
+	case out.Results.Truncated:
+		notes = append(notes, "Cells over 2 KB were shortened to fit in the reply.")
+	case shown == 0 && !timed_out && len(out.Denied) == 0 && len(out.Errors) == 0:
+		notes = append(notes, "The query returned no rows. Check the logs: a plugin that is not allowed, "+
+			"or that failed, reports it there rather than as an error.")
+	}
+	out.Results.Note = strings.Join(notes, " ")
 	if timed_out {
 		// Not "busy or unreachable": the server answered, the query
 		// was just too slow.

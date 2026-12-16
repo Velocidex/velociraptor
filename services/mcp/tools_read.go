@@ -245,9 +245,17 @@ func jsonSize(v any) int {
 	return len(data)
 }
 
-func cutNote(shown int, total any, what string) string {
-	return fmt.Sprintf("Showing %d of %v %s to stay under the reply size limit; narrow the search for the rest.",
-		shown, total, what)
+// cutNote is the note for a list cut to stay under the reply size
+// limit. Lists that page (find_clients, list_collections, list_hunts)
+// go on from next_start_row; list_artifacts doesn't page, so the only
+// way to the rest is a narrower search.
+func cutNote(shown int, total any, what string, pages bool) string {
+	rest := "narrow the search for the rest"
+	if pages {
+		rest = "continue from next_start_row for the rest"
+	}
+	return fmt.Sprintf("Showing %d of %v %s to stay under the reply size limit; %s.",
+		shown, total, what, rest)
 }
 
 // clip shortens a long text field, saying how much was cut.
@@ -326,7 +334,7 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	})
 	if cut {
 		out.Clients = shown
-		out.Note = cutNote(len(shown), out.Total, "clients")
+		out.Note = cutNote(len(shown), out.Total, "clients", true)
 	}
 	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Clients),
 		int64(out.Total), out.Note, "client")
@@ -403,10 +411,13 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	if kind == "" {
 		kind = "client"
 	}
+	// Ask for one more than the limit: the API gives no total, so
+	// that extra one is how we know more artifacts match.
+	limit := clamp(in.Limit, 30, 100)
 	resp, err := self.api().GetArtifacts(ctx, &api_proto.GetArtifactsRequest{
 		SearchTerm:      in.Search,
 		Type:            kind,
-		NumberOfResults: uint64(clamp(in.Limit, 30, 100)),
+		NumberOfResults: uint64(limit + 1),
 		Fields: &api_proto.FieldSelector{
 			Name: true, Description: true, Type: true,
 		},
@@ -415,7 +426,12 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 		return ListArtifactsOut{}, err
 	}
 	out := ListArtifactsOut{Artifacts: []ArtifactSummary{}}
-	for _, a := range resp.GetItems() {
+	items := resp.GetItems()
+	more := len(items) > limit
+	if more {
+		items = items[:limit]
+	}
+	for _, a := range items {
 		out.Artifacts = append(out.Artifacts, ArtifactSummary{
 			Name:        a.GetName(),
 			Type:        a.GetType(),
@@ -425,9 +441,19 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	shown, cut := fitList(out.Artifacts, self.opts.MaxReplyBytes, func(a []ArtifactSummary) int {
 		return jsonSize(ListArtifactsOut{Artifacts: a}) + 200
 	})
-	if cut {
+	total := fmt.Sprint(len(items))
+	if more {
+		total = "more than " + total
+	}
+	switch {
+	case cut:
 		out.Artifacts = shown
-		out.Note = cutNote(len(shown), len(resp.GetItems()), "artifacts")
+		out.Note = cutNote(len(shown), total, "artifacts", false)
+	case more && limit < 100:
+		out.Note = fmt.Sprintf("More than %d artifacts match: narrow the search, or ask for more "+
+			"with limit (at most 100).", limit)
+	case more:
+		out.Note = fmt.Sprintf("More than %d artifacts match: narrow the search.", limit)
 	}
 	return out, nil
 }
@@ -566,7 +592,7 @@ func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	})
 	if cut {
 		out.Collections = shown
-		out.Note = cutNote(len(shown), out.Total, "collections")
+		out.Note = cutNote(len(shown), out.Total, "collections", true)
 	}
 	queued := 0
 	for _, c := range out.Collections {
@@ -808,6 +834,14 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	}
 	if err := self.shapePage(&out, in.Columns); err != nil {
 		return ResultsOut{}, err
+	}
+	if out.TotalRows < 0 {
+		// A result set written without an index (by an older server):
+		// the API doesn't know its size and returns its first 100 rows
+		// whatever was asked (api/tables.GetTable), so it can't page.
+		out.Note = strings.TrimSpace(fmt.Sprintf("This result set has no index, so its size is unknown "+
+			"(total_rows -1) and it can't be paged: these are its first %d rows. %s",
+			len(out.Rows), out.Note))
 	}
 	if out.TotalRows == 0 {
 		note, err := self.explainNoRows(ctx, in)
