@@ -810,6 +810,10 @@ func (self *Server) getCollection(ctx context.Context, in CollectionIn) (
 	return out, nil
 }
 
+// noIndexRows is how many rows the API returns from a result set
+// that has no index, whatever was asked (api/tables.GetTable).
+const noIndexRows = 100
+
 func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	ResultsOut, error) {
 	rows := in.Rows
@@ -840,16 +844,28 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		StartRow:  in.StartRow,
 		TotalRows: resp.GetTotalRows(),
 	}
+	returned := len(out.Rows)
 	if err := self.shapePage(&out, in.Columns); err != nil {
 		return ResultsOut{}, err
 	}
 	if out.TotalRows < 0 {
 		// A result set written without an index (by an older server):
-		// the API doesn't know its size and returns its first 100 rows
-		// whatever was asked (api/tables.GetTable), so it can't page.
-		out.Note = strings.TrimSpace(fmt.Sprintf("This result set has no index, so its size is unknown "+
-			"(total_rows -1) and it can't be paged: these are its first %d rows. %s",
-			len(out.Rows), out.Note))
+		// the API doesn't know its size, and returns up to 100 rows
+		// from start_row whatever was asked (api/tables.GetTable; it
+		// reads up to start_row line by line). So it pages, but only
+		// a short page says where it ends.
+		shown := uint64(len(out.Rows))
+		note := fmt.Sprintf("This result set has no index, so its size is unknown (total_rows -1): "+
+			"these are %d rows from row %d.", shown, in.StartRow)
+		switch {
+		case shown > 0 && (returned >= noIndexRows || int(shown) < returned):
+			out.NextStartRow = in.StartRow + shown
+			note += " There may be more: continue from next_start_row."
+		case shown == 0 && in.StartRow > 0:
+			note = fmt.Sprintf("This result set has no index, so its size is unknown (total_rows -1); "+
+				"start_row %d is past its end.", in.StartRow)
+		}
+		out.Note = strings.TrimSpace(note + " " + out.Note)
 	}
 	if out.TotalRows == 0 {
 		note, err := self.explainNoRows(ctx, in)

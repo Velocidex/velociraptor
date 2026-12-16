@@ -1165,17 +1165,48 @@ func TestListArtifactsSaysWhenMoreMatch(t *testing.T) {
 }
 
 // A result set with no index can't be paged and has no known size.
+// A result set with no index has no known size, but still pages: the
+// API returns up to 100 rows from start_row (api/tables.GetTable).
 func TestResultsWithoutAnIndex(t *testing.T) {
 	api := newFake()
-	api.table = table(-1, 3, 10, "Name")
 	s := newTestServer(api)
-	out, err := s.getResults(context.Background(), ResultsIn{ClientID: mac, FlowID: "F.DONE",
-		Artifact: "Generic.Client.Info/BasicInformation"})
+	ctx := context.Background()
+	in := ResultsIn{ClientID: mac, FlowID: "F.DONE", Artifact: "Generic.Client.Info/BasicInformation"}
+
+	// A short page is the end.
+	api.table = table(-1, 3, 10, "Name")
+	out, err := s.getResults(ctx, in)
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 3)
 	assert.Zero(t, out.NextStartRow)
 	assert.Contains(t, out.Note, "no index")
-	assert.Contains(t, out.Note, "can't be paged")
+	assert.Contains(t, out.Note, "3 rows from row 0")
+	assert.NotContains(t, out.Note, "continue")
+
+	// A full page may not be.
+	api.table = table(-1, noIndexRows, 10, "Name")
+	in.StartRow = 200
+	out, err = s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, noIndexRows)
+	assert.Equal(t, uint64(300), out.NextStartRow)
+	assert.Contains(t, out.Note, "100 rows from row 200")
+	assert.Contains(t, out.Note, "continue from next_start_row")
+
+	// A page cut to fit goes on after the rows shown.
+	api.table = table(-1, noIndexRows, 2000, "Name")
+	out, err = s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Less(t, len(out.Rows), noIndexRows)
+	assert.Equal(t, uint64(200+len(out.Rows)), out.NextStartRow)
+	assert.Contains(t, out.Note, "Page cut to")
+
+	// Past the end.
+	api.table = table(-1, 0, 10, "Name")
+	out, err = s.getResults(ctx, in)
+	require.NoError(t, err)
+	assert.Zero(t, out.NextStartRow)
+	assert.Contains(t, out.Note, "start_row 200 is past its end")
 }
 
 // Rows from a collection that is still running are the rows so far.
