@@ -102,12 +102,19 @@ func ws_receive_client_messages(
 
 	// Start a ping loop to refresh connections
 	go func() {
+		defer ws.Close()
+
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-utils.GetTime().After(http_comms.PingWait(config_obj)):
-				send_ping(ws, config_obj)
+				// If we can not send the ping, tear the whole thing
+				// down and try again.
+				err = send_ping(ws, config_obj)
+				if err != nil {
+					return
+				}
 			}
 		}
 	}()

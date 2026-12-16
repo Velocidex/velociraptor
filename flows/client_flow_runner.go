@@ -73,7 +73,10 @@ func NewFlowRunner(
 func (self *ClientFlowRunner) Complete() {
 	if len(self.flow_completion_messages) > 0 {
 		for _, flow := range self.flow_completion_messages {
-			SendFlowCompletion(self.ctx, self.config_obj, flow)
+			err := SendFlowCompletion(self.ctx, self.config_obj, flow)
+			if err != nil {
+				return
+			}
 		}
 	}
 

@@ -18,6 +18,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/json"
 	logging "www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	utils_tempfile "www.velocidex.com/golang/velociraptor/utils/tempfile"
 )
 
@@ -170,16 +171,14 @@ func (self *FileBasedRingBuffer) Lease(count int) []*ordereddict.Dict {
 		}
 
 		length := int64(binary.LittleEndian.Uint64(self.read_buf))
-		// File might be corrupt - just reset the
-		// entire file.
-		if length > constants.MAX_MEMORY*2 || length <= 0 {
-			self.log_ctx.Error("Possible corruption detected - item length is too large.")
+
+		// Unmarshal one item at a time.
+		serialized, err := allocs.MakeByteSlice(int(length), constants.MAX_MEMORY_LARGE)
+		if err != nil {
+			self.log_ctx.Error("Possible corruption detected: %v.", err)
 			self._Truncate()
 			return nil
 		}
-
-		// Unmarshal one item at a time.
-		serialized := make([]byte, length)
 		n, _ = fd.ReadAt(serialized, self.header.ReadPointer+8)
 		if int64(n) != length {
 			self.log_ctx.Errorf(

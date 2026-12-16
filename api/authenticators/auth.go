@@ -246,10 +246,5 @@ func init() {
 			config_obj, auth_config, router, claims_getter), nil
 	})
 
-	RegisterAuthenticator("multi", func(
-		ctx *HTTPClientContext,
-		config_obj *config_proto.Config,
-		auth_config *config_proto.Authenticator) (Authenticator, error) {
-		return NewMultiAuthenticator(ctx, config_obj, auth_config)
-	})
+	RegisterAuthenticator("multi", NewMultiAuthenticator)
 }

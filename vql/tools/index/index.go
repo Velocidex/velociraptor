@@ -92,8 +92,12 @@ func (self IndexPlugin) Call(
 			return
 		}
 
-		if arg.BatchSize == 0 {
+		if arg.BatchSize <= 0 {
 			arg.BatchSize = 1000
+		}
+
+		if arg.BatchSize > 100000 {
+			arg.BatchSize = 100000
 		}
 
 		if arg.Purge {

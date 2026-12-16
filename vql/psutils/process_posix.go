@@ -20,7 +20,10 @@ func GetProcess(ctx context.Context, pid int32) (*ordereddict.Dict, error) {
 		p := &process.Process{
 			Pid: pid,
 		}
-		p.CreateTimeWithContext(ctx)
+		_, err = p.CreateTimeWithContext(ctx)
+		if err != nil {
+			return nil, err
+		}
 
 		// Check if the process is really there.
 		_, errs := p.Status()

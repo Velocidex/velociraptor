@@ -237,6 +237,7 @@ func (self *WebSocketConnection) PumpMessagesFromServer(req *http.Request) {
 
 		select {
 		case <-self.ctx.Done():
+			response.Body.Close()
 			return
 
 		case self.from_server <- response:
@@ -245,6 +246,7 @@ func (self *WebSocketConnection) PumpMessagesFromServer(req *http.Request) {
 		// If an error occurred terminate the connection. Connection
 		// will be removed and recreated by our caller.
 		if response.StatusCode != http.StatusOK {
+			response.Body.Close()
 			return
 		}
 	}
@@ -302,8 +304,11 @@ func (WebSocketConnectionFactoryImpl) NewWebSocketConnection(
 		})
 
 	key := req.URL.String()
-	ws_, _, err := dialer.Dial(key, nil)
+	ws_, response, err := dialer.Dial(key, nil)
 	if err != nil {
+		if response != nil && response.Body != nil {
+			response.Body.Close()
+		}
 		return nil, err
 	}
 

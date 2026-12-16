@@ -15,7 +15,9 @@ import (
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/artifacts"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -71,7 +73,10 @@ func (self ScannerPlugin) Call(
 
 				// Allow the user to increase buffer size (default 64kb)
 				if arg.BufferSize > 0 {
-					scanner.Buffer(make([]byte, arg.BufferSize), arg.BufferSize)
+					buf, err := allocs.MakeByteSlice(arg.BufferSize, constants.MAX_MEMORY_MEDIUM)
+					if err == nil {
+						scanner.Buffer(buf, len(buf))
+					}
 				}
 
 				firstLine := true

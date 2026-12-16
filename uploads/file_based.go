@@ -242,7 +242,7 @@ func (self *FileBasedUploader) maybeCollectSparseFile(
 
 		n, err := utils.CopyN(ctx, utils.NewTee(writer, sha_sum, md5_sum),
 			range_reader, rng.Length)
-		if err != nil {
+		if err != nil && err != io.EOF {
 			return &UploadResponse{
 				Error: err.Error(),
 			}, err

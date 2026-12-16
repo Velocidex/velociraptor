@@ -385,12 +385,13 @@ func (self *Globber) ExpandWithContext(
 
 				// Only recurse into directories.
 				if self.is_dir_or_link(scope, root, f, accessor, 0) {
-					item := []*Globber{next}
 					prev_item, pres := children[basename]
 					if pres {
-						item = append(prev_item, next)
+						prev_item = append(prev_item, next)
+						children[basename] = prev_item
+					} else {
+						children[basename] = []*Globber{next}
 					}
-					children[basename] = item
 				}
 			}
 		}
@@ -582,7 +583,7 @@ func FNmatchTranslate(pat string) string {
 
 	for i := 0; i < n; {
 		c := unicode_pat[i]
-		i = i + 1
+		i++
 		if c == '*' {
 			res = append(res, unicode(".*")...)
 		} else if c == '?' {
@@ -590,17 +591,17 @@ func FNmatchTranslate(pat string) string {
 		} else if c == '[' {
 			j := i
 			if j < n && unicode_pat[j] == '!' {
-				j = j + 1
+				j++
 			}
 			if j < n && unicode_pat[j] == ']' {
-				j = j + 1
+				j++
 			}
 			for j < n {
 				if unicode_pat[j] == ']' {
 					break
 				}
 
-				j = j + 1
+				j++
 			}
 			if j >= n {
 				res = append(res, '\\', '[')

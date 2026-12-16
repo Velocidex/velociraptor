@@ -11,6 +11,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows/registry"
+	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	"www.velocidex.com/golang/velociraptor/vql/windows"
 )
 
@@ -41,7 +43,10 @@ func getValue(key registry.Key, value_name string) (
 	if err == syscall.ERROR_MORE_DATA {
 
 		// Try again with larger buffer.
-		buf := make([]byte, buf_size)
+		buf, err := allocs.MakeByteSlice(buf_size, constants.MAX_MEMORY_LARGE)
+		if err != nil {
+			return buf_size, value_type, "", err
+		}
 		buf_size, value_type, err = key.GetValue(value_name, buf)
 		if err != nil {
 			return buf_size, value_type, "", err
@@ -110,6 +115,14 @@ func ReadValueNames(k registry.Key) ([]string, error) {
 		return nil, err
 	}
 
+	if ki.ValueCount < 0 {
+		return nil, nil
+	}
+
+	// Impose a limit on number of values in a key.
+	if ki.ValueCount > constants.MAX_MEMORY_SMALL {
+		ki.ValueCount = constants.MAX_MEMORY_SMALL
+	}
 	names := make([]string, 0, ki.ValueCount)
 	// Use the pool to avoid allocations.
 	cached_buffer := pool.Get().(*[]byte)
@@ -127,7 +140,10 @@ loopItems:
 			}
 			if err == syscall.ERROR_MORE_DATA {
 				// Double buffer size and try again.
-				buf = make([]byte, 2*len(buf))
+				buf, err = allocs.MakeByteSlice(2*len(buf), constants.MAX_MEMORY_LARGE)
+				if err != nil {
+					return names, err
+				}
 				l = uint32(len(buf)) / 2
 				continue
 			}

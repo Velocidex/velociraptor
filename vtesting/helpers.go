@@ -128,7 +128,9 @@ func (self *RowCollector) Get() []*ordereddict.Dict {
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
-	return self.rows[:]
+	res := make([]*ordereddict.Dict, len(self.rows))
+	copy(res, self.rows)
+	return res
 }
 
 func (self *RowCollector) Reset() {

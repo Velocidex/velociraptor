@@ -131,10 +131,15 @@ func (self *DocManager) unpackIndex(
 			return err
 		}
 
-		w.Truncate()
+		err = w.Truncate()
+		if err != nil {
+			w.Close()
+			return err
+		}
 
 		_, err = utils.Copy(ctx, w, fd)
 		if err != nil {
+			w.Close()
 			return err
 		}
 		w.Close()

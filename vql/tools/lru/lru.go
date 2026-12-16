@@ -117,7 +117,7 @@ type DiskLRU struct {
 }
 
 func (self *DiskLRU) Set(key string, value interface{}) {
-	self.DiskLRU.Set(key, value)
+	_ = self.DiskLRU.Set(key, value)
 }
 
 func (self *DiskLRU) Get(key string) (interface{}, bool) {
@@ -159,7 +159,7 @@ func (self *DiskLRU) Items() (res []CacheItem) {
 }
 
 func (self *DiskLRU) Purge() {
-	self.DiskLRU.Purge()
+	_ = self.DiskLRU.Purge()
 }
 
 func (self *DiskLRU) Close() {

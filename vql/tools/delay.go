@@ -73,7 +73,7 @@ func (self DelayPlugin) Call(ctx context.Context,
 			return
 		}
 
-		if arg.Size == 0 {
+		if arg.Size <= 0 {
 			arg.Size = 1000
 		}
 

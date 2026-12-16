@@ -305,7 +305,8 @@ func (self *TestSuite) TearDownTest() {
 		}
 	}
 
-	file_store.FlushFilestore(self.ConfigObj)
+	err := file_store.FlushFilestore(self.ConfigObj)
+	assert.NoError(self.T(), err)
 
 	// These may not be memory based in the test switched to other
 	// data stores.

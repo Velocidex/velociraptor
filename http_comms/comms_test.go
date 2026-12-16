@@ -207,6 +207,8 @@ func (self *CommsTestSuite) SetupTest() {
 
 	// Initialize the writeback
 	self.writeback_path = getTempFile(self.T())
+	defer os.Remove(self.writeback_path)
+
 	self.config_obj.Client.WritebackLinux = self.writeback_path
 	self.config_obj.Client.WritebackWindows = self.writeback_path
 	self.config_obj.Client.WritebackDarwin = self.writeback_path

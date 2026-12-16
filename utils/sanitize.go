@@ -238,9 +238,8 @@ func UnsanitizeComponentForZip(component string) string {
 }
 
 var (
-	artifactNameRegex = regexp.MustCompile("^[a-zA-Z0-9_. -]+$")
 	// In v0.77.3 a very restrictive check broke a bunch of artifacts.
-	//artifactNameRegex      = regexp.MustCompile("^[a-zA-Z0-9_.]+$")
+	artifactNameRegex      = regexp.MustCompile("^[a-zA-Z0-9_. -]+$")
 	artifactComponentRegex = regexp.MustCompile("^[0-9]")
 )
 

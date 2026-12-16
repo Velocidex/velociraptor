@@ -154,10 +154,9 @@ func (self *AnalysisState) AnalyseArtifactRequiredPermissions(
 }
 
 // Finalize the state.
-func (self *AnalysisState) Done() error {
+func (self *AnalysisState) Done() {
 	self.Permissions = utils.Sort(utils.DeduplicateStringSlice(
 		self.Permissions))
-	return nil
 }
 
 func NewAnalysisState(artifact string) *AnalysisState {

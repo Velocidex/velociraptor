@@ -37,21 +37,21 @@ func (self *DeduplicatedLogger) Log(
 	log_cache_entry := &logCacheEntry{
 		last_time: now,
 	}
-	self.lru.Set(message, log_cache_entry)
+	_ = self.lru.Set(message, log_cache_entry)
 
 	log_func(message, args...)
 }
 
 func NewDeduplicatedLogger(dedup_time time.Duration) (
-	res *DeduplicatedLogger, closer func() error) {
+	res *DeduplicatedLogger, closer func()) {
 	res = &DeduplicatedLogger{
 		lru:        ttlcache.NewCache(),
 		dedup_time: dedup_time,
 	}
 
-	res.lru.SetTTL(time.Hour)
+	_ = res.lru.SetTTL(time.Hour)
 	res.lru.SetCacheSizeLimit(100)
-	return res, res.lru.Close
+	return res, func() { _ = res.lru.Close }
 }
 
 type writeAdapter struct {

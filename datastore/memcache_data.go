@@ -67,7 +67,7 @@ func NewDataLRUCache(
 		max_item_size: data_max_item_size,
 	}
 
-	result.SetTTL(time.Hour)
+	_ = result.SetTTL(time.Hour)
 	result.SetCacheSizeLimit(data_max_size)
 
 	go func() {

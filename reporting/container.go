@@ -535,7 +535,7 @@ func (self *Container) maybeCollectSparseFile(
 
 		run_writer := utils.NewTee(tee_writer, sha_sum, md5_sum)
 		n, err := utils.CopyN(ctx, run_writer, range_reader, rng.Length)
-		if err != nil {
+		if err != nil && err != io.EOF {
 			return err
 		}
 

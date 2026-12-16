@@ -36,6 +36,7 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/filesystem"
@@ -345,8 +346,8 @@ func (self *_HttpPlugin) Call(
 		}
 	}
 
-	if parent_arg.Chunk == 0 {
-		parent_arg.Chunk = 4 * 1024 * 1024
+	if parent_arg.Chunk <= 0 || parent_arg.Chunk > constants.MAX_MEMORY_MEDIUM {
+		parent_arg.Chunk = constants.MAX_MEMORY_MEDIUM
 	}
 
 	if parent_arg.Method == "" {
@@ -600,7 +601,7 @@ func (self *_HttpPlugin) Call(
 				return
 			}
 
-			buf := make([]byte, arg.Chunk)
+			buf, err := allocs.MakeByteSlice(arg.Chunk, constants.MAX_MEMORY_MEDIUM)
 			for {
 				n, err := io.ReadFull(http_resp.Body, buf)
 				if n > 0 {

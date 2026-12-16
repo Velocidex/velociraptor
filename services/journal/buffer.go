@@ -17,6 +17,7 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	logging "www.velocidex.com/golang/velociraptor/logging"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 )
 
 // The below is similar to http_comms.FileBasedRingBuffer except:
@@ -145,16 +146,15 @@ func (self *BufferFile) Lease() (*api_proto.PushEventRequest, error) {
 	}
 
 	length := int64(binary.LittleEndian.Uint64(self.read_buf))
-	// File might be corrupt - just reset the
-	// entire file.
-	if length > constants.MAX_MEMORY*2 || length <= 0 {
-		self.log_ctx.Error("Possible corruption detected - item length is too large.")
+
+	// Unmarshal one item at a time.
+	serialized, err := allocs.MakeByteSlice(int(length), constants.MAX_MEMORY_LARGE)
+	if err != nil {
+		self.log_ctx.Error("Possible corruption detected: %v %v.", length, err)
 		self._Truncate()
 		return nil, ErrorsCorrupted
 	}
 
-	// Unmarshal one item at a time.
-	serialized := make([]byte, length)
 	n, _ = self.fd.ReadAt(serialized, self.Header.ReadPointer+8)
 	if int64(n) != length {
 		self.log_ctx.Errorf(

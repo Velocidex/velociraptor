@@ -131,7 +131,8 @@ func (self *E2ETestSuite) MakeServer(
 	assert.NoError(self.T(), err)
 
 	mux := http.NewServeMux()
-	server.PrepareFrontendMux(self.ConfigObj, server_obj, mux)
+	err = server.PrepareFrontendMux(self.ConfigObj, server_obj, mux)
+	assert.NoError(self.T(), err)
 
 	err = api.StartFrontendPlainHttp(server_ctx, server_wg, self.ConfigObj, server_obj, mux)
 	assert.NoError(self.T(), err)

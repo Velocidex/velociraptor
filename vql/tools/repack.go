@@ -29,11 +29,13 @@ import (
 	"www.velocidex.com/golang/velociraptor/acls"
 	"www.velocidex.com/golang/velociraptor/config"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store/csv"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/third_party/zip"
 	"www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -282,7 +284,10 @@ func ReadExeFile(
 
 	// For now read the whole file into memory so we can repack
 	// it. TODO: Can we do this in a more efficient way?
-	exe_bytes := make([]byte, s.Size())
+	exe_bytes, err := allocs.MakeByteSlice(int(s.Size()), constants.MAX_MEMORY_HUGE)
+	if err != nil {
+		return nil, err
+	}
 	n, err := fd.Read(exe_bytes)
 	if err != nil && err != io.EOF {
 		return nil, err
@@ -300,7 +305,11 @@ func resizeEmbeddedSize(
 	// Are we dealing with the generic collector? It has an unlimited
 	// size so we can just increase it to the required size.
 	if utils.BytesEqual(exe_bytes[:len(generic_re)], generic_re) {
-		resize_bytes := make([]byte, len(exe_bytes)+required_size)
+		resize_bytes, err := allocs.MakeByteSlice(
+			len(exe_bytes)+required_size, constants.MAX_MEMORY_HUGE)
+		if err != nil {
+			return nil, err
+		}
 		//lint:file-ignore S1001 - should use copy(to, from)
 		for i := 0; i < len(exe_bytes); i++ {
 			resize_bytes[i] = exe_bytes[i]
