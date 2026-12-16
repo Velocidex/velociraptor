@@ -103,17 +103,13 @@ func (self *Server) collectServerArtifact(ctx context.Context, in CollectServerI
 }
 
 // serverArtifactHint says how to run a server artifact with the tools
-// this connection has. name is the server artifact, or "" when the
-// artifact is not known to be one.
-func (self *Server) serverArtifactHint(name string) string {
-	if name == "" {
-		name = "<name>"
-	}
-	switch {
-	case self.opts.Tiers[TierServer]:
+// this connection has. It never points at run_vql: VQL's
+// Artifact.Server.X() is checked against COLLECT_CLIENT, not
+// COLLECT_SERVER, and skips collect_server_artifact's destructive
+// marking, so it is not a way to run server artifacts.
+func (self *Server) serverArtifactHint() string {
+	if self.opts.Tiers[TierServer] {
 		return "Run a server artifact on the server with collect_server_artifact."
-	case self.opts.Tiers[TierQuery]:
-		return fmt.Sprintf("Run a server artifact on the server with run_vql: SELECT * FROM Artifact.%s()", name)
 	}
 	return "Running server artifacts needs the server tier (--enable server), which this connection does not have."
 }

@@ -245,9 +245,17 @@ func jsonSize(v any) int {
 	return len(data)
 }
 
-func cutNote(shown int, total any, what string) string {
-	return fmt.Sprintf("Showing %d of %v %s to stay under the reply size limit; narrow the search for the rest.",
-		shown, total, what)
+// cutNote is the note for a list cut to stay under the reply size
+// limit. Lists that page (find_clients, list_collections, list_hunts)
+// go on from next_start_row; list_artifacts doesn't page, so the only
+// way to the rest is a narrower search.
+func cutNote(shown int, total any, what string, pages bool) string {
+	rest := "narrow the search for the rest"
+	if pages {
+		rest = "continue from next_start_row for the rest"
+	}
+	return fmt.Sprintf("Showing %d of %v %s to stay under the reply size limit; %s.",
+		shown, total, what, rest)
 }
 
 // clip shortens a long text field, saying how much was cut.
@@ -326,7 +334,7 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	})
 	if cut {
 		out.Clients = shown
-		out.Note = cutNote(len(shown), out.Total, "clients")
+		out.Note = cutNote(len(shown), out.Total, "clients", true)
 	}
 	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Clients),
 		int64(out.Total), out.Note, "client")
@@ -403,10 +411,13 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	if kind == "" {
 		kind = "client"
 	}
+	// Ask for one more than the limit: the API gives no total, so
+	// that extra one is how we know more artifacts match.
+	limit := clamp(in.Limit, 30, 100)
 	resp, err := self.api().GetArtifacts(ctx, &api_proto.GetArtifactsRequest{
 		SearchTerm:      in.Search,
 		Type:            kind,
-		NumberOfResults: uint64(clamp(in.Limit, 30, 100)),
+		NumberOfResults: uint64(limit + 1),
 		Fields: &api_proto.FieldSelector{
 			Name: true, Description: true, Type: true,
 		},
@@ -415,7 +426,12 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 		return ListArtifactsOut{}, err
 	}
 	out := ListArtifactsOut{Artifacts: []ArtifactSummary{}}
-	for _, a := range resp.GetItems() {
+	items := resp.GetItems()
+	more := len(items) > limit
+	if more {
+		items = items[:limit]
+	}
+	for _, a := range items {
 		out.Artifacts = append(out.Artifacts, ArtifactSummary{
 			Name:        a.GetName(),
 			Type:        a.GetType(),
@@ -425,9 +441,19 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	shown, cut := fitList(out.Artifacts, self.opts.MaxReplyBytes, func(a []ArtifactSummary) int {
 		return jsonSize(ListArtifactsOut{Artifacts: a}) + 200
 	})
-	if cut {
+	total := fmt.Sprint(len(items))
+	if more {
+		total = "more than " + total
+	}
+	switch {
+	case cut:
 		out.Artifacts = shown
-		out.Note = cutNote(len(shown), len(resp.GetItems()), "artifacts")
+		out.Note = cutNote(len(shown), total, "artifacts", false)
+	case more && limit < 100:
+		out.Note = fmt.Sprintf("More than %d artifacts match: narrow the search, or ask for more "+
+			"with limit (at most 100).", limit)
+	case more:
+		out.Note = fmt.Sprintf("More than %d artifacts match: narrow the search.", limit)
 	}
 	return out, nil
 }
@@ -566,7 +592,7 @@ func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	})
 	if cut {
 		out.Collections = shown
-		out.Note = cutNote(len(shown), out.Total, "collections")
+		out.Note = cutNote(len(shown), out.Total, "collections", true)
 	}
 	queued := 0
 	for _, c := range out.Collections {
@@ -629,8 +655,12 @@ func collectionFromRow(client_id string, columns []string, row_json string) Coll
 	out.Created = fromFlowTime(created)
 	var state string
 	_ = json.Unmarshal(cell("State"), &state)
+	var active, mb float64
+	_ = json.Unmarshal(cell("Last Active"), &active)
+	_ = json.Unmarshal(cell("Mb"), &mb)
 	if v, ok := flows_proto.ArtifactCollectorContext_State_value[state]; ok {
-		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v), out.ClientID, 0)
+		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v), out.ClientID, 0,
+			active > 0 || mb > 0 || out.TotalRows > 0)
 	} else {
 		out.State = strings.ToLower(state)
 	}
@@ -639,12 +669,8 @@ func collectionFromRow(client_id string, columns []string, row_json string) Coll
 
 // flowState names a collection's state for the model:
 //
-//   - queued: scheduled, but not delivered to the client yet, for
-//     example because it is offline. The launcher keeps a client
-//     flow RUNNING until the client reports it in flight
-//     (inflight_time, from the client info's InFlightFlows), then
-//     moves it on to WAITING, IN_PROGRESS or UNRESPONSIVE
-//     (launcher.UpdateFlowStats).
+//   - queued: scheduled, but the client has not picked it up yet, for
+//     example because it is offline.
 //   - running: delivered, and waiting for a slot (WAITING) or running
 //     (IN_PROGRESS). Server artifacts run on the server, so RUNNING
 //     means running.
@@ -652,14 +678,20 @@ func collectionFromRow(client_id string, columns []string, row_json string) Coll
 //     300 seconds.
 //   - finished or error.
 //
-// Rows that only carry the state (the hunt flows table) pass 0 for
-// inflight_time: they come from the same launcher, so a client flow
-// still RUNNING there was never delivered either.
+// The launcher keeps a client flow RUNNING until the client reports it
+// in flight (inflight_time, from the client info's InFlightFlows), then
+// moves it on to WAITING, IN_PROGRESS or UNRESPONSIVE
+// (launcher.UpdateFlowStats). But InFlightFlows is only kept when
+// in-flight checks are on (Defaults.disable_active_inflight_checks),
+// and is cleared for older clients, so a flow the client is running
+// can stay RUNNING with no inflight_time. reported is true once the
+// client has sent anything on the flow (query stats, rows, a last
+// active time); only a flow with neither is queued.
 func flowState(s flows_proto.ArtifactCollectorContext_State,
-	client_id string, inflight_time uint64) string {
+	client_id string, inflight_time uint64, reported bool) string {
 	switch s {
 	case flows_proto.ArtifactCollectorContext_RUNNING:
-		if inflight_time == 0 && client_id != serverClientID {
+		if inflight_time == 0 && !reported && client_id != serverClientID {
 			return "queued"
 		}
 		return "running"
@@ -672,7 +704,9 @@ func flowState(s flows_proto.ArtifactCollectorContext_State,
 
 // collectionState is flowState for a full collection record.
 func collectionState(f *flows_proto.ArtifactCollectorContext) string {
-	return flowState(f.GetState(), f.GetClientId(), f.GetInflightTime())
+	reported := len(f.GetQueryStats()) > 0 || f.GetActiveTime() > 0 ||
+		f.GetTotalCollectedRows() > 0 || f.GetTotalUploadedBytes() > 0
+	return flowState(f.GetState(), f.GetClientId(), f.GetInflightTime(), reported)
 }
 
 // `isActive` is true while a collection can still change: queued,
@@ -776,6 +810,10 @@ func (self *Server) getCollection(ctx context.Context, in CollectionIn) (
 	return out, nil
 }
 
+// noIndexRows is how many rows the API returns from a result set
+// that has no index, whatever was asked (api/tables.GetTable).
+const noIndexRows = 100
+
 func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	ResultsOut, error) {
 	rows := in.Rows
@@ -806,8 +844,28 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		StartRow:  in.StartRow,
 		TotalRows: resp.GetTotalRows(),
 	}
+	returned := len(out.Rows)
 	if err := self.shapePage(&out, in.Columns); err != nil {
 		return ResultsOut{}, err
+	}
+	if out.TotalRows < 0 {
+		// A result set written without an index (by an older server):
+		// the API doesn't know its size, and returns up to 100 rows
+		// from start_row whatever was asked (api/tables.GetTable; it
+		// reads up to start_row line by line). So it pages, but only
+		// a short page says where it ends.
+		shown := uint64(len(out.Rows))
+		note := fmt.Sprintf("This result set has no index, so its size is unknown (total_rows -1): "+
+			"these are %d rows from row %d.", shown, in.StartRow)
+		switch {
+		case shown > 0 && (returned >= noIndexRows || int(shown) < returned):
+			out.NextStartRow = in.StartRow + shown
+			note += " There may be more: continue from next_start_row."
+		case shown == 0 && in.StartRow > 0:
+			note = fmt.Sprintf("This result set has no index, so its size is unknown (total_rows -1); "+
+				"start_row %d is past its end.", in.StartRow)
+		}
+		out.Note = strings.TrimSpace(note + " " + out.Note)
 	}
 	if out.TotalRows == 0 {
 		note, err := self.explainNoRows(ctx, in)
@@ -815,6 +873,14 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 			return ResultsOut{}, err
 		}
 		out.Note = note
+	} else if f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID); err == nil {
+		// Rows from a collection that is still running are the rows
+		// so far, and its total grows.
+		if state := collectionState(f); isActive(state) {
+			out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
+				"The collection is still %s: more rows may arrive, and total_rows is the count so far.",
+				state))
+		}
 	}
 	return out, nil
 }

@@ -26,6 +26,8 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 )
@@ -102,6 +104,7 @@ type HuntOut struct {
 	ClientLimit uint64   `json:"client_limit,omitempty"`
 	ResultSets  []string `json:"result_sets"`
 	Parameters  []string `json:"parameters,omitempty"`
+	Note        string   `json:"note,omitempty"`
 }
 
 type ListHuntsOut struct {
@@ -228,10 +231,12 @@ func describeHunt(h *api_proto.Hunt) HuntOut {
 	if out.ResultSets == nil {
 		out.ResultSets = []string{}
 	}
+	// Each parameter with its artifact: two artifacts in one hunt can
+	// have a parameter of the same name.
 	for _, spec := range h.GetStartRequest().GetSpecs() {
 		for _, env := range spec.GetParameters().GetEnv() {
-			out.Parameters = append(out.Parameters,
-				clip(env.GetKey()+"="+env.GetValue(), 256))
+			out.Parameters = append(out.Parameters, clip(
+				spec.GetArtifact()+": "+env.GetKey()+"="+env.GetValue(), 256))
 		}
 	}
 	return out
@@ -332,7 +337,11 @@ func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 
 	out := ListHuntsOut{Total: resp.GetTotalRows(), Hunts: []HuntSummary{}}
 	rows := tableRows(resp)
-	for _, row := range rows {
+	// covered[i] is how many table rows the hunts up to out.Hunts[i]
+	// take, skipped rows before them included: a page cut to fit goes
+	// on from the row after the last hunt shown.
+	covered := []uint64{}
+	for i, row := range rows {
 		hunt_id, _ := row["HuntId"].(string)
 		if hunt_id == "" {
 			continue
@@ -340,18 +349,20 @@ func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 		h, err := self.api().GetHunt(ctx, &api_proto.GetHuntRequest{
 			HuntId: hunt_id,
 		})
-		if err != nil {
-			if ctx.Err() != nil {
-				return ListHuntsOut{}, ctx.Err()
-			}
+		if status.Code(err) == codes.NotFound {
 			// The hunt went away between the two calls, for example
-			// it was archived: leave it out.
+			// it was deleted: leave it out.
 			continue
+		}
+		if err != nil {
+			// Anything else would drop hunts from the list unseen.
+			return ListHuntsOut{}, err
 		}
 		if h.GetHuntId() == "" {
 			continue
 		}
 		out.Hunts = append(out.Hunts, summarizeHunt(h))
+		covered = append(covered, uint64(i+1))
 	}
 
 	next := in.StartRow + uint64(len(rows))
@@ -360,8 +371,8 @@ func (self *Server) listHunts(ctx context.Context, in ListHuntsIn) (
 	})
 	if cut {
 		out.Hunts = shown
-		out.Note = cutNote(len(shown), out.Total, "hunts")
-		next = in.StartRow + uint64(len(shown))
+		out.Note = cutNote(len(shown), out.Total, "hunts", true)
+		next = in.StartRow + covered[len(shown)-1]
 	}
 	if int64(next) < out.Total {
 		out.NextStartRow = next
@@ -421,7 +432,19 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 		if s, ok := row["State"].(string); ok {
 			if v, ok := flows_proto.ArtifactCollectorContext_State_value[s]; ok {
 				client_id, _ := row["ClientId"].(string)
-				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v), client_id, 0)
+				// The table has no query stats: a start time (the
+				// launcher sets it from the client's first status),
+				// rows, bytes or run time show the client has
+				// reported on the flow.
+				reported := false
+				for _, col := range []string{"StartedTime", "TotalRows", "TotalBytes", "Duration"} {
+					if n, ok := row[col].(json.Number); ok {
+						if f, err := n.Float64(); err == nil && f > 0 {
+							reported = true
+						}
+					}
+				}
+				row["State"] = flowState(flows_proto.ArtifactCollectorContext_State(v), client_id, 0, reported)
 				if row["State"] == "queued" {
 					queued++
 				}
@@ -442,7 +465,15 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 		if err != nil {
 			return ResultsOut{}, err
 		}
-		out.Note = fmt.Sprintf("No clients have run this hunt yet; it is %s.", huntState(h))
+		if in.StartRow == 0 {
+			out.Note = fmt.Sprintf("No clients have run this hunt yet; it is %s.", huntState(h))
+		} else {
+			// Past the last row the API reports a total of 0
+			// (hunt_dispatcher.GetFlows), which says nothing about
+			// how many clients ran the hunt.
+			out.Note = fmt.Sprintf("start_row %d is past the last collection: the hunt has %d "+
+				"scheduled so far. Start from 0.", in.StartRow, h.GetStats().GetTotalClientsScheduled())
+		}
 	}
 	if queued > 0 {
 		out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
@@ -499,18 +530,36 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 	}
 
 	switch {
-	case len(all) >= huntResultsCap && out.NextStartRow == 0:
+	case len(all) >= huntResultsCap:
+		// The API stops at 100 rows (api/hunts.go), so total_rows
+		// counts only those. Say so on every page, the first one
+		// included, or total_rows reads as the hunt's total. The
+		// hunt's own count covers all its result sets together; it is
+		// the best total there is. But it grows only as clients finish
+		// (hunt_manager.ProcessFlowCompletion), while results arrive
+		// as they are collected: with clients still running, it can
+		// be below the rows already here.
+		stats := h.GetStats()
+		first := fmt.Sprintf("These are the first %d rows only, and total_rows counts only them: "+
+			"the hunt has collected %d rows in all its result sets together.",
+			huntResultsCap, stats.GetTotalCollectedRows())
+		if stats.GetTotalFinishedClients() < stats.GetTotalClientsScheduled() {
+			first = fmt.Sprintf("These are the first %d rows only, and total_rows counts only them. "+
+				"The hunt's own count, %d rows in all its result sets together, covers only the "+
+				"clients that have finished, so the full total isn't known yet.",
+				huntResultsCap, stats.GetTotalCollectedRows())
+		}
+		rest := " For the rest, page through get_hunt_flows and read each client with get_results."
 		if self.opts.Tiers[TierQuery] {
-			// The API stops at 100 rows (api/hunts.go); hunt_results()
-			// has no such limit.
-			out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, use run_vql with "+
+			// hunt_results() has no such limit.
+			rest = fmt.Sprintf(" For the rest, use run_vql with "+
 				"SELECT * FROM hunt_results(hunt_id=%q, artifact=%q), filtered with WHERE "+
 				"(run_vql returns one page of rows), or page through get_hunt_flows and read "+
-				"each client with get_results.", huntResultsCap, in.HuntID, in.Artifact)
-		} else {
-			out.Note = fmt.Sprintf("These are the first %d rows only. For the rest, page through "+
-				"get_hunt_flows and read each client with get_results.", huntResultsCap)
+				"each client with get_results.", in.HuntID, in.Artifact)
 		}
+		// Added to shapePage's note (a page cut to fit, a start_row
+		// past the end), not in place of it.
+		out.Note = strings.TrimSpace(out.Note + " " + first + rest)
 	case len(all) == 0:
 		known := false
 		for _, s := range sources {
@@ -527,7 +576,32 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 			huntState(h), h.GetStats().GetTotalFinishedClients(),
 			h.GetStats().GetTotalClientsScheduled())
 	}
+	if len(all) > 0 && huntState(h) == "running" {
+		if note := stillRunningNote(h); note != "" {
+			out.Note = strings.TrimSpace(out.Note + " " + note)
+		}
+	}
 	return out, nil
+}
+
+// stillRunningNote says why a running hunt's rows may not be all of
+// them, or "" if they are. Clients are scheduled as they come online,
+// so "all scheduled clients finished" doesn't mean done: an offline
+// client isn't scheduled yet. Only a hunt that has reached its client
+// limit takes no more clients.
+func stillRunningNote(h *api_proto.Hunt) string {
+	scheduled := h.GetStats().GetTotalClientsScheduled()
+	finished := h.GetStats().GetTotalFinishedClients()
+	if limit := h.GetClientLimit(); limit > 0 && scheduled >= limit {
+		if finished >= scheduled {
+			return ""
+		}
+		return fmt.Sprintf("The hunt is still running, so these are the rows so far: %d of %d "+
+			"scheduled clients have finished. It has reached its client limit, so only those may add rows.",
+			finished, scheduled)
+	}
+	return fmt.Sprintf("The hunt is still running, so these are the rows so far: %d of %d scheduled "+
+		"clients have finished, and clients that come online later may add rows.", finished, scheduled)
 }
 
 func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
@@ -638,9 +712,12 @@ func (self *Server) createHunt(ctx context.Context, in CreateHuntIn) (
 	}
 	created, err := self.fetchHunt(ctx, resp.GetFlowId())
 	if err != nil {
-		// The hunt exists; report what we sent.
+		// The hunt exists; report what we sent. That has no result
+		// sets: the server works them out from the artifacts.
 		hunt.HuntId = resp.GetFlowId()
 		created = hunt
+		out.Note += " The hunt could not be read back just now, so result_sets is empty here; " +
+			"get_hunt shows them."
 	}
 	out.Hunt = describeHunt(created)
 	if estimate == 0 {
@@ -693,6 +770,7 @@ func (self *Server) startHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 		}
 	}
 
+	from := h.GetState()
 	_, err = self.api().ModifyHunt(ctx, &api_proto.HuntMutation{
 		HuntId: h.GetHuntId(),
 		State:  api_proto.Hunt_RUNNING,
@@ -700,7 +778,7 @@ func (self *Server) startHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 	if err != nil {
 		return HuntOut{}, err
 	}
-	return self.getHunt(ctx, in)
+	return self.huntAfterChange(ctx, h.GetHuntId(), from, api_proto.Hunt_RUNNING)
 }
 
 func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
@@ -714,6 +792,7 @@ func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 		return HuntOut{}, fmt.Errorf("hunt %s is already %s; there is nothing to stop",
 			in.HuntID, huntState(h))
 	}
+	from := h.GetState()
 	_, err = self.api().ModifyHunt(ctx, &api_proto.HuntMutation{
 		HuntId: h.GetHuntId(),
 		State:  api_proto.Hunt_STOPPED,
@@ -721,7 +800,58 @@ func (self *Server) stopHunt(ctx context.Context, in HuntIn) (HuntOut, error) {
 	if err != nil {
 		return HuntOut{}, err
 	}
-	return self.getHunt(ctx, in)
+	return self.huntAfterChange(ctx, h.GetHuntId(), from, api_proto.Hunt_STOPPED)
+}
+
+// How long huntAfterChange waits for a hunt to show its new state, and
+// how often it looks. Tests shorten them.
+var (
+	huntChangeWait = 2 * time.Second
+	huntChangePoll = 200 * time.Millisecond
+)
+
+// huntAfterChange reports a hunt after start_hunt or stop_hunt changed
+// its state. The server applies the change through the journal
+// (hunt_dispatcher.MutateHunt), after ModifyHunt has returned, so the
+// hunt can still show its old state for a moment. Reporting that old
+// state would tell the model the change failed, and a second
+// start_hunt would ask the user again. So wait briefly for the new
+// state, and if it hasn't shown by then, report the state that was
+// set, with a note. That is only while the hunt still shows the state
+// it had before (from): any other state is real, for example a hunt
+// that expired or that someone stopped in the GUI meanwhile, and is
+// reported as it is.
+func (self *Server) huntAfterChange(ctx context.Context, hunt_id string,
+	from, want api_proto.Hunt_State) (HuntOut, error) {
+	deadline := time.Now().Add(huntChangeWait)
+	for {
+		h, err := self.fetchHunt(ctx, hunt_id)
+		if err != nil {
+			return HuntOut{}, err
+		}
+		if h.GetState() == want {
+			return describeHunt(h), nil
+		}
+		if h.GetState() != from {
+			out := describeHunt(h)
+			out.Note = fmt.Sprintf("The server accepted the change to %s, but the hunt is now %s: "+
+				"something else changed it meanwhile, for example it expired or a user changed it.",
+				strings.ToLower(want.String()), out.State)
+			return out, nil
+		}
+		if !time.Now().Before(deadline) {
+			out := describeHunt(h)
+			out.State = strings.ToLower(want.String())
+			out.Note = fmt.Sprintf("The server accepted the change to %s, but has not applied it yet; "+
+				"get_hunt may show the old state for a moment. Don't repeat the call.", out.State)
+			return out, nil
+		}
+		select {
+		case <-ctx.Done():
+			return HuntOut{}, ctx.Err()
+		case <-time.After(huntChangePoll):
+		}
+	}
 }
 
 // uniqueNames drops empty and repeated names, keeping the order.
