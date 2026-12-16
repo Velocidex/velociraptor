@@ -45,7 +45,14 @@ type fakeAPI struct {
 
 	// How many artifacts a list_artifacts search matches.
 	searchMatches int
+
+	// What GetClient fails with, if set.
+	getClientErr error
 }
+
+// downErr is what grpc-go returns when nothing listens on the API port.
+var downErr = status.Error(codes.Unavailable, `connection error: desc = "transport: `+
+	`Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`)
 
 func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientRequest,
 	opts ...grpc.CallOption) (*api_proto.ApiClient, error) {
@@ -54,9 +61,10 @@ func (self *fakeAPI) GetClient(ctx context.Context, in *api_proto.GetClientReque
 		return nil, ctx.Err()
 	}
 	if self.down {
-		// What grpc-go returns when nothing listens on the API port.
-		return nil, status.Error(codes.Unavailable, `connection error: desc = "transport: `+
-			`Error while dialing: dial tcp 127.0.0.1:8001: connect: connection refused"`)
+		return nil, downErr
+	}
+	if self.getClientErr != nil {
+		return nil, self.getClientErr
 	}
 	if c, ok := self.clients[in.ClientId]; ok {
 		return c, nil
@@ -92,6 +100,9 @@ func (self *fakeAPI) GetTable(ctx context.Context, in *api_proto.GetTableRequest
 
 func (self *fakeAPI) GetArtifacts(ctx context.Context, in *api_proto.GetArtifactsRequest,
 	opts ...grpc.CallOption) (*artifacts_proto.ArtifactDescriptors, error) {
+	if self.down {
+		return nil, downErr
+	}
 	out := &artifacts_proto.ArtifactDescriptors{}
 	if len(in.Names) == 0 {
 		// A search: this many matching artifacts, cut at the number
@@ -883,6 +894,26 @@ func TestServerDownIsReportedPlainly(t *testing.T) {
 	assert.Contains(t, text, "get_client: can't reach the Velociraptor server")
 	assert.NotContains(t, text, "dial tcp")
 	assert.NotContains(t, text, "Unavailable")
+}
+
+// In production the API gives Unavailable to its own errors too
+// (api.Status). When the server answers, its words reach the model,
+// not "the server may be down".
+func TestServerErrorsAreNotCalledDown(t *testing.T) {
+	api := newFake()
+	api.getClientErr = status.Error(codes.Unavailable, "Invalid client id: bad spec")
+	session := connect(t, api, Options{})
+
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name:      "get_client",
+		Arguments: map[string]any{"client_id": mac},
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	text := toolText(t, res)
+	assert.Contains(t, text, "get_client: Invalid client id: bad spec")
+	assert.NotContains(t, text, "can't reach")
+	assert.NotContains(t, text, "rpc error")
 }
 
 // The instructions say what start_hunt really does.

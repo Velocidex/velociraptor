@@ -310,10 +310,18 @@ func wrap[In, Out any](self *Server, tool string,
 				"it may be busy or unreachable: %w", self.opts.CallTimeout, err)
 		}
 		if status.Code(err) == codes.Unavailable {
-			// The raw gRPC text (connection refused, dial tcp ...) says
-			// nothing the model can act on. The log keeps it.
-			self.logCall(tool, in, started, nil, err)
-			return nil, zero, fmt.Errorf("%s: %w", tool, errUnreachable)
+			if !self.answers(ctx) {
+				// The raw gRPC text (connection refused, dial tcp
+				// ...) says nothing the model can act on. The log
+				// keeps it.
+				self.logCall(tool, in, started, nil, err)
+				return nil, zero, fmt.Errorf("%s: %w", tool, errUnreachable)
+			}
+			// The server is up, so the error is its own: in production
+			// api.Status gives Unavailable to every error it has no
+			// other code for, a bad request included. Pass its words
+			// on without the gRPC wrapping.
+			err = errors.New(status.Convert(err).Message())
 		}
 		var need *needsInput
 		if errors.As(err, &need) {
@@ -328,6 +336,20 @@ func wrap[In, Out any](self *Server, tool string,
 		}
 		return nil, out, nil
 	}
+}
+
+// pingTimeout bounds the check that the server is up.
+var pingTimeout = 5 * time.Second
+
+// answers is true if the API server answers a ping. A call that
+// failed with Unavailable may have reached the server or not: grpc-go
+// uses the code when it can't connect, and api.Status uses it for the
+// server's own errors. The ping tells the two apart. It gets its own
+// time, as the call may have used up the call's.
+func (self *Server) answers(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pingTimeout)
+	defer cancel()
+	return mcpPing(ctx, self.api()) == nil
 }
 
 // errUnreachable is what a tool returns when the API server does not
