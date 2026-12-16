@@ -443,7 +443,15 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 		if err != nil {
 			return ResultsOut{}, err
 		}
-		out.Note = fmt.Sprintf("No clients have run this hunt yet; it is %s.", huntState(h))
+		if in.StartRow == 0 {
+			out.Note = fmt.Sprintf("No clients have run this hunt yet; it is %s.", huntState(h))
+		} else {
+			// Past the last row the API reports a total of 0
+			// (hunt_dispatcher.GetFlows), which says nothing about
+			// how many clients ran the hunt.
+			out.Note = fmt.Sprintf("start_row %d is past the last collection: the hunt has %d "+
+				"scheduled so far. Start from 0.", in.StartRow, h.GetStats().GetTotalClientsScheduled())
+		}
 	}
 	if queued > 0 {
 		out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(

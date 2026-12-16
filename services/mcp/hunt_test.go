@@ -618,6 +618,23 @@ func TestHuntFlowsSayQueued(t *testing.T) {
 	assert.Contains(t, out.Note, "1 collection on this page is queued")
 }
 
+// Past the last row the API reports a total of 0: that is not "no
+// clients have run this hunt".
+func TestHuntFlowsPastTheEnd(t *testing.T) {
+	s := newHuntServer(newHuntFake())
+	ctx := context.Background()
+
+	out, err := s.getHuntFlows(ctx, HuntFlowsIn{HuntID: "H.RUNNING", StartRow: 5})
+	require.NoError(t, err)
+	assert.Empty(t, out.Rows)
+	assert.Contains(t, out.Note, "start_row 5 is past the last collection: the hunt has 4 scheduled so far")
+	assert.NotContains(t, out.Note, "No clients have run")
+
+	out, err = s.getHuntFlows(ctx, HuntFlowsIn{HuntID: "H.PAUSED"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "No clients have run this hunt yet; it is paused.")
+}
+
 func TestHuntToolsNeedTheHuntTier(t *testing.T) {
 	session := connect(t, newFake(), collectTier)
 	res, err := session.ListTools(context.Background(), nil)
