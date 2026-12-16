@@ -659,7 +659,9 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 10)
 	assert.Contains(t, out.Note, "first 100 rows only")
-	assert.Contains(t, out.Note, "the hunt has collected 4321 rows in all its result sets")
+	// 1 of its 4 clients has finished: the hunt's count covers that one.
+	assert.Contains(t, out.Note, "The hunt's own count, 4321 rows in all its result sets together, "+
+		"covers only the clients that have finished")
 	assert.Contains(t, out.Note, "get_hunt_flows")
 	assert.NotContains(t, out.Note, "run_vql")
 
@@ -669,6 +671,25 @@ func TestHuntResultsSaysWhenCapped(t *testing.T) {
 	assert.Len(t, out.Rows, 50)
 	assert.Equal(t, uint64(50), out.NextStartRow)
 	assert.Contains(t, out.Note, "total_rows counts only them", "the first page says so too")
+
+	// With clients still running, the hunt's count covers only the
+	// finished ones, and can be below the rows already returned.
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 3, TotalFinishedClients: 0, TotalCollectedRows: 0}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "The hunt's own count, 0 rows in all its result sets together, "+
+		"covers only the clients that have finished, so the full total isn't known yet.")
+	assert.NotContains(t, out.Note, "the hunt has collected 0 rows")
+
+	// Once every scheduled client has finished, the count is the total.
+	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
+		TotalClientsScheduled: 3, TotalFinishedClients: 3, TotalCollectedRows: 4321}
+	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	require.NoError(t, err)
+	assert.Contains(t, out.Note, "the hunt has collected 4321 rows in all its result sets together")
 
 	// The cap note is added to the page's own notes, not in their
 	// place: a page cut to fit, and a start_row past the end.

@@ -535,10 +535,20 @@ func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 		// counts only those. Say so on every page, the first one
 		// included, or total_rows reads as the hunt's total. The
 		// hunt's own count covers all its result sets together; it is
-		// the best total there is.
+		// the best total there is. But it grows only as clients finish
+		// (hunt_manager.ProcessFlowCompletion), while results arrive
+		// as they are collected: with clients still running, it can
+		// be below the rows already here.
+		stats := h.GetStats()
 		first := fmt.Sprintf("These are the first %d rows only, and total_rows counts only them: "+
 			"the hunt has collected %d rows in all its result sets together.",
-			huntResultsCap, h.GetStats().GetTotalCollectedRows())
+			huntResultsCap, stats.GetTotalCollectedRows())
+		if stats.GetTotalFinishedClients() < stats.GetTotalClientsScheduled() {
+			first = fmt.Sprintf("These are the first %d rows only, and total_rows counts only them. "+
+				"The hunt's own count, %d rows in all its result sets together, covers only the "+
+				"clients that have finished, so the full total isn't known yet.",
+				huntResultsCap, stats.GetTotalCollectedRows())
+		}
 		rest := " For the rest, page through get_hunt_flows and read each client with get_results."
 		if self.opts.Tiers[TierQuery] {
 			// hunt_results() has no such limit.
