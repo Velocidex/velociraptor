@@ -19,7 +19,7 @@ func (self BackupsPathManager) CustomBackup(
 func (self BackupsPathManager) BackupFile() api.FSPathSpec {
 	now := utils.GetTime().Now().UTC()
 	return BACKUPS_ROOT.AddChild("backup_" +
-		strings.Replace(now.Format(time.RFC3339), ":", "_", -1)).
+		strings.ReplaceAll(now.Format(time.RFC3339), ":", "_")).
 		SetType(api.PATH_TYPE_FILESTORE_DOWNLOAD_ZIP)
 }
 

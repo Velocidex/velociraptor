@@ -116,8 +116,12 @@ func (self _SplunkPlugin) Call(ctx context.Context,
 			arg.Threads = 1
 		}
 
-		if arg.ChunkSize == 0 {
+		if arg.ChunkSize <= 0 {
 			arg.ChunkSize = 1000
+		}
+
+		if arg.ChunkSize > 10000 {
+			arg.ChunkSize = 10000
 		}
 
 		if arg.WaitTime == 0 {

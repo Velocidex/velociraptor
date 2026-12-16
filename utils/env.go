@@ -23,6 +23,7 @@ func getenv(v string) string {
 	switch v {
 	case "$":
 		return "$"
+	default:
+		return os.Getenv(v)
 	}
-	return os.Getenv(v)
 }

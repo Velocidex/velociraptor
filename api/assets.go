@@ -36,6 +36,7 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	gui_assets "www.velocidex.com/golang/velociraptor/gui/velociraptor"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vutils "www.velocidex.com/golang/velociraptor/utils"
 )
 
@@ -78,6 +79,8 @@ func GetTemplateHandler(
 
 	return api_utils.HandlerFunc(nil,
 		func(w http.ResponseWriter, r *http.Request) {
+			defer utils.CheckForPanic("GetTemplateHandler")
+
 			userinfo := GetUserInfo(r.Context(), config_obj)
 
 			// This should never happen!

@@ -36,8 +36,8 @@ func doBanner() {
 
 	version := config.GetVersion()
 
-	logging.Prelog("<yellow>This is Velociraptor %v built on %v (%v)", version.Version,
-		version.BuildTime, version.Commit)
+	logging.Prelog("<yellow>This is %v %v built on %v (%v)",
+		version.Name, version.Version, version.BuildTime, version.Commit)
 
 	// Record some important environment variables to the log.
 	for _, e := range os.Environ() {

@@ -121,7 +121,8 @@ func (self *LogFunction) ShouldMessageBeSuppressed(
 		log_cache = &logCache{
 			lru: ttlcache.NewCache(),
 		}
-		log_cache.lru.SetTTL(time.Hour)
+
+		_ = log_cache.lru.SetTTL(time.Hour)
 		log_cache.lru.SetCacheSizeLimit(100)
 
 		err := vql_subsystem.GetRootScope(scope).AddDestructor(func() {

@@ -22,9 +22,8 @@ var (
 )
 
 func getTempFile(t *testing.T) string {
-	fd, err := tempfile.TempFile("")
+	fd, err := tempfile.TempFile("tmp")
 	assert.NoError(t, err)
-	defer os.Remove(fd.Name())
 	defer fd.Close()
 
 	return fd.Name()
@@ -212,6 +211,8 @@ func TestRingBuffer(t *testing.T) {
 // conditions based on the logged messages. After each error the file
 // should be reset to its original virgin state.
 func TestRingBufferCorruption(t *testing.T) {
+	PREPARE_FOR_TESTS = true
+
 	filename := getTempFile(t)
 	test_string := "Hello"
 
@@ -295,7 +296,7 @@ func TestRingBufferCorruption(t *testing.T) {
 	assert.Equal(t, len(lease), 0)
 
 	assert.Equal(t, checkLogMessage(hook,
-		"Possible corruption detected - item length is too large."), true)
+		"Possible corruption detected - item length is too large 1099494850580 MemoryError."), true)
 
 	assert.Equal(t, int64(FirstRecordOffset), ring_buffer.header.WritePointer)
 }

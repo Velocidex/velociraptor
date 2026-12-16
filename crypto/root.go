@@ -33,11 +33,11 @@ import (
 // Add Default roots: our own CA is a root because we always trust
 // it. Also add any additional roots specified in the config file.
 func AddDefaultCerts(
-	config_obj *config_proto.ClientConfig, CA_Pool *x509.CertPool) error {
+	config_obj *config_proto.ClientConfig, ca_pool *x509.CertPool) error {
 
 	if config_obj != nil && config_obj.CaCertificate != "" {
 		// Always trust ourselves anyway.
-		if !CA_Pool.AppendCertsFromPEM([]byte(config_obj.CaCertificate)) {
+		if !ca_pool.AppendCertsFromPEM([]byte(config_obj.CaCertificate)) {
 			return errors.New(
 				"Unable to parse Client.ca_certificate in the config file.")
 		}
@@ -47,7 +47,7 @@ func AddDefaultCerts(
 	if config_obj != nil &&
 		config_obj.Crypto != nil &&
 		config_obj.Crypto.RootCerts != "" {
-		if !CA_Pool.AppendCertsFromPEM([]byte(config_obj.Crypto.RootCerts)) {
+		if !ca_pool.AppendCertsFromPEM([]byte(config_obj.Crypto.RootCerts)) {
 			return errors.New(
 				"Unable to parse Crypto.root_certs in the config file.")
 		}
@@ -55,13 +55,13 @@ func AddDefaultCerts(
 	return nil
 }
 
-func AddPublicRoots(CA_Pool *x509.CertPool) error {
+func AddPublicRoots(ca_pool *x509.CertPool) error {
 	data, err := utils.GzipUncompress(FileCryptoCaCertificatesCrt)
 	if err != nil {
 		// Cant really happen normally!
 		panic(err)
 	}
-	if !CA_Pool.AppendCertsFromPEM(data) {
+	if !ca_pool.AppendCertsFromPEM(data) {
 		return errors.New("Unable to add public certs")
 	}
 	return nil

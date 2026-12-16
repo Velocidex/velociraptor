@@ -232,7 +232,8 @@ func (self *loggingConn) dump(direction string, p []byte) {
 	fmt.Fprintf(self.log_file, "\n==== wire %v %v (%d/%d bytes) ====\n",
 		direction, time.Now().Format(time.RFC3339Nano),
 		shown, len(p))
-	self.log_file.Write(p[:shown])
+
+	_, _ = self.log_file.Write(p[:shown])
 	// Payloads do not necessarily end with a newline so add one to
 	// keep the end marker on its own line. Parsers should treat the
 	// section contents as payload plus exactly one newline.

@@ -44,10 +44,14 @@ func (self ParseUnifiedPlugin) Call(
 
 		count := &utils.Counter{}
 
-		scope.AddDestructor(func() {
+		err = scope.AddDestructor(func() {
 			scope.Log("parse_unified_logs: Parsed %v events. Stats %#v",
 				count.Get(), ulogs.GetStats())
 		})
+		if err != nil {
+			scope.Log("parse_unified_logs: %s", err.Error())
+			return
+		}
 
 		provider, err := self.NewVeloFileProvider(ctx, scope, arg)
 		if err != nil {

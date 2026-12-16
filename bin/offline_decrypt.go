@@ -92,11 +92,14 @@ func doCollectorDecrypt() error {
 	}
 
 	pathspec := accessors.MustNewZipFilePath("/")
-	pathspec.SetPathSpec(
+	err = pathspec.SetPathSpec(
 		&accessors.PathSpec{
 			DelegatePath:     *collector_decrypt_input,
 			DelegateAccessor: "file",
 		})
+	if err != nil {
+		return err
+	}
 
 	password, err := collector.ExtractPassword(scope, accessor, pathspec)
 	if err != nil {

@@ -100,7 +100,7 @@ func getChildren(self *CategoryTreeNode) {
 
 			// Name of the next level.
 			name := h.Categories[path_len]
-			next_path := append(self.Path, name)
+			next_path := append(utils.CopySlice(self.Path), name)
 
 			// Add as a SubCategory.
 			// We already have it - skip it.

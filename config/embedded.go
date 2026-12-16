@@ -9,6 +9,7 @@ import (
 	"os"
 
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	constants "www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/yaml"
 )
@@ -27,7 +28,7 @@ func ExtractEmbeddedConfig(
 	// files. If there are embedded binaries they will not be read and
 	// will be ignored at this stage (they can be extracted with the
 	// 'me' accessor).
-	buf, err := utils.ReadAllWithLimit(fd, 100*1024*1024)
+	buf, err := utils.ReadAllWithLimit(fd, constants.MAX_MEMORY_HUGE)
 
 	// It is ok to have a short read here.
 	if err != nil && !errors.Is(err, utils.MemoryBufferExceeded) {
@@ -76,8 +77,8 @@ func decode_embedded_config(encoded_string []byte) (*config_proto.Config, error)
 	}
 
 	b := &bytes.Buffer{}
-	_, err = io.Copy(b, r)
-	if err != nil {
+	_, err = io.CopyN(b, r, constants.MAX_MEMORY_LARGE)
+	if err != nil && err != io.EOF {
 		return nil, fmt.Errorf("%w: %v", utils.EmbeddedConfigError, err)
 	}
 	r.Close()

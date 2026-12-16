@@ -25,7 +25,9 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/acls"
+	"www.velocidex.com/golang/velociraptor/constants"
 	utils "www.velocidex.com/golang/velociraptor/utils"
+	"www.velocidex.com/golang/velociraptor/utils/allocs"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -52,13 +54,13 @@ func (self _ParseFileWithRegex) _ParseFile(
 
 	accessor, err := accessors.GetAccessor(arg.Accessor, scope)
 	if err != nil {
-		scope.Log("error: %v", err)
+		scope.Log("parse_records_with_regex: %v", err)
 		return
 	}
 
 	file, err := accessor.OpenWithOSPath(filename)
 	if err != nil {
-		scope.Log("Unable to open file %s", filename)
+		scope.Log("parse_records_with_regex: Unable to open file %s: %v", filename, err)
 		return
 	}
 	defer file.Close()
@@ -68,7 +70,11 @@ func (self _ParseFileWithRegex) _ParseFile(
 	}
 
 	offset := 0
-	buffer := make([]byte, arg.BufferSize)
+	buffer, err := allocs.MakeByteSlice(arg.BufferSize, constants.MAX_MEMORY_MEDIUM)
+	if err != nil {
+		scope.Log("parse_records_with_regex: %v", err)
+		return
+	}
 
 next:
 	for {
@@ -150,7 +156,7 @@ func (self _ParseFileWithRegex) Call(
 	for _, regex := range arg.Regex {
 		r, err := regexp.Compile("(?i)" + regex)
 		if err != nil {
-			scope.Log("Unable to compile regex %s", regex)
+			scope.Log("parse_records_with_regex: Unable to compile regex %s: %v", regex, err)
 			close(output_chan)
 			return output_chan
 		}
@@ -211,7 +217,8 @@ func (self *_ParseStringWithRegexFunction) Call(ctx context.Context,
 	for _, regex := range arg.Regex {
 		r, err := regexp.Compile("(?i)" + regex)
 		if err != nil {
-			scope.Log("Unable to compile regex %s", regex)
+			scope.Log("parse_string_with_regex: Unable to compile regex %s: %v",
+				regex, err)
 			return vfilter.Null{}
 		}
 
@@ -283,7 +290,7 @@ func (self _RegexReplace) Call(
 	}
 	re, err := regexp.Compile("(?i)" + arg.Re)
 	if err != nil {
-		scope.Log("Unable to compile regex %s", arg.Re)
+		scope.Log("regex_replace: Unable to compile regex %s: %v", arg.Re, err)
 		return vfilter.Null{}
 	}
 
@@ -299,8 +306,8 @@ func (self _RegexReplace) Call(
 		if lambda == nil {
 			lambda, err = vfilter.ParseLambda(arg.ReplaceLambda)
 			if err != nil {
-				scope.Log("regex_replace: Unable to compile lambda %s",
-					arg.ReplaceLambda)
+				scope.Log("regex_replace: Unable to compile lambda %s: %v",
+					arg.ReplaceLambda, err)
 				return vfilter.Null{}
 			}
 			vql_subsystem.CacheSet(scope, cache_key, lambda)

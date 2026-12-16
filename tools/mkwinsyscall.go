@@ -66,6 +66,8 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 var (
@@ -898,7 +900,7 @@ func usage() {
 func main() {
 	flag.Usage = usage
 	flag.Parse()
-	if len(flag.Args()) <= 0 {
+	if len(flag.Args()) == 0 {
 		fmt.Fprintf(os.Stderr, "no files to parse provided\n")
 		usage()
 	}
@@ -925,7 +927,8 @@ func main() {
 	if *filename == "" {
 		_, err = os.Stdout.Write(data)
 	} else {
-		err = ioutil.WriteFile(*filename, data, 0644)
+		err = ioutil.WriteFile(*filename, data,
+			utils.DEFAULT_PERMISSION)
 	}
 	if err != nil {
 		log.Fatal(err)

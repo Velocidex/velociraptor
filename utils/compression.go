@@ -46,7 +46,8 @@ func GzipCompress(raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	writer.Write(raw)
+
+	_, err = writer.Write(raw)
 	writer.Close()
 
 	return buf.Bytes(), err
@@ -74,7 +75,7 @@ func UncompressWithLimit(
 	// Copy a bit more than we are supposed to so we can detect if we
 	// hit the limit.
 	n, err := CopyN(ctx, result, z, max_size+1)
-	if err != nil {
+	if err != nil && err != io.EOF {
 		return nil, errors.Wrap(err, 0)
 	}
 
