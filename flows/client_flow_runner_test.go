@@ -1581,6 +1581,9 @@ func (self *ServerTestSuite) TestCancellingAPartlyFailedFlow() {
 	flow_id, err := self.createArtifactCollection()
 	require.NoError(self.T(), err)
 
+	// If the flow still has some flows outstanding, then we mark it
+	// as cancelled because the cancellation applies to the other
+	// queries.
 	self.reportStats(flow_id, flows_proto.ArtifactCollectorContext_ERROR,
 		&crypto_proto.VeloStatus{Status: crypto_proto.VeloStatus_GENERIC_ERROR,
 			ErrorMessage: "Error generated", QueryId: 1},
@@ -1591,6 +1594,40 @@ func (self *ServerTestSuite) TestCancellingAPartlyFailedFlow() {
 		details.Context.State)
 	assert.Equal(self.T(), "Cancelled by username: Error generated",
 		details.Context.Status)
+
+	// Cancelling again does not modify the status
+	details = self.cancelAndCheck(flow_id)
+	assert.Equal(self.T(), flows_proto.ArtifactCollectorContext_ERROR,
+		details.Context.State)
+	assert.Equal(self.T(), "Cancelled by username: Error generated",
+		details.Context.Status)
+
+	// Clear any outstanding tasks for the client.
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	_, err = client_info_manager.GetClientTasks(self.Ctx, self.client_id)
+	assert.NoError(self.T(), err)
+
+	// Create a second flow but this time it is complete - all queries
+	// have a final result (ERROR and OK)
+	flow_id2, err := self.createArtifactCollection()
+	require.NoError(self.T(), err)
+
+	// If the flow is complete, then cancelling it has no effect -
+	// although a cancel message is still sent.
+	self.reportStats(self.client_id, flow_id2, flows_proto.ArtifactCollectorContext_ERROR,
+		&crypto_proto.VeloStatus{
+			Status:       crypto_proto.VeloStatus_GENERIC_ERROR,
+			ErrorMessage: "Error generated", QueryId: 1},
+		&crypto_proto.VeloStatus{
+			Status: crypto_proto.VeloStatus_OK, QueryId: 2})
+
+	// The original error is unchanged
+	details = self.cancelAndCheck(self.client_id, flow_id2)
+	assert.Equal(self.T(), flows_proto.ArtifactCollectorContext_ERROR,
+		details.Context.State)
+	assert.Equal(self.T(), "Error generated", details.Context.Status)
 }
 
 // Test an unknown flow. What happens when the server receives a
