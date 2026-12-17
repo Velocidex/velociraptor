@@ -3,11 +3,14 @@ description: |
   Extracts key-value session storage entries from Chrome, Brave, and
   Edge browsers.
 
-  Session storage allows a web site to store permanent data in the
-  user's browser. This artifact parses this data from the browser
-  cache. For each website the browser maintains a mapping between keys
-  and values. The data is stored per website and can vary in
-  structure.
+  Session storage allows a web site to store data in the user's
+  browser across page loads within a tab session. For each origin,
+  Chromium maps a `namespace-<GUID>-<URL>` record to an integer map ID
+  and stores key-value pairs under `map-<ID>-<Key>`. Enable
+  `IncludeHistorical` to recover best-effort closed tabs and
+  overwritten session maps from LevelDB tombstones and older
+  compaction levels (collapsing multiple historical versions of the
+  same map key to the latest recoverable value).
 
 parameters:
 - name: SessionGlobs
@@ -24,53 +27,176 @@ parameters:
     /Users/*/Library/Application Support/Microsoft Edge/*/Session Storage
 
 - name: Accessor
+  description: The accessor to use when reading Session Storage directories.
+- name: IncludeHistorical
+  type: bool
+  description: Recover deleted, superseded, and orphaned session entries in addition to active tabs.
+- name: MaxRecords
+  type: int
+  default: 200000
+  description: Maximum LevelDB records emitted per Session Storage directory (0 means unlimited; inactive records do not count when IncludeHistorical is false).
 - name: AlsoUpload
   type: bool
   description: If selected we also upload the Session Storage directory.
 
-implied_permissions:
-- FILESYSTEM_WRITE
-
 sources:
-- query: |
-    LET _ <= log(message="Glob %v", args= [SessionGlobs.Glob, ])
-    LET _GetMapping(Data, ID) = to_dict(item={
-      SELECT _key AS RawKey,
-             parse_string_with_regex(string=_key,
-                 regex='map-([^-]+)-(?P<Key>.+)').Key AS _key,
-             utf16(string=_value) AS _value
-      FROM items(item=Data)
-      WHERE RawKey =~ format(format="map-%v", args=ID)
+- precondition:
+    SELECT * FROM info() WHERE version(plugin="leveldb") >= 2
+
+  query: |
+    LET _ <= log(message="Glob %v", args=[SessionGlobs.Glob, ])
+
+    -- ORDER BY _Rank ascending lets to_dict() keep the highest-ranked record
+    -- when duplicate raw keys appear in Rows.
+    LET LatestByKey(Rows) = to_dict(item={
+      SELECT Key AS _key,
+             dict(Value=Value, Type=Type, Status=Status) AS _value,
+             _Rank
+      FROM Rows
+      ORDER BY _Rank
     })
 
-    LET DumpSessionStorate(Data) =
-         SELECT parse_string_with_regex(string=_key,
-                    regex='''namespace-(?P<GUID>[^-]+)-(?P<URL>.+)''') AS Parsed,
-                _value, _GetMapping(Data=Data, ID=_value) AS Mapping
-         FROM items(item=Data)
-         WHERE Parsed.URL
+    LET ParsedMaps(LatestDict) = SELECT _value,
+           parse_string_with_regex(
+             string=_key,
+             regex='(?s)^map-(?P<MapID>[0-9]+)-(?P<Key>.*)$') AS Parsed
+    FROM items(item=LatestDict)
+    WHERE _value.Type = "Value"
 
-    LET hits = SELECT OSPath, to_dict(item={
+    LET MapRows(LatestDict) = SELECT Parsed.MapID AS MapID,
+           Parsed.Key AS MapKey,
+           utf16(string=_value.Value) AS MapValue
+    FROM ParsedMaps(LatestDict=LatestDict)
+    WHERE Parsed.MapID
 
-       -- Load the whole thing into memory since we need to make
-       -- several passes on it.
-       SELECT Key AS _key, Value  AS _value FROM leveldb(
-             file=OSPath, accessor= Accessor)
-    }) AS Data
-    FROM glob(globs= SessionGlobs.Glob, accessor= Accessor)
+    LET GroupMapEntries(Rows) = SELECT MapID,
+           enumerate(items=dict(k=MapKey, v=MapValue)) AS Entries
+    FROM Rows
+    GROUP BY MapID
+
+    LET MapsByID(LatestDict) = to_dict(item={
+      SELECT MapID AS _key,
+             to_dict(item={
+               SELECT k AS _key,
+                      v AS _value
+               FROM Entries
+             }) AS _value
+      FROM GroupMapEntries(Rows=MapRows(LatestDict=LatestDict))
+    })
+
+    LET ActiveNsParsed(ActiveDict) = SELECT _value,
+           parse_string_with_regex(
+             string=_key,
+             regex='^namespace-(?P<GUID>[0-9A-Za-z_]{36})-(?P<URL>.+)$') AS Parsed
+    FROM items(item=ActiveDict)
+    WHERE _value.Type = "Value" AND _value.Value =~ "^[0-9]+$"
+
+    LET ActiveRows(OSPath, ActiveDict, ActiveMapsByID) = SELECT OSPath,
+           _value.Status AS Status,
+           Parsed.GUID AS GUID,
+           Parsed.URL AS URL,
+           get(item=ActiveMapsByID, field=_value.Value, default=dict()) AS Mapping,
+           format(format="0|%s|%s", args=[Parsed.GUID, Parsed.URL]) AS _SortKey
+    FROM ActiveNsParsed(ActiveDict=ActiveDict)
+    WHERE Parsed.URL
+
+    LET HistNsParsed(All) = SELECT Key,
+           Value,
+           Status,
+           parse_string_with_regex(
+             string=Key,
+             regex='^namespace-(?P<GUID>[0-9A-Za-z_]{36})-(?P<URL>.+)$') AS Parsed
+    FROM All
+    WHERE Type = "Value"
+      AND Status IN ("Deleted", "Superseded", "Orphaned")
+      AND Value =~ "^[0-9]+$"
+
+    LET BuildHistNsDict(All, ActiveDict) = to_dict(item={
+      SELECT format(format="%s|%s|%s|%s",
+                    args=[Status, Parsed.GUID, Value, Parsed.URL]) AS _key,
+             dict(Status=Status,
+                  GUID=Parsed.GUID,
+                  URL=Parsed.URL,
+                  MapID=Value) AS _value
+      FROM HistNsParsed(All=All)
+      WHERE Parsed.URL AND get(item=ActiveDict, field=Key).Value != Value
+    })
+
+    LET HistRows(OSPath, All, ActiveDict) = SELECT * FROM if(condition=IncludeHistorical, then={
+      SELECT * FROM foreach(row={
+        SELECT MapsByID(LatestDict=LatestByKey(Rows={
+                 SELECT * FROM All WHERE Type = "Value"
+               })) AS HistMapsByID,
+               BuildHistNsDict(All=All, ActiveDict=ActiveDict) AS HistNsDict
+        FROM scope()
+      }, query={
+        SELECT OSPath,
+               _value.Status AS Status,
+               _value.GUID AS GUID,
+               _value.URL AS URL,
+               get(item=HistMapsByID, field=_value.MapID, default=dict()) AS Mapping,
+               format(format="1|%s|%010d|%s|%s",
+                      args=[_value.Status, int(int=_value.MapID), _value.GUID, _value.URL]) AS _SortKey
+        FROM items(item=HistNsDict)
+      })
+    })
+
+    LET DumpStore(OSPath, All) = SELECT OSPath,
+           Status,
+           GUID,
+           URL,
+           Mapping
+    FROM foreach(row={
+      SELECT LatestByKey(Rows={
+               SELECT * FROM All WHERE Status IN ("Live", "Indeterminate")
+             }) AS ActiveDict
+      FROM scope()
+    }, query={
+      SELECT OSPath,
+             Status,
+             GUID,
+             URL,
+             Mapping,
+             _SortKey
+      FROM chain(
+        a=ActiveRows(
+          OSPath=OSPath,
+          ActiveDict=ActiveDict,
+          ActiveMapsByID=MapsByID(LatestDict=ActiveDict)),
+        b=HistRows(OSPath=OSPath, All=All, ActiveDict=ActiveDict))
+      ORDER BY _SortKey
+    })
+
+    -- Materialize once per store so active and historical passes do not rescan
+    -- the LevelDB directory. Rank places InManifest ahead of Sequence so
+    -- compacted base-level SSTable entries (Sequence=0) outrank orphan files.
+    LET hits = SELECT OSPath,
+           array(_={
+             SELECT Key,
+                    Value,
+                    Status,
+                    Type,
+                    format(format="%d|%d|%020d|%020d|%012d|%010d",
+                           args=[if(condition=SequenceValid, then=1, else=0),
+                                 if(condition=InManifest, then=1, else=0),
+                                 Sequence, FileNumber, Offset, BatchIndex]) AS _Rank
+             FROM leveldb(
+               file=OSPath,
+               accessor=Accessor,
+               active_only=if(condition=IncludeHistorical, then=FALSE, else=TRUE),
+               max_records=MaxRecords)
+           }) AS All
+    FROM glob(globs=SessionGlobs.Glob, accessor=Accessor)
 
     SELECT * FROM foreach(row={
-       SELECT OSPath, Data, if(condition=AlsoUpload, then={
-          SELECT upload(file=OSPath) AS Upload
-          FROM glob(globs="*", root=OSPath, accessor= Accessor)
-       }) AS Upload
-       FROM hits
-       WHERE log(message="Processing %v", args=OSPath)
-
+      SELECT OSPath,
+             All,
+             if(condition=AlsoUpload, then={
+               SELECT upload(file=OSPath, accessor=Accessor) AS Upload
+               FROM glob(globs="*", root=OSPath, accessor=Accessor)
+             }) AS Upload
+      FROM hits
+      WHERE log(message="Processing %v", args=OSPath)
     }, query={
-       SELECT OSPath,
-              Parsed.GUID AS GUID,
-              Parsed.URL AS URL,
-              Mapping
-       FROM DumpSessionStorate(Data=Data)
+      SELECT * FROM DumpStore(OSPath=OSPath, All=All)
     })

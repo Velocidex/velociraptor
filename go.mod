@@ -24,6 +24,7 @@ require (
 	github.com/Velocidex/go-ext4 v0.0.0-20250510085914-b0b955af0359
 	github.com/Velocidex/go-fat v0.0.0-20260301005230-08fb790838a9
 	github.com/Velocidex/go-journalctl v0.0.0-20261211072219-3862548fc487
+	github.com/Velocidex/go-leveldb v0.0.0-20261216015123-436151d8b59e
 	github.com/Velocidex/go-macos-unifiedlogs v0.0.0-20261014164346-8dc42d82b713
 	github.com/Velocidex/go-magic v0.0.0-20260915105357-ee314c304181
 	github.com/Velocidex/go-mscfb v0.0.0-20240618091452-31f4ccc54002
@@ -123,7 +124,6 @@ require (
 	github.com/shirou/gopsutil/v4 v4.25.1
 	github.com/sirupsen/logrus v1.9.4
 	github.com/stretchr/testify v1.12.1
-	github.com/syndtr/goleveldb v1.0.0
 	github.com/twmb/franz-go v1.22.3
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261119171311-b97f86806e8e
 	github.com/twmb/franz-go/pkg/kmsg v1.15.1

@@ -8,6 +8,7 @@ Query: SELECT * FROM Artifact.Generic.Applications.Chrome.SessionStorage(Accesso
 Output: [
  {
   "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Session Storage",
+  "Status": "Live",
   "GUID": "28bf6ff6_2c1e_41ce_9a1e_e3b35dabc4ae",
   "URL": "chrome://newtab/",
   "Mapping": {
@@ -17,6 +18,7 @@ Output: [
  },
  {
   "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Session Storage",
+  "Status": "Live",
   "GUID": "28bf6ff6_2c1e_41ce_9a1e_e3b35dabc4ae",
   "URL": "https://www.google.com/",
   "Mapping": {
@@ -26,6 +28,7 @@ Output: [
  },
  {
   "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Session Storage",
+  "Status": "Live",
   "GUID": "a9850af8_8732_412b_830e_5322de59b217",
   "URL": "chrome://newtab/",
   "Mapping": {
@@ -35,6 +38,7 @@ Output: [
  },
  {
   "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Session Storage",
+  "Status": "Live",
   "GUID": "a9850af8_8732_412b_830e_5322de59b217",
   "URL": "https://accounts.google.com/",
   "Mapping": {},
@@ -42,6 +46,7 @@ Output: [
  },
  {
   "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Session Storage",
+  "Status": "Live",
   "GUID": "a9850af8_8732_412b_830e_5322de59b217",
   "URL": "https://www.youtube.com/",
   "Mapping": {
@@ -53,6 +58,18 @@ Output: [
    "yt-remote-session-name": "{\"data\":\"Desktop\",\"creation\":1685515345110}"
   },
   "_Source": "Generic.Applications.Chrome.SessionStorage"
+ }
+]
+
+Query: SELECT Status, count() AS Sessions FROM Artifact.Generic.Applications.Chrome.SessionStorage( Accessor="ntfs", IncludeHistorical=TRUE) GROUP BY Status ORDER BY Status
+Output: [
+ {
+  "Status": "Deleted",
+  "Sessions": 179
+ },
+ {
+  "Status": "Live",
+  "Sessions": 5
  }
 ]
 
