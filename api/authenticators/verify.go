@@ -75,10 +75,12 @@ func authenticateUserHandle(
 				constants.GRPC_USER_CONTEXT,
 				utils.Quote(user_record.Name))
 
+			remote_addr := utils.RemoteAddr(r, config_obj.GUI.GetForwardedProxyHeader())
+
 			_ = users.SetUserStats(r.Context(), config_obj, username,
 				&api_proto.UserStats{
 					LastActiveTime: utils.GetTime().Now().Unix(),
-					LastIpAddress:  r.RemoteAddr,
+					LastIpAddress:  remote_addr,
 				})
 
 			// Need to call logging after auth so it can access
@@ -93,13 +95,15 @@ func reject_with_username(
 	w http.ResponseWriter, r *http.Request,
 	err error, username, login_url, provider, avatar string) {
 
+	remote_addr := utils.RemoteAddr(r, config_obj.GUI.GetForwardedProxyHeader())
+
 	// Log failed login to the audit log only if there is an actual
 	// user. First redirect will have username blank.
 	if username != "" {
 		err := services.LogAudit(r.Context(),
 			config_obj, username, "User rejected by GUI",
 			ordereddict.NewDict().
-				Set("remote", r.RemoteAddr).
+				Set("remote", remote_addr).
 				Set("method", r.Method).
 				Set("url", r.URL.String()).
 				Set("err", err.Error()))
@@ -107,7 +111,7 @@ func reject_with_username(
 			logger := logging.GetLogger(
 				config_obj, &logging.FrontendComponent)
 			logger.Error("LogAudit: User rejected by GUI %v %v",
-				username, r.RemoteAddr)
+				username, remote_addr)
 		}
 
 	}
