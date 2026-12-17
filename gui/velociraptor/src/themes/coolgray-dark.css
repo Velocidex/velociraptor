@@ -61,6 +61,7 @@
 
   --color-tab: var(--color-canvas-background);
   --color-tab-active: var(--color-tab);
+  --color-tab-non-active-background: var(--color-table-heading-background);
   --color-tab-active-border: var(--color-foreground);
   --color-tab-hover-border: var(--color-btn-default-border);
 
