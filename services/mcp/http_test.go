@@ -248,12 +248,12 @@ func TestHTTPRefusesBrowserRequests(t *testing.T) {
 
 func TestParseAllowedOrigins(t *testing.T) {
 	origins, err := ParseAllowedOrigins(
-		" https://App.Example.com:443/ , vscode-file://vscode-app,,http://h:8080")
+		" https://App.Example.com:443/ , vscode-file://vscode-app,,http://localhost:8080")
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{
 		"https://app.example.com":  true,
 		"vscode-file://vscode-app": true,
-		"http://h:8080":            true,
+		"http://localhost:8080":    true,
 	}, origins)
 
 	origins, err = ParseAllowedOrigins("")
@@ -264,6 +264,17 @@ func TestParseAllowedOrigins(t *testing.T) {
 	for _, wild := range []string{"*", "null", "NULL"} {
 		_, err := ParseAllowedOrigins(wild)
 		assert.ErrorContains(t, err, "any page", wild)
+	}
+	// Plain HTTP only from this machine.
+	for _, local := range []string{"http://localhost", "http://127.0.0.1:3000",
+		"http://[::1]:3000", "HTTP://LOCALHOST:80"} {
+		_, err := ParseAllowedOrigins(local)
+		assert.NoError(t, err, local)
+	}
+	for _, remote := range []string{"http://app.example.com", "http://10.0.0.5:8080",
+		"http://localhost.example.com"} {
+		_, err := ParseAllowedOrigins(remote)
+		assert.ErrorContains(t, err, "plain HTTP", remote)
 	}
 	for _, bad := range []string{"app.example.com",
 		"https://a.example.com/path", "https://a.example.com?x=1",

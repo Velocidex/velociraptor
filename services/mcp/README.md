@@ -333,7 +333,8 @@ claude mcp add --transport http velociraptor \
   (and TLS).
 * **A client in a browser or webview** sends an `Origin` header. List
   its origin with `--allowed_origins https://app.example.com` (exact
-  origins, comma separated; `*` and `null` are refused). Requests from
+  origins, comma separated; `*`, `null`, and `http://` other than
+  `localhost` are refused). Requests from
   a listed origin get CORS headers so the browser lets the client read
   the replies, and they still need the token.
 * **Sessions** that see no request for `--session_timeout` are closed;

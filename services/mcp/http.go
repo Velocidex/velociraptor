@@ -125,6 +125,18 @@ func normalizeOrigin(item string) (string, error) {
 		(scheme == "http" && strings.HasSuffix(host, ":80")) {
 		host = host[:strings.LastIndex(host, ":")]
 	}
+	// Anyone on the network path can change a page served over plain
+	// HTTP from another machine, and so whatever it does with the
+	// token: only a page on this machine may use http.
+	if scheme == "http" {
+		name := u.Hostname()
+		ip := net.ParseIP(name)
+		if !strings.EqualFold(name, "localhost") && (ip == nil || !ip.IsLoopback()) {
+			return "", fmt.Errorf("--allowed_origins: %q is served over plain "+
+				"HTTP, which anyone on the network can change; use https, or "+
+				"http only for localhost", item)
+		}
+	}
 	return scheme + "://" + host, nil
 }
 
