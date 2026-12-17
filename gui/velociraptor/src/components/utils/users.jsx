@@ -7,6 +7,7 @@ import PropTypes from 'prop-types';
 import api from '../core/api-service.jsx';
 import {CancelToken} from 'axios';
 import Select from 'react-select';
+import CreatableSelect from 'react-select/creatable';
 import T from '../i8n/i8n.jsx';
 
 // FIXME - get the current username.
@@ -17,6 +18,7 @@ export default class UserForm extends React.Component {
         value: PropTypes.array,
         onChange: PropTypes.func,
         includeSuperuser: PropTypes.bool,
+        allowFreeText: PropTypes.bool,
     };
 
     componentDidMount = () => {
@@ -72,8 +74,11 @@ export default class UserForm extends React.Component {
         let default_value = _.map(this.props.value, x=>{
             return {value: x, label: x};});
 
+        const SelectComponent = this.props.allowFreeText ?
+              CreatableSelect : Select;
+
         return (
-            <Select
+            <SelectComponent
               isMulti
               isClearable
               value={default_value}
