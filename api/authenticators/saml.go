@@ -138,9 +138,9 @@ func (self *SamlAuthenticator) AuthenticateUserHandler(
 				return
 			}
 
+			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
 			username := sa.GetAttributes().Get(self.user_attribute)
-
-			user_record, err := self.MaybeCreateUser(r.Context(), username, r.RemoteAddr)
+			user_record, err := self.MaybeCreateUser(r.Context(), username, remote_addr)
 			if err != nil {
 				err := services.LogAudit(r.Context(),
 					self.config_obj, username, "Authorization Failed",
@@ -148,11 +148,11 @@ func (self *SamlAuthenticator) AuthenticateUserHandler(
 						Set("error", err).
 						Set("username", username).
 						Set("roles", self.user_roles).
-						Set("remote", r.RemoteAddr))
+						Set("remote", remote_addr))
 				if err != nil {
 					logger := logging.GetLogger(self.config_obj, &logging.GUIComponent)
 					logger.Error("<red>Authorization failed</> %v %v %v",
-						username, err, r.RemoteAddr)
+						username, err, remote_addr)
 				}
 
 				http.Error(w,
@@ -167,11 +167,11 @@ func (self *SamlAuthenticator) AuthenticateUserHandler(
 					ordereddict.NewDict().
 						Set("username", username).
 						Set("roles", self.user_roles).
-						Set("remote", r.RemoteAddr))
+						Set("remote", remote_addr))
 				if err != nil {
 					logger := logging.GetLogger(self.config_obj, &logging.GUIComponent)
 					logger.Error("<red>Role Assignment Failed</> %v %v",
-						username, r.RemoteAddr)
+						username, remote_addr)
 				}
 
 				http.Error(w,
@@ -188,12 +188,12 @@ func (self *SamlAuthenticator) AuthenticateUserHandler(
 					ordereddict.NewDict().
 						Set("username", username).
 						Set("roles", self.user_roles).
-						Set("remote", r.RemoteAddr).
+						Set("remote", remote_addr).
 						Set("status", http.StatusUnauthorized))
 				if err != nil {
 					logger := logging.GetLogger(self.config_obj, &logging.GUIComponent)
 					logger.Error("<red>no saml_user_roles set</> %v %v",
-						username, r.RemoteAddr)
+						username, remote_addr)
 				}
 
 				http.Error(w,

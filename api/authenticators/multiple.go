@@ -11,6 +11,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/gui/velociraptor"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 type MultiAuthenticator struct {
@@ -41,18 +42,20 @@ func (self *MultiAuthenticator) AddLogoff(mux *api_utils.ServeMux) error {
 func (self *MultiAuthenticator) reject_with_username(
 	w http.ResponseWriter, r *http.Request, err error, username string) {
 
+	remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
+
 	// Log into the audit log.
 	if username != "" {
 		err := services.LogAudit(r.Context(),
 			self.config_obj, username, "User rejected by GUI",
 			ordereddict.NewDict().
-				Set("remote", r.RemoteAddr).
+				Set("remote", remote_addr).
 				Set("method", r.Method).
 				Set("err", err.Error()))
 		if err != nil {
 			logger := logging.GetLogger(self.config_obj, &logging.FrontendComponent)
 			logger.Error("<red>MultiAuthenticator</> reject_with_username %v %v",
-				username, r.RemoteAddr)
+				username, remote_addr)
 		}
 	}
 

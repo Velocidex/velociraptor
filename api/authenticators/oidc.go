@@ -195,16 +195,18 @@ func (self *OidcAuthenticator) oauthOidcCallback(
 				return
 			}
 
+			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
+
 			// Log a successful login.
 			err = services.LogAudit(r.Context(),
 				self.config_obj, claims.Username, "Login",
 				ordereddict.NewDict().
-					Set("remote", r.RemoteAddr).
+					Set("remote", remote_addr).
 					Set("authenticator", self.authenticator.Type).
 					Set("url", r.URL.Path))
 			if err != nil {
 				self.Error("getSignedJWTTokenCookie LogAudit: Login %v %v",
-					claims.Username, r.RemoteAddr)
+					claims.Username, remote_addr)
 			}
 
 			self.Debug("oauthOidcCallback: Success! Setting cookie %#v", cookie)
