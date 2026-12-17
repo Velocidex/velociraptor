@@ -65,17 +65,19 @@ var ValueModifiers = map[string]ValueModifier{
 
 // The default modifier will return true if any of its values matches
 // any of the expected set.
-type defaultModifier struct{}
+type defaultModifier struct {
+	cased bool
+}
 
 func (self defaultModifier) Matches(
 	ctx context.Context, scope types.Scope,
 	actual, expected any) (bool, error) {
 
 	// String values may have wildcards and are compared case
-	// insensitively.
+	// insensitively unless the cased modifier is present.
 	expected_str, ok := expected.(string)
 	if ok {
-		return matchString(actual, expected_str, matchExact), nil
+		return matchString(actual, expected_str, matchExact, self.cased), nil
 	}
 
 	// Delegate actual comparisons to the scope.
@@ -90,9 +92,11 @@ func (self defaultModifier) Matches(
 	return coerceString(actual) == coerceString(expected), nil
 }
 
-type contains struct{}
+type contains struct {
+	cased bool
+}
 
-func (contains) Matches(
+func (self contains) Matches(
 	ctx context.Context, scope types.Scope,
 	actual, expected any) (bool, error) {
 
@@ -110,26 +114,33 @@ func (contains) Matches(
 		}
 	}
 
-	// The Sigma spec defines that by default comparisons are case-insensitive
-	return matchString(actual, coerceString(expected), matchContains), nil
+	// The Sigma spec defines that by default comparisons are
+	// case-insensitive unless the cased modifier is present.
+	return matchString(actual, coerceString(expected), matchContains, self.cased), nil
 }
 
-type endswith struct{}
-
-func (endswith) Matches(
-	ctx context.Context, scope types.Scope,
-	actual, expected any) (bool, error) {
-	// The Sigma spec defines that by default comparisons are case-insensitive
-	return matchString(actual, coerceString(expected), matchEndsWith), nil
+type endswith struct {
+	cased bool
 }
 
-type startswith struct{}
-
-func (startswith) Matches(
+func (self endswith) Matches(
 	ctx context.Context, scope types.Scope,
 	actual, expected any) (bool, error) {
-	// The Sigma spec defines that by default comparisons are case-insensitive
-	return matchString(actual, coerceString(expected), matchStartsWith), nil
+	// The Sigma spec defines that by default comparisons are
+	// case-insensitive unless the cased modifier is present.
+	return matchString(actual, coerceString(expected), matchEndsWith, self.cased), nil
+}
+
+type startswith struct {
+	cased bool
+}
+
+func (self startswith) Matches(
+	ctx context.Context, scope types.Scope,
+	actual, expected any) (bool, error) {
+	// The Sigma spec defines that by default comparisons are
+	// case-insensitive unless the cased modifier is present.
+	return matchString(actual, coerceString(expected), matchStartsWith, self.cased), nil
 }
 
 // windashRegex finds the characters that windash expands, the same
@@ -306,11 +317,15 @@ const FieldRef = "fieldref"
 // treat the values as literals, as they come from an event and not
 // from the rule.
 var fieldRefStringModifiers = map[string]bool{
-	"contains": true, "startswith": true, "endswith": true, "all": true,
+	"contains": true, "startswith": true, "endswith": true, "all": true, "cased": true,
 }
 
 var fieldRefNumericModifiers = map[string]bool{
 	"gt": true, "gte": true, "lt": true, "lte": true,
+}
+
+var casedIncompatibleModifiers = map[string]bool{
+	"re": true, "cidr": true, "gt": true, "gte": true, "lt": true, "lte": true, "vql": true,
 }
 
 // ResolveFieldRef checks the modifiers that go with fieldref and
@@ -320,9 +335,12 @@ var fieldRefNumericModifiers = map[string]bool{
 // event.
 func ResolveFieldRef(modifiers []string) (func(value any) any, error) {
 	numeric := false
+	has_cased := false
 	for _, m := range modifiers {
 		switch {
 		case m == FieldRef:
+		case m == "cased":
+			has_cased = true
 		case fieldRefNumericModifiers[m]:
 			numeric = true
 		case fieldRefStringModifiers[m]:
@@ -330,6 +348,11 @@ func ResolveFieldRef(modifiers []string) (func(value any) any, error) {
 			return nil, fmt.Errorf(
 				"modifier %s can not be combined with fieldref", m)
 		}
+	}
+
+	if numeric && has_cased {
+		return nil, fmt.Errorf(
+			"modifier cased can not be combined with numeric comparison")
 	}
 
 	if numeric {
@@ -345,27 +368,56 @@ func ResolveFieldRef(modifiers []string) (func(value any) any, error) {
 	}, nil
 }
 
+func resolveValueModifier(name string, cased bool) (ValueModifier, bool) {
+	if cased {
+		switch name {
+		case "endswith":
+			return AnyComparator{endswith{cased: true}}, true
+		case "endswith_all":
+			return AllComparator{endswith{cased: true}}, true
+		case "startswith":
+			return AnyComparator{startswith{cased: true}}, true
+		case "startswith_all":
+			return AllComparator{startswith{cased: true}}, true
+		case "contains":
+			return AnyComparator{contains{cased: true}}, true
+		case "contains_all":
+			return AllComparator{contains{cased: true}}, true
+		case "all":
+			return AllComparator{defaultModifier{cased: true}}, true
+		}
+	}
+	modifier, pres := ValueModifiers[name]
+	return modifier, pres
+}
+
 func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
-	// windash changes the expected value of the comparator, so it
-	// is applied to the comparator wherever it appears in the list.
+	// windash and cased change how the comparator matches, so they
+	// apply regardless of where they appear in the modifier list.
 	use_windash := false
-	without_windash := make([]string, 0, len(modifiers))
+	use_cased := false
+	filtered := make([]string, 0, len(modifiers))
 	for _, m := range modifiers {
-		if m == "windash" {
+		switch m {
+		case "windash":
 			use_windash = true
 			continue
-		}
-
-		// Handled by the evaluator, see FieldRef.
-		if m == FieldRef {
+		case "cased":
+			use_cased = true
+			continue
+		case FieldRef:
+			// Handled by the evaluator, see FieldRef.
 			continue
 		}
-		without_windash = append(without_windash, m)
+		filtered = append(filtered, m)
 	}
-	modifiers = without_windash
+	modifiers = filtered
 
 	for i := 0; i < len(modifiers); i++ {
 		modifier_name := modifiers[i]
+		if use_cased && casedIncompatibleModifiers[modifier_name] {
+			return nil, fmt.Errorf("modifier %s can not be combined with cased", modifier_name)
+		}
 
 		// "all" is not a real modifier it just influences some
 		// previous modifiers. Detect "contains" followed by all and
@@ -407,8 +459,7 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 			}
 		}
 
-		// Special casing for all
-		modifier, pres := ValueModifiers[modifier_name]
+		modifier, pres := resolveValueModifier(modifier_name, use_cased)
 		if !pres {
 			return nil, fmt.Errorf("unknown modifier %s", modifier_name)
 		}
@@ -417,7 +468,7 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 
 	// If no modifiers are specified we use the default one.
 	if len(res) == 0 {
-		res = append(res, AnyComparator{defaultModifier{}})
+		res = append(res, AnyComparator{defaultModifier{cased: use_cased}})
 	}
 
 	if use_windash {
