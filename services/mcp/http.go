@@ -367,6 +367,9 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 		r.Header.Set(remoteAddrHeader, r.RemoteAddr)
 		rec := &statusRecorder{ResponseWriter: w}
 		origin := strings.ToLower(r.Header.Get("Origin"))
+		if origin == "" && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
+			origin = sameOriginAs(r.Host, allowed_origins)
+		}
 		allowed := origin != "" && allowed_origins[origin]
 		switch {
 		case fromBrowser(r) && !allowed:
@@ -392,6 +395,26 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 			rejected.log(r, rec.status)
 		}
 	})
+}
+
+// sameOriginAs finds the allowed origin a same-origin request came
+// from. Browsers leave Origin off same-origin GETs, such as a client's
+// event stream, but the page's origin is then the host it reached: a
+// client page served from the MCP's own address, behind one reverse
+// proxy. The scheme is not compared, as TLS may end at that proxy. A
+// DNS-rebinding page is same-origin too, but its Host is the
+// attacker's name, which is not on the list.
+func sameOriginAs(host string, allowed_origins map[string]bool) string {
+	host = strings.ToLower(host)
+	for origin := range allowed_origins {
+		scheme, origin_host, _ := strings.Cut(origin, "://")
+		if origin_host == host ||
+			(scheme == "https" && origin_host+":443" == host) ||
+			(scheme == "http" && origin_host+":80" == host) {
+			return origin
+		}
+	}
+	return ""
 }
 
 // setCORSHeaders lets a page from an allowed origin read the reply,

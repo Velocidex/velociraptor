@@ -386,6 +386,45 @@ func TestHTTPAllowedOrigin(t *testing.T) {
 	assert.Equal(t, http.StatusOK, res.StatusCode)
 	assert.Empty(t, res.Header.Get("Access-Control-Allow-Origin"))
 
+	// Browsers leave Origin off a same-origin GET, such as a client's
+	// event stream, when the page is served from the MCP's own address.
+	// Its Host decides, so a DNS-rebinding page's Host doesn't pass.
+	// A session started from the page, then its event stream.
+	init, err := http.NewRequest("POST", url, strings.NewReader(
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":`+
+			`{"protocolVersion":"2025-06-18","capabilities":{},`+
+			`"clientInfo":{"name":"page","version":"1"}}}`))
+	require.NoError(t, err)
+	init.Header.Set("Content-Type", "application/json")
+	init.Header.Set("Accept", "application/json, text/event-stream")
+	init.Header.Set("Origin", app)
+	init.Header.Set("Authorization", "Bearer "+testToken)
+	res, err = http.DefaultClient.Do(init)
+	require.NoError(t, err)
+	_ = res.Body.Close()
+	session_id := res.Header.Get("Mcp-Session-Id")
+	require.NotEmpty(t, session_id)
+
+	same_origin := func(host string) int {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+		require.NoError(t, err)
+		req.Host = host
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		req.Header.Set("Accept", "text/event-stream")
+		req.Header.Set("Mcp-Session-Id", session_id)
+		req.Header.Set("Mcp-Protocol-Version", "2025-06-18")
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	assert.Equal(t, http.StatusOK, same_origin("app.example.com"))
+	assert.Equal(t, http.StatusForbidden, same_origin("evil.example.com"))
+	assert.Equal(t, http.StatusForbidden, same_origin("app.example.com:8443"))
+
 	// A whole session from the allowed origin works.
 	session, err := connectHTTP(t, url, testToken,
 		map[string]string{"Origin": app, "Sec-Fetch-Site": "cross-site"}, nil)
