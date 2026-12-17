@@ -3,7 +3,16 @@ description: |
   Extracts records from systemd journal files for forensic analysis.
 
   Systemd uses a binary log format to store logs. This parses the
-  binary journal logs. 
+  binary journal logs.
+
+  To collect only some entries, list the field values they must have in
+  `Matches`, for example `_EXE` and `/usr/bin/gpasswd` or
+  `_SYSTEMD_UNIT` and `ssh.service`. As with
+  `journalctl _SYSTEMD_UNIT=ssh.service`, values of the same field are
+  alternatives, and values of different fields must all match. Matching
+  entries are looked up in the journal's own index rather than parsing
+  every entry, so this is much faster than filtering the results. A
+  time range (`DateAfter`, `DateBefore`) uses the index too.
 
 parameters:
 - name: JournalGlob
@@ -12,7 +21,9 @@ parameters:
   default: /{run,var}/log/journal/*/*.journal{,~}
 - name: IdentifierRegex
   type: regex
-  description: "Regex of event source e.g sshd or kernel"
+  description: |
+    Regex of event source e.g. sshd or kernel. Use `Matches` with
+    `SYSLOG_IDENTIFIER,sshd` for much more efficient filtering.
 - name: IocRegex
   type: regex
   description: "IOC regex in event data"
@@ -22,6 +33,11 @@ parameters:
 - name: DateBefore
   type: timestamp
   description: "search for events before this date. YYYY-MM-DDTmm:hh:ssZ"
+- name: Matches
+  type: csv
+  description: Only collect entries with these field values (like journalctl FIELD=value).
+  default: |
+    Field,Value
 - name: AlsoUpload
   type: bool
   description: If set we also upload the raw files.
@@ -48,6 +64,9 @@ sources:
        })
 
 - query: |
+     LET MatchList <= SELECT format(format='%v=%v', args=(Field, Value)) AS Match
+       FROM Matches
+
      LET standard = SELECT *
        FROM foreach(row={
          SELECT OSPath
@@ -57,7 +76,8 @@ sources:
          SELECT *
          FROM parse_journald(filename=OSPath,
                              start_time=DateAfter,
-                             end_time=DateBefore)
+                             end_time=DateBefore,
+                             matches=MatchList.Match)
        })
 
      LET identifier_only = SELECT *
@@ -69,7 +89,8 @@ sources:
          SELECT *
          FROM parse_journald(filename=OSPath,
                              start_time=DateAfter,
-                             end_time=DateBefore)
+                             end_time=DateBefore,
+                             matches=MatchList.Match)
          WHERE EventData.SYSLOG_IDENTIFIER =~ IdentifierRegex
        })
 
@@ -82,7 +103,8 @@ sources:
          SELECT *
          FROM parse_journald(filename=OSPath,
                              start_time=DateAfter,
-                             end_time=DateBefore)
+                             end_time=DateBefore,
+                             matches=MatchList.Match)
          WHERE EventData.SYSLOG_IDENTIFIER =~ IdentifierRegex
           AND format(format='%s_%s_%s',
                      args=[EventData, System._CMDLINE, System._EXE]) =~
@@ -98,7 +120,8 @@ sources:
          SELECT *
          FROM parse_journald(filename=OSPath,
                              start_time=DateAfter,
-                             end_time=DateBefore)
+                             end_time=DateBefore,
+                             matches=MatchList.Match)
          WHERE format(format='%s_%s_%s',
                       args=[EventData, System._CMDLINE,
                         System._EXE]) =~ IocRegex

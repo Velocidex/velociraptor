@@ -38,8 +38,41 @@ Queries:
      DateBefore='2024-07-19T07:52:48.259133Z',
      JournalGlob='/compact.journal')
 
+# Collect one unit in a time window via the Matches parameter.
+- SELECT System.Seq, System._SYSTEMD_UNIT
+   FROM Artifact.Linux.Forensics.Journal(
+     Matches='Field,Value\n_SYSTEMD_UNIT,user@1000.service\n',
+     DateAfter='2024-07-19T07:52:30.5Z',
+     DateBefore='2024-07-19T07:52:30.51Z',
+     JournalGlob='/compact.journal')
+
 # Test native parsing with the parse_journald() plugin
 - SELECT * FROM parse_journald(filename='/system.journal') LIMIT 2
 - SELECT * FROM parse_journald(filename='/compact.journal') LIMIT 2
 - SELECT * FROM parse_journald(filename='/2004.journal') WHERE System.Seq = 3
 - SELECT * FROM parse_journald(filename='/2404.journal') WHERE System.Seq = 3
+
+# Index lookups with matches (keyed hash, compact file): one unit in a
+# time window.
+- SELECT System.Seq, System.Timestamp, EventData.SYSLOG_IDENTIFIER
+  FROM parse_journald(filename='/compact.journal',
+                      matches='_SYSTEMD_UNIT=user@1000.service',
+                      start_time='2024-07-19T07:52:30.5Z',
+                      end_time='2024-07-19T07:52:30.51Z')
+
+# Matches on the same field are ORed, on different fields ANDed.
+- SELECT EventData.SYSLOG_IDENTIFIER AS Identifier,
+         EventData.PRIORITY AS Priority, count() AS Count
+  FROM parse_journald(filename='/compact.journal',
+                      matches=['SYSLOG_IDENTIFIER=systemd',
+                               'PRIORITY=3', 'PRIORITY=4'])
+  GROUP BY Identifier, Priority
+
+# Unkeyed (Jenkins) hash in a non-compact file.
+- SELECT System.Seq, System._COMM
+  FROM parse_journald(filename='/2004.journal',
+                      matches='SYSLOG_IDENTIFIER=mytag')
+
+# A value that does not occur gives no rows.
+- SELECT * FROM parse_journald(filename='/compact.journal',
+                               matches='_SYSTEMD_UNIT=no-such.service')
