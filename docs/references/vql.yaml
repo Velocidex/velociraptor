@@ -6710,20 +6710,39 @@
   - windows_386_cgo
   - windows_amd64_cgo
 - name: leveldb
-  description: Enumerate all items in a level db database
+  description: Parse records from a LevelDB store directory or single table/WAL file. Emits Live, Deleted, Superseded, Orphaned, Indeterminate, or Unclassified records; set active_only=TRUE (Live and Indeterminate) or filter with WHERE Status = Live for active entries.
   type: Plugin
+  version: 2
   args:
   - name: file
     type: accessors.OSPath
-    description: The path to the leveldb file.
+    description: The path to the LevelDB store directory or single table/WAL file.
+    required: true
   - name: accessor
     type: string
     description: The accessor to use.
+  - name: active_only
+    type: bool
+    description: Emit only active records (Status Live or Indeterminate) before applying
+      max_records.
+  - name: raw
+    type: bool
+    description: Emit physical records in a single pass without MANIFEST or sequence
+      reconciliation.
+  - name: skip_orphans
+    type: bool
+    description: Skip unreferenced .ldb/.sst/.log files not listed in the active MANIFEST.
+  - name: skip_checksums
+    type: bool
+    description: Skip CRC32C verification on WAL frames and SSTable blocks.
+  - name: max_records
+    type: uint64
+    description: Maximum number of records to emit (0 means unlimited).
   category: parsers
   metadata:
     File: vql/parsers/leveldb.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.LevelDBPlugin.Info
-    Line: "81"
+    Line: "171"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo

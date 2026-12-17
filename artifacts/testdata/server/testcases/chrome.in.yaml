@@ -28,3 +28,9 @@ Queries:
 - LET _ <= remap(config=X, clear=TRUE)
 
 - SELECT * FROM Artifact.Generic.Applications.Chrome.SessionStorage(Accessor="ntfs")
+
+- SELECT Status, count() AS Sessions
+  FROM Artifact.Generic.Applications.Chrome.SessionStorage(
+    Accessor="ntfs", IncludeHistorical=TRUE)
+  GROUP BY Status
+  ORDER BY Status

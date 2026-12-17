@@ -30,3 +30,5 @@ windash
 
 startswith
 endswith
+tombstoned
+extensionless
