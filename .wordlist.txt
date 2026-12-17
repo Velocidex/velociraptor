@@ -30,3 +30,6 @@ windash
 
 startswith
 endswith
+sandboxed
+streamable
+webview
