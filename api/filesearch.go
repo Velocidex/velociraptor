@@ -100,7 +100,7 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 		// allocate it from heap.
 		buffer_size := offset - base_offset
 		buf, err = allocs.MakeByteSlice(int(buffer_size), BUFSIZE)
-		if err != nil {
+		if err != nil || buffer_size == 0 {
 			// Buffer is large enough so we can use the pool.
 			buf = pool.Get().([]byte)
 			defer pool.Put(buf)
