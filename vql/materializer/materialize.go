@@ -129,11 +129,12 @@ func (self *TempFileMatrializer) Eval(
 		defer close(output_chan)
 
 		self.mu.Lock()
-		defer self.mu.Unlock()
+		filename := self.filename
+		self.mu.Unlock()
 
-		fd, err := os.Open(self.filename)
+		fd, err := os.Open(filename)
 		if err != nil {
-			scope.Log("Unable to open file %s: %v", self.filename, err)
+			scope.Log("Unable to open file %s: %v", filename, err)
 			return
 		}
 		defer fd.Close()
