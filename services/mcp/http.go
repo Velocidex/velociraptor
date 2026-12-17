@@ -46,6 +46,9 @@ const HTTPPath = "/mcp"
 // gives 64 characters.
 const minTokenLength = 32
 
+// maxTokenFileBytes bounds what is read from --token_file.
+const maxTokenFileBytes = 4096
+
 // remoteAddrHeader carries the caller's address from the HTTP layer
 // to the tool calls' log line. It is always overwritten with the
 // connection's address, so a client cannot set it.
@@ -92,9 +95,13 @@ func ReadTokenFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("token file %s can be read by other users "+
 			"(mode %v); run chmod 600 %s", path, info.Mode().Perm(), path)
 	}
-	data, err := io.ReadAll(io.LimitReader(fd, 4096))
+	data, err := io.ReadAll(io.LimitReader(fd, maxTokenFileBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(data) > maxTokenFileBytes {
+		return nil, fmt.Errorf("token file %s is larger than %d bytes; it "+
+			"should hold only the token", path, maxTokenFileBytes)
 	}
 	token := strings.TrimSpace(string(data))
 	if len(token) < minTokenLength {

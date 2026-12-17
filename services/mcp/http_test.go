@@ -359,6 +359,13 @@ func TestReadTokenFile(t *testing.T) {
 		assert.ErrorContains(t, err, "chmod 600")
 	}
 
+	// WriteFile keeps an existing file's mode: make it private again.
+	require.NoError(t, os.Chmod(path, 0600))
+	require.NoError(t, os.WriteFile(path,
+		[]byte(strings.Repeat("a", maxTokenFileBytes+1)), 0600))
+	_, err = ReadTokenFile(path)
+	assert.ErrorContains(t, err, "larger than")
+
 	_, err = ReadTokenFile(filepath.Join(dir, "missing"))
 	assert.Error(t, err)
 }
