@@ -378,8 +378,8 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 			setCORSHeaders(rec.Header(), origin)
 			h := rec.Header()
 			h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
-			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, "+
-				"Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID")
+			h.Set("Access-Control-Allow-Headers", preflightHeaders(r))
+			h.Add("Vary", "Access-Control-Request-Headers")
 			h.Set("Access-Control-Max-Age", "600")
 			rec.WriteHeader(http.StatusNoContent)
 		default:
@@ -401,6 +401,38 @@ func setCORSHeaders(h http.Header, origin string) {
 	h.Set("Access-Control-Allow-Origin", origin)
 	h.Add("Vary", "Origin")
 	h.Set("Access-Control-Expose-Headers", "Mcp-Session-Id, WWW-Authenticate")
+}
+
+// corsBaseHeaders are the request headers a page may always send.
+const corsBaseHeaders = "Authorization, Content-Type, Accept, Mcp-Session-Id, " +
+	"Mcp-Protocol-Version, Last-Event-ID, Mcp-Method, Mcp-Name"
+
+// preflightHeaders answers a preflight with the request headers the
+// browser asked for. Newer protocol versions send headers named after
+// the call (Mcp-Method, Mcp-Name, Mcp-Param-<argument>), so no fixed
+// list covers them. Allowing a header grants nothing: every request
+// still needs the token. Anything but plain header names gets the
+// base list.
+func preflightHeaders(r *http.Request) string {
+	asked := strings.Join(r.Header.Values("Access-Control-Request-Headers"), ",")
+	names := []string{}
+	for _, name := range strings.Split(asked, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if len(name) > 128 || strings.IndexFunc(name, func(c rune) bool {
+			return !(c == '-' || c >= '0' && c <= '9' ||
+				c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z')
+		}) >= 0 {
+			return corsBaseHeaders
+		}
+		names = append(names, name)
+	}
+	if len(names) == 0 || len(names) > 64 {
+		return corsBaseHeaders
+	}
+	return corsBaseHeaders + ", " + strings.Join(names, ", ")
 }
 
 // rejectLog logs refused requests, but at most rejectLogMax a

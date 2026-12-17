@@ -331,6 +331,27 @@ func TestHTTPAllowedOrigin(t *testing.T) {
 	assert.Contains(t, res.Header.Get("Access-Control-Allow-Methods"), "POST")
 	assert.Empty(t, res.Header.Get("Access-Control-Allow-Credentials"))
 
+	// Newer protocol versions send headers named after the call; the
+	// preflight allows the ones the browser asks for.
+	res = do("OPTIONS", app, "", map[string]string{
+		"Access-Control-Request-Method": "POST",
+		"Access-Control-Request-Headers": "authorization,content-type,mcp-method," +
+			"mcp-name,mcp-protocol-version,mcp-param-client-id"})
+	assert.Equal(t, http.StatusNoContent, res.StatusCode)
+	allowed := strings.ToLower(res.Header.Get("Access-Control-Allow-Headers"))
+	for _, name := range []string{"authorization", "content-type", "mcp-method",
+		"mcp-name", "mcp-protocol-version", "mcp-param-client-id"} {
+		assert.Contains(t, allowed, name)
+	}
+
+	// Anything but header names is not echoed back.
+	res = do("OPTIONS", app, "", map[string]string{
+		"Access-Control-Request-Method":  "POST",
+		"Access-Control-Request-Headers": "mcp-method, x\"y"})
+	assert.Equal(t, http.StatusNoContent, res.StatusCode)
+	assert.NotContains(t, res.Header.Get("Access-Control-Allow-Headers"), `x"y`)
+	assert.Contains(t, res.Header.Get("Access-Control-Allow-Headers"), "Authorization")
+
 	// With the token: served, readable by the page, session ID exposed.
 	res = do("POST", app, testToken, map[string]string{"Sec-Fetch-Site": "cross-site"})
 	assert.Equal(t, http.StatusOK, res.StatusCode)
