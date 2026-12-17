@@ -287,8 +287,8 @@ process each, on its own port with its own token.
 On the MCP host:
 
 ```bash
-openssl rand -hex 32 > mcp-alice.token
-chmod 600 mcp-alice.token mcp.key
+(umask 077; openssl rand -hex 32 > mcp-alice.token)  # private from the start
+chmod 600 mcp.key
 velociraptor --api_config mcp-alice.api.yaml mcp --enable collect \
     --listen 0.0.0.0:8443 --token_file mcp-alice.token \
     --tls_cert mcp.crt --tls_key mcp.key --log mcp-calls.log
@@ -330,9 +330,11 @@ claude mcp add --transport http velociraptor \
   browser.
 * **Sessions** that see no request for `--session_timeout` are closed;
   the AI client starts a new one.
-* **Clients:** any MCP client that can send an `Authorization` header,
-  such as Claude Code. Clients that only connect with OAuth, such as
-  claude.ai connectors, are not supported.
+* **Clients:** any MCP client that can send an `Authorization` header
+  and no browser headers, such as Claude Code. Clients that send an
+  `Origin` header, as one running in a browser or webview may, get
+  403. Clients that only connect with OAuth, such as claude.ai
+  connectors, are not supported.
 
 ## Flags
 

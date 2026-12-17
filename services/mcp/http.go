@@ -112,7 +112,8 @@ func ReadTokenFile(path string) ([]byte, error) {
 	}
 	if len(token) < minTokenLength {
 		return nil, fmt.Errorf("the token in %s is shorter than %d characters; "+
-			"make one with: openssl rand -hex 32 > %s", path, minTokenLength, path)
+			"make one with: (umask 077; openssl rand -hex 32 > %s)", path,
+			minTokenLength, path)
 	}
 	// Length alone lets through tokens such as 32 copies of one
 	// letter. A random token has many more distinct characters: hex
@@ -124,7 +125,7 @@ func ReadTokenFile(path string) ([]byte, error) {
 	if len(distinct) < minTokenDistinct {
 		return nil, fmt.Errorf("the token in %s is too easy to guess: it uses "+
 			"fewer than %d different characters; make a random one with: "+
-			"openssl rand -hex 32 > %s", path, minTokenDistinct, path)
+			"(umask 077; openssl rand -hex 32 > %s)", path, minTokenDistinct, path)
 	}
 	return []byte(token), nil
 }

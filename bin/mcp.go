@@ -88,8 +88,8 @@ var (
 
 	mcp_token_file = mcp_cmd.Flag("token_file",
 		"With --listen: a file holding the bearer token callers must send "+
-			"(make one with: openssl rand -hex 32). On Linux and macOS only its "+
-			"owner may read it.").
+			"(make one with: (umask 077; openssl rand -hex 32 > FILE)). "+
+			"On Linux and macOS only its owner may read it.").
 		String()
 
 	mcp_tls_cert = mcp_cmd.Flag("tls_cert",
