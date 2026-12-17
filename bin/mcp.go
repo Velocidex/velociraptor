@@ -35,9 +35,9 @@ import (
 
 var (
 	mcp_cmd = app.Command("mcp",
-		"Run an MCP server on stdin/stdout for an existing Velociraptor "+
-			"server. Needs an API client config (--api_config); every tool "+
-			"call is made as that API user.")
+		"Run an MCP server on stdin/stdout, or over HTTP with --listen, for "+
+			"an existing Velociraptor server. Needs an API client config "+
+			"(--api_config); every tool call is made as that API user.")
 
 	mcp_enable = mcp_cmd.Flag("enable",
 		"Comma separated tool tiers to enable besides read: collect, hunt, query, server").
@@ -81,6 +81,27 @@ var (
 			"user that has more than the api role. run_vql can then collect and start "+
 			"hunts in VQL without those tools' confirmations and limits.").Bool()
 
+	mcp_listen = mcp_cmd.Flag("listen",
+		"Serve MCP over HTTP on this host:port instead of stdin/stdout. "+
+			"Needs --token_file, and --tls_cert and --tls_key unless the "+
+			"address is a loopback address").String()
+
+	mcp_token_file = mcp_cmd.Flag("token_file",
+		"With --listen: a file holding the bearer token callers must send "+
+			"(make one with: openssl rand -hex 32). On Linux and macOS only its "+
+			"owner may read it.").
+		String()
+
+	mcp_tls_cert = mcp_cmd.Flag("tls_cert",
+		"With --listen: TLS certificate file (PEM)").String()
+
+	mcp_tls_key = mcp_cmd.Flag("tls_key",
+		"With --listen: TLS private key file (PEM)").String()
+
+	mcp_session_timeout = mcp_cmd.Flag("session_timeout",
+		"With --listen: seconds before an idle session is closed").
+		Default("3600").Int()
+
 	mcp_collect_cpu = mcp_cmd.Flag("collect_cpu_limit",
 		"CPU limit in percent for collections a model starts").
 		Default("50").Float64()
@@ -115,6 +136,32 @@ func doMCP() error {
 	if config_obj.ApiConfig == nil || config_obj.ApiConfig.Name == "" {
 		return fmt.Errorf("mcp needs an API client config (--api_config) " +
 			"so every call is made as a named API user")
+	}
+
+	// Check the HTTP flags before connecting to anything.
+	var http_opts *mcp_proxy.HTTPOptions
+	if *mcp_listen != "" {
+		if *mcp_token_file == "" {
+			return fmt.Errorf("--listen needs --token_file: every caller " +
+				"must present a bearer token")
+		}
+		if (*mcp_tls_cert == "") != (*mcp_tls_key == "") {
+			return fmt.Errorf("--tls_cert and --tls_key go together")
+		}
+		token, err := mcp_proxy.ReadTokenFile(*mcp_token_file)
+		if err != nil {
+			return err
+		}
+		http_opts = &mcp_proxy.HTTPOptions{
+			Addr:           *mcp_listen,
+			CertFile:       *mcp_tls_cert,
+			KeyFile:        *mcp_tls_key,
+			Token:          token,
+			SessionTimeout: time.Duration(*mcp_session_timeout) * time.Second,
+		}
+	} else if *mcp_token_file != "" || *mcp_tls_cert != "" || *mcp_tls_key != "" {
+		return fmt.Errorf("--token_file, --tls_cert and --tls_key only " +
+			"apply with --listen")
 	}
 
 	tiers := map[string]bool{mcp_proxy.TierRead: true}
@@ -206,6 +253,11 @@ func doMCP() error {
 			logger.Warn(w, "allow_query_with_collect", *mcp_allow_query_with_collect)
 		}
 	}
+	if http_opts != nil {
+		http_opts.Logger = logger
+		return mcp_proxy.ServeHTTP(ctx, server, *http_opts)
+	}
+
 	// The MCP protocol runs over stdio. It is important that nothing
 	// else writes to stdout.
 	return server.Run(ctx, &sdk.StdioTransport{})

@@ -10,7 +10,9 @@ Like the LSP server (`services/lsp`), the MCP server consists of two
 components:
 
 1. The `velociraptor mcp` command, which runs locally next to the AI
-   client and talks to it using the MCP protocol over stdin/stdout.
+   client and talks to it using the MCP protocol over stdin/stdout,
+   or runs on another host and serves it over HTTPS
+   ([Serving over HTTPS](#serving-over-https)).
 2. The Velociraptor API server.
 
 Every tool call is translated into calls on the Velociraptor API, made
@@ -171,10 +173,14 @@ mode 0600, never in git, chat or shared drives.
 The MCP's confirmations and limits only bind an agent that can't
 reach the key or the API some other way. An agent that can run shell
 commands as you can read a 0600 file as you. To keep the key out of
-its reach, run `velociraptor mcp` on another host over SSH: set the
+its reach, run `velociraptor mcp` on another host: over SSH (set the
 client's command to `ssh mcp-host velociraptor --api_config ... mcp
-...`. A `command=` entry in that host's `authorized_keys` pins the
-SSH key to that one command, tiers included.
+...`; a `command=` entry in that host's `authorized_keys` pins the
+SSH key to that one command, tiers included), or over HTTPS with a
+bearer token (see [Serving over HTTPS](#serving-over-https)). Either
+way, whatever lets the agent reach the MCP (the SSH key, or the bearer
+token) needs the same care: an agent that can use it directly can
+answer its own confirmations.
 
 ### One person or many agents
 
@@ -264,6 +270,64 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | `--enable query: API user ... has more than the api role` at start, or `run_vql is refused` | The query tier's API user has a permission besides `any_query` and `read_results`, in some org | Give the query tier its own API user with only the `api` role, or pass `--allow_query_with_collect` |
 | "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
 
+## Serving over HTTPS
+
+With `--listen`, `velociraptor mcp` serves MCP over HTTP (the MCP
+streamable HTTP transport, at `/mcp`) instead of stdin/stdout. You
+start it yourself on a host that holds the `.api.yaml`; the AI client
+connects to it and holds only a bearer token. Without `--listen`
+nothing changes.
+
+Everything else works as over stdio: the API user, `--enable` and the
+limits are fixed when the process starts, and confirmations still go
+to the person through the AI client. Everyone with the token uses the
+MCP as that one API user, so for different users or tiers run one
+process each, on its own port with its own token.
+
+On the MCP host:
+
+```bash
+openssl rand -hex 32 > mcp-alice.token
+chmod 600 mcp-alice.token
+velociraptor --api_config mcp-alice.api.yaml mcp --enable collect \
+    --listen 0.0.0.0:8443 --token_file mcp-alice.token \
+    --tls_cert mcp.crt --tls_key mcp.key --log mcp-calls.log
+```
+
+In Claude Code, with the token in an environment variable. The
+single quotes keep the token out of Claude Code's config: it stores
+`${VELO_MCP_TOKEN}` and reads the variable when it connects.
+
+```bash
+claude mcp add --transport http velociraptor \
+    https://mcp-host.example.com:8443/mcp \
+    --header 'Authorization: Bearer ${VELO_MCP_TOKEN}'
+```
+
+* **The token** is required. Requests without it, or with another,
+  get 401 and a line in the `--log` file. It refuses to start if the
+  token holds fewer than 32 characters, or, on Linux and macOS, if
+  the token file can be read by other users (on Windows, check the
+  file's permissions yourself). To change the token, change the file
+  and restart.
+* **The token is a credential.** HTTPS keeps the API key off the AI
+  client's machine, and limits such as `--collect_max_rows` still
+  apply to anyone with the token. But an agent that can read the
+  token, for example from an environment variable or a config file
+  while it runs shell commands as you, can call the MCP itself and
+  answer its own confirmations. For confirmations to bind an agent,
+  keep the token out of its reach too.
+* **TLS** is required unless the address is a loopback address, since
+  every request carries the token. Use a certificate the AI client
+  trusts. To let something else handle TLS, listen on `127.0.0.1`
+  behind a reverse proxy on the same host, or reach it through an SSH
+  tunnel (`ssh -L 8443:127.0.0.1:8443 mcp-host`).
+* **Sessions** that see no request for `--session_timeout` are closed;
+  the AI client starts a new one.
+* **Clients:** any MCP client that can send an `Authorization` header,
+  such as Claude Code. Clients that only connect with OAuth, such as
+  claude.ai connectors, are not supported.
+
 ## Flags
 
 | Flag | Default | Meaning |
@@ -279,6 +343,10 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | `--call_timeout` | 60 | Seconds before a tool call with no answer from the server fails |
 | `--force_without_confirmation` | off | Let `force` run without asking the user; unattended agents only |
 | `--start_hunt_without_confirmation` | off | Let `start_hunt` run without asking the user; unattended agents only |
+| `--listen` | none | Serve MCP over HTTP on this `host:port` instead of stdin/stdout |
+| `--token_file` | none | With `--listen`: file holding the bearer token callers must send |
+| `--tls_cert`, `--tls_key` | none | With `--listen`: TLS certificate and key (PEM); required unless the address is loopback |
+| `--session_timeout` | 3600 | With `--listen`: seconds before an idle session is closed |
 | `--allow_query_with_collect` | off | Allow `--enable query` together with `collect`, `hunt` or `server`, or with an API user that has more than the `api` role, which lets `run_vql` collect without those tools' confirmations |
 
 ## Logging
@@ -287,14 +355,16 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 its arguments, how long it took, the reply size and any error. When
 the server refused part of a call that otherwise worked, such as a
 `collect_client()` or `label()` inside a `run_vql` query, the line also
-lists those refusals under `denied`.
+lists those refusals under `denied`. Over HTTP each line also has the
+`session` and the caller's `remote` address, and every request
+refused for a missing or wrong token is logged as `rejected request`.
 Collections and hunts are also in the server's audit log
 (`Server.Audit.Logs`) under the API user's name.
 
 ## Tests
 
 `go test ./services/mcp/` runs the tools against a fake API, and over
-the MCP protocol through an in-memory transport. The tool list is a
+the MCP protocol through an in-memory transport and over HTTP. The tool list is a
 golden fixture (`fixtures/TestToolList.golden`): update it with
 `-update` when a tool changes on purpose.
 

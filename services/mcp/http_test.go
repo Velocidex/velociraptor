@@ -1,0 +1,348 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"log/slog"
+	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+)
+
+const testToken = "0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// lockedBuffer collects log lines written from the server's goroutines.
+type lockedBuffer struct {
+	sync.Mutex
+	bytes.Buffer
+}
+
+func (self *lockedBuffer) Write(p []byte) (int, error) {
+	self.Lock()
+	defer self.Unlock()
+	return self.Buffer.Write(p)
+}
+
+func (self *lockedBuffer) String() string {
+	self.Lock()
+	defer self.Unlock()
+	return self.Buffer.String()
+}
+
+// serveTestHTTP serves the tools over HTTP with testToken and returns
+// the endpoint's URL and the log.
+func serveTestHTTP(t *testing.T, api *fakeAPI, opts Options) (string, *lockedBuffer) {
+	t.Helper()
+	log := &lockedBuffer{}
+	opts.Logger = slog.New(slog.NewJSONHandler(log, nil))
+	server := newServer(func() api_proto.APIClient { return api }, opts)
+	ts := httptest.NewServer(newHTTPHandler(server, []byte(testToken),
+		time.Minute, opts.Logger))
+	t.Cleanup(ts.Close)
+	return ts.URL + HTTPPath, log
+}
+
+// bearer adds an Authorization header, and any others, to every
+// request.
+type bearer struct {
+	token   string
+	headers map[string]string
+	base    http.RoundTripper
+}
+
+func (self *bearer) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	if self.token != "" {
+		req.Header.Set("Authorization", "Bearer "+self.token)
+	}
+	for k, v := range self.headers {
+		req.Header.Set(k, v)
+	}
+	return self.base.RoundTrip(req)
+}
+
+func connectHTTP(t *testing.T, url, token string, headers map[string]string,
+	client_opts *sdk.ClientOptions) (*sdk.ClientSession, error) {
+	t.Helper()
+	transport := &sdk.StreamableClientTransport{
+		Endpoint: url,
+		HTTPClient: &http.Client{Transport: &bearer{
+			token: token, headers: headers, base: http.DefaultTransport}},
+		MaxRetries: -1,
+	}
+	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, client_opts)
+	session, err := client.Connect(context.Background(), transport, nil)
+	if err == nil {
+		t.Cleanup(func() { _ = session.Close() })
+	}
+	return session, err
+}
+
+// Without the token, or with the wrong one, nothing gets through.
+func TestHTTPRejectsMissingOrWrongToken(t *testing.T) {
+	url, log := serveTestHTTP(t, newFake(), Options{})
+
+	for _, token := range []string{"", "wrong", testToken + "x"} {
+		req, err := http.NewRequest("POST", url, strings.NewReader(
+			`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, res.StatusCode, "token %q", token)
+
+		_, err = connectHTTP(t, url, token, nil, nil)
+		assert.Error(t, err, "token %q", token)
+	}
+	assert.Contains(t, log.String(), `"msg":"rejected request"`)
+	assert.Contains(t, log.String(), `"status":401`)
+}
+
+// With the token, the client sees the same tools as over stdio and
+// can call them; the log line names the session and the caller.
+func TestHTTPServesToolsWithToken(t *testing.T) {
+	url, log := serveTestHTTP(t, newFake(), Options{})
+
+	session, err := connectHTTP(t, url, testToken,
+		map[string]string{remoteAddrHeader: "6.6.6.6:666"}, nil)
+	require.NoError(t, err)
+
+	over_http, err := session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+	over_stdio, err := connect(t, newFake(), Options{}).
+		ListTools(context.Background(), nil)
+	require.NoError(t, err)
+	names := func(r *sdk.ListToolsResult) (out []string) {
+		for _, tool := range r.Tools {
+			out = append(out, tool.Name)
+		}
+		return out
+	}
+	assert.Equal(t, names(over_stdio), names(over_http))
+	// A real HTTP session: in-memory and stdio sessions have no ID.
+	assert.NotEmpty(t, session.ID())
+
+	res, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name: "get_client", Arguments: map[string]any{"client_id": mac}})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, toolText(t, res))
+
+	line := ""
+	for _, l := range strings.Split(log.String(), "\n") {
+		if strings.Contains(l, `"tool":"get_client"`) {
+			line = l
+		}
+	}
+	require.NotEmpty(t, line, log.String())
+	assert.Contains(t, line, `"session":"`+session.ID()+`"`)
+	// The address is the connection's, whatever the client sends.
+	assert.Contains(t, line, `"remote":"127.0.0.1:`)
+	assert.NotContains(t, line, "6.6.6.6")
+}
+
+// Behind a reverse proxy on the same host, requests reach a loopback
+// address with the proxy's public Host header. The token is the
+// guard, not the Host header.
+func TestHTTPServesBehindAProxyOnLoopback(t *testing.T) {
+	url, _ := serveTestHTTP(t, newFake(), Options{})
+	require.True(t, strings.HasPrefix(url, "http://127.0.0.1:"), url)
+
+	initialize := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":` +
+		`{"protocolVersion":"2025-06-18","capabilities":{},` +
+		`"clientInfo":{"name":"proxy","version":"1"}}}`
+	for _, c := range []struct {
+		token string
+		want  int
+	}{{testToken, http.StatusOK}, {"wrong", http.StatusUnauthorized}} {
+		req, err := http.NewRequest("POST", url, strings.NewReader(initialize))
+		require.NoError(t, err)
+		req.Host = "mcp-host.example.com"
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		assert.Equal(t, c.want, res.StatusCode, "token %q", c.token)
+	}
+}
+
+// A confirmation reaches the person over HTTP, and only a yes
+// collects.
+func TestHTTPConfirmationRoundTrip(t *testing.T) {
+	for _, c := range []struct {
+		action  string
+		confirm bool
+		want    int
+	}{{"accept", true, 1}, {"accept", false, 0}, {"decline", false, 0}} {
+		api := newFake()
+		url, _ := serveTestHTTP(t, api, collectTier)
+		asked := []string{}
+		session, err := connectHTTP(t, url, testToken, nil,
+			answering(c.action, c.confirm, &asked))
+		require.NoError(t, err)
+
+		res := forceWindowsPslist(t, session)
+		assert.Equal(t, c.want == 0, res.IsError, "%v: %s", c, toolText(t, res))
+		require.Len(t, asked, 1, "%v", c)
+		assert.Contains(t, asked[0], "Windows.System.Pslist")
+		assert.Len(t, api.collected, c.want, "%v", c)
+	}
+}
+
+func TestListenRefusesPlainHTTPOffLoopback(t *testing.T) {
+	_, _, err := listenHTTP(HTTPOptions{Addr: "0.0.0.0:0", Token: []byte(testToken)})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "refusing plain HTTP")
+
+	listener, url, err := listenHTTP(HTTPOptions{
+		Addr: "127.0.0.1:0", Token: []byte(testToken)})
+	require.NoError(t, err)
+	_ = listener.Close()
+	assert.True(t, strings.HasPrefix(url, "http://127.0.0.1:"), url)
+}
+
+func TestListenNeedsTokenAndBothTLSFiles(t *testing.T) {
+	_, _, err := listenHTTP(HTTPOptions{Addr: "127.0.0.1:0"})
+	assert.ErrorContains(t, err, "bearer token")
+
+	_, _, err = listenHTTP(HTTPOptions{Addr: "127.0.0.1:0",
+		Token: []byte(testToken), CertFile: "cert.pem"})
+	assert.ErrorContains(t, err, "go together")
+}
+
+// With a certificate it serves HTTPS, on any address.
+func TestServeHTTPS(t *testing.T) {
+	cert_file, key_file := writeTestCert(t)
+	listener, url, err := listenHTTP(HTTPOptions{Addr: "0.0.0.0:0",
+		Token: []byte(testToken), CertFile: cert_file, KeyFile: key_file})
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(url, "https://"), url)
+	port := listener.Addr().(*net.TCPAddr).Port
+
+	ctx, cancel := context.WithCancel(context.Background())
+	server := newServer(func() api_proto.APIClient { return newFake() }, Options{})
+	done := make(chan error, 1)
+	go func() {
+		done <- serveHTTP(ctx, listener, newHTTPHandler(server, []byte(testToken),
+			time.Minute, slog.New(slog.DiscardHandler)))
+	}()
+
+	pem_data, err := os.ReadFile(cert_file)
+	require.NoError(t, err)
+	pool := x509.NewCertPool()
+	require.True(t, pool.AppendCertsFromPEM(pem_data))
+	transport := &sdk.StreamableClientTransport{
+		Endpoint: "https://localhost:" + strconv.Itoa(port) + HTTPPath,
+		HTTPClient: &http.Client{Transport: &bearer{token: testToken,
+			base: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}}},
+		MaxRetries: -1,
+	}
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, nil).
+		Connect(context.Background(), transport, nil)
+	require.NoError(t, err)
+	// Only the HTTP transport has session IDs; stdio has none.
+	assert.NotEmpty(t, session.ID())
+	_, err = session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+	_ = session.Close()
+
+	// The port speaks only TLS: plain HTTP gets nothing through.
+	res, err := http.Post("http://localhost:"+strconv.Itoa(port)+HTTPPath,
+		"application/json", strings.NewReader("{}"))
+	require.NoError(t, err)
+	_ = res.Body.Close()
+	assert.Equal(t, http.StatusBadRequest, res.StatusCode)
+
+	// Nor does a client that doesn't trust the certificate.
+	_, err = http.Post("https://localhost:"+strconv.Itoa(port)+HTTPPath,
+		"application/json", strings.NewReader("{}"))
+	assert.ErrorContains(t, err, "certificate")
+
+	cancel()
+	select {
+	case err := <-done:
+		assert.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("server did not stop")
+	}
+}
+
+func TestReadTokenFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "token")
+
+	require.NoError(t, os.WriteFile(path, []byte(testToken+"\n"), 0600))
+	token, err := ReadTokenFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, testToken, string(token))
+
+	require.NoError(t, os.WriteFile(path, []byte("short\n"), 0600))
+	_, err = ReadTokenFile(path)
+	assert.ErrorContains(t, err, "shorter than")
+
+	if runtime.GOOS != "windows" {
+		require.NoError(t, os.WriteFile(path, []byte(testToken), 0600))
+		require.NoError(t, os.Chmod(path, 0644))
+		_, err = ReadTokenFile(path)
+		assert.ErrorContains(t, err, "chmod 600")
+	}
+
+	_, err = ReadTokenFile(filepath.Join(dir, "missing"))
+	assert.Error(t, err)
+}
+
+// writeTestCert writes a self-signed certificate for localhost.
+func writeTestCert(t *testing.T) (string, string) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		DNSNames:     []string{"localhost"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	require.NoError(t, err)
+	key_der, err := x509.MarshalECPrivateKey(key)
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	cert_file := filepath.Join(dir, "cert.pem")
+	key_file := filepath.Join(dir, "key.pem")
+	require.NoError(t, os.WriteFile(cert_file,
+		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0600))
+	require.NoError(t, os.WriteFile(key_file,
+		pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: key_der}), 0600))
+	return cert_file, key_file
+}
