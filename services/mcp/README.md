@@ -322,6 +322,9 @@ claude mcp add --transport http velociraptor \
   trusts. To let something else handle TLS, listen on `127.0.0.1`
   behind a reverse proxy on the same host, or reach it through an SSH
   tunnel (`ssh -L 8443:127.0.0.1:8443 mcp-host`).
+* **Browsers are refused.** Requests a web page made (with an `Origin`
+  or `Sec-Fetch-Site` header) get 403, token or not, so a malicious
+  page can't reach the MCP through your browser.
 * **Sessions** that see no request for `--session_timeout` are closed;
   the AI client starts a new one.
 * **Clients:** any MCP client that can send an `Authorization` header,

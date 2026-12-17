@@ -192,6 +192,34 @@ func TestHTTPServesBehindAProxyOnLoopback(t *testing.T) {
 	}
 }
 
+// Requests a web page made are refused, even with the token, so a
+// page can't reach the MCP through the browser.
+func TestHTTPRefusesBrowserRequests(t *testing.T) {
+	url, log := serveTestHTTP(t, newFake(), Options{})
+	for _, header := range []map[string]string{
+		{"Origin": "https://evil.example.com"},
+		{"Origin": "null"},
+		{"Sec-Fetch-Site": "same-origin"},
+	} {
+		req, err := http.NewRequest("POST", url, strings.NewReader(
+			`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		assert.Equal(t, http.StatusForbidden, res.StatusCode, "%v", header)
+
+		_, err = connectHTTP(t, url, testToken, header, nil)
+		assert.Error(t, err, "%v", header)
+	}
+	assert.Contains(t, log.String(), `"status":403`)
+}
+
 // A confirmation reaches the person over HTTP, and only a yes
 // collects.
 func TestHTTPConfirmationRoundTrip(t *testing.T) {

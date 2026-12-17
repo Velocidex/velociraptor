@@ -211,8 +211,9 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 			// with another Host header, against DNS rebinding: a web
 			// page making a browser call an unauthenticated local
 			// server. Every request here needs the bearer token,
-			// which such a page does not have, and a reverse proxy in
-			// front of 127.0.0.1 sends its public Host header.
+			// which such a page does not have, and fromBrowser
+			// refuses browser requests; a reverse proxy in front of
+			// 127.0.0.1 sends its public Host header.
 			DisableLocalhostProtection: true,
 		})
 
@@ -227,12 +228,27 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set(remoteAddrHeader, r.RemoteAddr)
 		rec := &statusRecorder{ResponseWriter: w}
-		mux.ServeHTTP(rec, r)
+		if fromBrowser(r) {
+			http.Error(rec, "Forbidden: requests from web pages are not accepted",
+				http.StatusForbidden)
+		} else {
+			mux.ServeHTTP(rec, r)
+		}
 		if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden {
 			logger.Warn("rejected request", "remote", r.RemoteAddr,
 				"method", r.Method, "path", r.URL.Path, "status", rec.status)
 		}
 	})
+}
+
+// fromBrowser is true for requests a web page made. Browsers add
+// Origin to the POST requests pages send, and Sec-Fetch-Site to every
+// request in current browsers; MCP clients such as Claude Code send
+// neither. Refusing them stops a page from reaching the MCP through
+// the browser, by DNS rebinding or otherwise, whatever its Host
+// header says: a second guard besides the token.
+func fromBrowser(r *http.Request) bool {
+	return r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != ""
 }
 
 func isLoopback(addr net.Addr) bool {
