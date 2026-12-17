@@ -15,7 +15,8 @@ import (
 // any other character is a plain backslash, so Windows paths like
 // `C:\Windows\` can be written without escaping.
 //
-// Plain string comparisons are case insensitive.
+// Plain string comparisons are case insensitive unless the cased
+// modifier is set.
 //
 // See the "Wildcards" and "Escaping" sections of the Sigma
 // specification.
@@ -43,9 +44,10 @@ func escapeWildcards(value string) string {
 }
 
 type sigmaPattern struct {
-	// The unescaped value in lower case. Used when the value has no
-	// wildcards.
+	// The unescaped value (in lower case unless cased is true). Used
+	// when the value has no wildcards.
 	literal string
+	cased   bool
 
 	// Set when the value has wildcards.
 	re *regexp.Regexp
@@ -56,7 +58,9 @@ func (self *sigmaPattern) Matches(actual string, mode matchMode) bool {
 		return self.re.MatchString(actual)
 	}
 
-	actual = strings.ToLower(actual)
+	if !self.cased {
+		actual = strings.ToLower(actual)
+	}
 	switch mode {
 	case matchContains:
 		return strings.Contains(actual, self.literal)
@@ -71,16 +75,17 @@ func (self *sigmaPattern) Matches(actual string, mode matchMode) bool {
 
 // Matches a string value from a rule against an event value. Missing
 // or null event values never match a string.
-func matchString(actual any, expected string, mode matchMode) bool {
+func matchString(actual any, expected string, mode matchMode, cased bool) bool {
 	if utils.IsNil(actual) {
 		return false
 	}
-	return getPattern(expected, mode).Matches(coerceString(actual), mode)
+	return getPattern(expected, mode, cased).Matches(coerceString(actual), mode)
 }
 
 type patternKey struct {
 	value string
 	mode  matchMode
+	cased bool
 }
 
 // Rules are evaluated against every event so compiled patterns are
@@ -93,8 +98,8 @@ var (
 	patternCache = make(map[patternKey]*sigmaPattern)
 )
 
-func getPattern(value string, mode matchMode) *sigmaPattern {
-	key := patternKey{value: value, mode: mode}
+func getPattern(value string, mode matchMode, cased bool) *sigmaPattern {
+	key := patternKey{value: value, mode: mode, cased: cased}
 
 	patternMu.Lock()
 	pattern, pres := patternCache[key]
@@ -103,7 +108,7 @@ func getPattern(value string, mode matchMode) *sigmaPattern {
 		return pattern
 	}
 
-	pattern = compilePattern(value, mode)
+	pattern = compilePattern(value, mode, cased)
 
 	patternMu.Lock()
 	if len(patternCache) >= maxPatternCache {
@@ -115,7 +120,7 @@ func getPattern(value string, mode matchMode) *sigmaPattern {
 	return pattern
 }
 
-func compilePattern(value string, mode matchMode) *sigmaPattern {
+func compilePattern(value string, mode matchMode, cased bool) *sigmaPattern {
 	literal := &strings.Builder{}
 	expr := &strings.Builder{}
 	has_wildcard := false
@@ -148,8 +153,13 @@ func compilePattern(value string, mode matchMode) *sigmaPattern {
 		expr.WriteString(regexp.QuoteMeta(string(c)))
 	}
 
+	literalStr := literal.String()
+	if !cased {
+		literalStr = strings.ToLower(literalStr)
+	}
+
 	if !has_wildcard {
-		return &sigmaPattern{literal: strings.ToLower(literal.String())}
+		return &sigmaPattern{literal: literalStr, cased: cased}
 	}
 
 	prefix, suffix := "^", "$"
@@ -163,12 +173,16 @@ func compilePattern(value string, mode matchMode) *sigmaPattern {
 	}
 
 	// (?s) lets wildcards span newlines in multi line fields.
-	re, err := regexp.Compile("(?is)" + prefix + "(?:" + expr.String() + ")" + suffix)
+	flags := "(?is)"
+	if cased {
+		flags = "(?s)"
+	}
+	re, err := regexp.Compile(flags + prefix + "(?:" + expr.String() + ")" + suffix)
 	if err != nil {
 		// Can not happen since all literals are quoted, but fall
 		// back to a plain comparison just in case.
-		return &sigmaPattern{literal: strings.ToLower(literal.String())}
+		return &sigmaPattern{literal: literalStr, cased: cased}
 	}
 
-	return &sigmaPattern{re: re}
+	return &sigmaPattern{re: re, cased: cased}
 }

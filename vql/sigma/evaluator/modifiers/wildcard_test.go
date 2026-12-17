@@ -57,8 +57,35 @@ func TestSigmaWildcards(t *testing.T) {
 		// Non string event values are compared by their string form.
 		{`46*`, matchExact, 4624, true},
 	} {
-		if matchString(c.actual, c.expected, c.mode) != c.match {
+		if matchString(c.actual, c.expected, c.mode, false) != c.match {
 			t.Errorf("expected %q mode %v actual %q: want %v",
+				c.expected, c.mode, c.actual, c.match)
+		}
+	}
+}
+
+func TestSigmaWildcardsCased(t *testing.T) {
+	for _, c := range []struct {
+		expected string
+		mode     matchMode
+		actual   any
+		match    bool
+	}{
+		{`AdminUser`, matchExact, `AdminUser`, true},
+		{`AdminUser`, matchExact, `adminuser`, false},
+		{`/usr/bin/Id*`, matchExact, `/usr/bin/IdCheck`, true},
+		{`/usr/bin/Id*`, matchExact, `/usr/bin/idcheck`, false},
+		{`-Enc`, matchContains, `powershell.exe -Enc AAA`, true},
+		{`-Enc`, matchContains, `powershell.exe -enc AAA`, false},
+		{`/Var/Tmp/`, matchStartsWith, `/Var/Tmp/foo`, true},
+		{`/Var/Tmp/`, matchStartsWith, `/var/tmp/foo`, false},
+		{`.Sh`, matchEndsWith, `run.Sh`, true},
+		{`.Sh`, matchEndsWith, `run.sh`, false},
+		{`A?C`, matchExact, `AbC`, true},
+		{`A?C`, matchExact, `abC`, false},
+	} {
+		if matchString(c.actual, c.expected, c.mode, true) != c.match {
+			t.Errorf("cased expected %q mode %v actual %q: want %v",
 				c.expected, c.mode, c.actual, c.match)
 		}
 	}
