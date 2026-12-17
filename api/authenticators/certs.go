@@ -173,6 +173,7 @@ func (self *CertAuthenticator) AuthenticateUserHandler(
 				return
 			}
 
+			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
 			users_manager := services.GetUserManager()
 			user_record, err := users_manager.GetUser(r.Context(), username, username)
 			if err != nil {
@@ -192,11 +193,11 @@ func (self *CertAuthenticator) AuthenticateUserHandler(
 					self.config_obj, username, "Automatic User Creation",
 					ordereddict.NewDict().
 						Set("roles", self.default_roles).
-						Set("remote", r.RemoteAddr))
+						Set("remote", remote_addr))
 				if err != nil {
 					logger := logging.GetLogger(self.config_obj, &logging.FrontendComponent)
 					logger.Error("GetUser LogAudit: Automatic User Creation %v %v",
-						username, r.RemoteAddr)
+						username, remote_addr)
 				}
 
 				// Use the super user principal to actually add the
@@ -226,12 +227,12 @@ func (self *CertAuthenticator) AuthenticateUserHandler(
 				err := services.LogAudit(r.Context(),
 					self.config_obj, user_record.Name, "Unauthorized username",
 					ordereddict.NewDict().
-						Set("remote", r.RemoteAddr).
+						Set("remote", remote_addr).
 						Set("status", http.StatusUnauthorized))
 				if err != nil {
 					logger := logging.GetLogger(self.config_obj, &logging.FrontendComponent)
 					logger.Error("CheckOrgAccess LogAudit: Unauthorized username %v %v",
-						user_record.Name, r.RemoteAddr)
+						user_record.Name, remote_addr)
 				}
 
 				http.Error(w,
