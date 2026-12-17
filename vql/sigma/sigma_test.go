@@ -876,6 +876,73 @@ detection:
 			},
 			log_regex: "modifier re can not be combined with fieldref",
 		},
+		{
+			description: "cased modifier enforces case-sensitive matching",
+			rule: `
+title: Cased Modifier
+logsource:
+  product: windows
+  service: application
+
+detection:
+  exact:
+    User|cased: Admin
+  cmd:
+    CommandLine|contains|cased: -Enc
+  prefix:
+    Path|startswith|cased: /Tmp/Run*
+  condition: exact and cmd and prefix
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				// Matches all three with exact casing.
+				ordereddict.NewDict().Set("User", "Admin").Set("CommandLine", "pwsh -Enc AAA").Set("Path", "/Tmp/Runner").Set("Row", 1),
+				// Wrong case on User.
+				ordereddict.NewDict().Set("User", "admin").Set("CommandLine", "pwsh -Enc AAA").Set("Path", "/Tmp/Runner").Set("Row", 2),
+				// Wrong case on CommandLine flag.
+				ordereddict.NewDict().Set("User", "Admin").Set("CommandLine", "pwsh -enc AAA").Set("Path", "/Tmp/Runner").Set("Row", 3),
+				// Wrong case on Path prefix wildcard.
+				ordereddict.NewDict().Set("User", "Admin").Set("CommandLine", "pwsh -Enc AAA").Set("Path", "/tmp/runner").Set("Row", 4),
+			},
+		},
+		{
+			description: "fieldref with cased modifier",
+			rule: `
+title: Fieldref Cased
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    Foo|fieldref|cased: Bar
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				ordereddict.NewDict().Set("Foo", "Admin").Set("Bar", "Admin").Set("Row", 1),
+				ordereddict.NewDict().Set("Foo", "Admin").Set("Bar", "admin").Set("Row", 2),
+			},
+		},
+		{
+			description: "cased with an unsupported modifier",
+			rule: `
+title: Cased unsupported
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    Foo|re|cased: "^a$"
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				ordereddict.NewDict().Set("Foo", "a"),
+			},
+			log_regex: "modifier re can not be combined with cased",
+		},
 	}
 )
 

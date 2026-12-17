@@ -2900,5 +2900,150 @@
    "Details": null
   }
  ],
- "fieldref with an unsupported modifier": []
+ "fieldref with an unsupported modifier": [],
+ "cased modifier enforces case-sensitive matching": [
+  {
+   "User": "Admin",
+   "CommandLine": "pwsh -Enc AAA",
+   "Path": "/Tmp/Runner",
+   "Row": 1,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "cmd": true,
+     "exact": true,
+     "prefix": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Cased Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "cmd": {
+       "event_matchers": [
+        [
+         {
+          "field": "CommandLine",
+          "modifiers": [
+           "contains",
+           "cased"
+          ],
+          "values": [
+           "-Enc"
+          ]
+         }
+        ]
+       ]
+      },
+      "exact": {
+       "event_matchers": [
+        [
+         {
+          "field": "User",
+          "modifiers": [
+           "cased"
+          ],
+          "values": [
+           "Admin"
+          ]
+         }
+        ]
+       ]
+      },
+      "prefix": {
+       "event_matchers": [
+        [
+         {
+          "field": "Path",
+          "modifiers": [
+           "startswith",
+           "cased"
+          ],
+          "values": [
+           "/Tmp/Run*"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "exact"
+        },
+        {
+         "Name": "cmd"
+        },
+        {
+         "Name": "prefix"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with cased modifier": [
+  {
+   "Foo": "Admin",
+   "Bar": "Admin",
+   "Row": 1,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref Cased",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref",
+           "cased"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "cased with an unsupported modifier": []
 }
