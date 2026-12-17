@@ -86,6 +86,7 @@
 
   --color-tab: var(--color-table-heading-background);
   --color-tab-active: var(--color-btn-default-background);
+  --color-tab-non-active-background: var(--color-table-heading-background);
 
   --color-resizer: var(--color-accent-50);
   --color-resizer-hover: var(--color-accent-100);
