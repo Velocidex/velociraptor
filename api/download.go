@@ -773,6 +773,8 @@ func downloadTable(
 				return
 			}
 
+			remote_addr := utils.RemoteAddr(r, config_obj.GUI.GetForwardedProxyHeader())
+
 			opts := json.GetJsonOptsForTimezone(request.Timezone)
 			switch request.DownloadFormat {
 			case "csv":
@@ -790,7 +792,7 @@ func downloadTable(
 					org_config_obj, principal, "DownloadTable",
 					ordereddict.NewDict().
 						Set("request", request).
-						Set("remote", r.RemoteAddr))
+						Set("remote", remote_addr))
 				if err != nil {
 					logger := logging.GetLogger(
 						org_config_obj, &logging.FrontendComponent)
@@ -825,7 +827,7 @@ func downloadTable(
 					org_config_obj, principal, "DownloadTable",
 					ordereddict.NewDict().
 						Set("request", request).
-						Set("remote", r.RemoteAddr))
+						Set("remote", remote_addr))
 				if err != nil {
 					logger := logging.GetLogger(org_config_obj, &logging.FrontendComponent)
 					logger.Error("<red>DownloadTable</> %v %v", principal, request)
