@@ -3,6 +3,7 @@ package parsers
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Velocidex/ordereddict"
 	"go.yaml.in/yaml/v4"
@@ -56,6 +57,11 @@ func (self ParseYamlFunction) Call(
 	if err != nil {
 		scope.Log("parse_yaml: %v", err)
 		return nil
+	}
+
+	// An empty input corresponds to an empty document - not a parse error.
+	if len(strings.TrimSpace(string(data))) == 0 {
+		return ordereddict.NewDict()
 	}
 
 	// Load the YAML as nodes so mappings can be traversed in source order.

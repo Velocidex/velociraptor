@@ -58,6 +58,7 @@ require (
 	github.com/blevesearch/bleve/v2 v2.5.7
 	github.com/charmbracelet/huh v0.6.0
 	github.com/charmbracelet/lipgloss v1.0.0
+	github.com/charmbracelet/x/term v0.2.2
 	github.com/clayscode/Go-Splunk-HTTP/splunk/v2 v2.0.1-0.20221027171526-76a36be4fa02
 	github.com/clbanning/mxj v1.8.4
 	github.com/coreos/go-oidc/v3 v3.11.0
@@ -155,7 +156,7 @@ require (
 	software.sslmate.com/src/go-pkcs12 v0.2.0
 	www.velocidex.com/golang/evtx v0.2.1-0.20261214030330-d29c6e8260a6
 	www.velocidex.com/golang/go-ese v0.2.1-0.20260812030448-458e8abf4a57
-	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261103162018-5a41b3a7eccf
+	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261217015306-8ea01a70917f
 	www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68
 	www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
@@ -235,7 +236,6 @@ require (
 	github.com/charmbracelet/bubbletea v1.2.4 // indirect
 	github.com/charmbracelet/x/ansi v0.11.7 // indirect
 	github.com/charmbracelet/x/exp/strings v0.0.0-20241209212528-0eec74ecaa6f // indirect
-	github.com/charmbracelet/x/term v0.2.2 // indirect
 	github.com/cilium/ebpf v0.22.0 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect

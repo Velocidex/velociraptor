@@ -68,7 +68,7 @@
   --color-sidebar-inactive-foreground-hover: #f06292;
   --color-sidebar-inactive-background-hover: #fce4ec;
   --color-sidebar-foreground: #f48fb1;
-  --color-sidebar-disabled-foreground: var(--color-accent-100);
+  --color-sidebar-disabled-foreground: var(--color-accent);
   --color-sidebar-background: #fef4f8;
   --color-sidebar-active-foreground: white;
   --color-sidebar-active-background: var(--color-sidebar-foreground);
@@ -96,7 +96,7 @@
 
   --color-card-heading-background: #f8bbd080;
   --color-cell-toolbar-background: #222222;
-  --color-monospace-color: #eeeeee;
+  --color-monospace-color: var(--color-foreground);
 
   --color-table-row-stripe: rgba(0,0,0, 0.03);
   --color-table-row-selected: var(--color-accent-50);

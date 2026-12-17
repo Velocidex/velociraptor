@@ -79,6 +79,7 @@
 
   --color-tab: var(--color-sidebar-background);
   --color-tab-active: var(--color-accent-25);
+  --color-tab-non-active-background: var(--color-canvas-background);
 
   --color-resizer: var(--color-accent-50);
   --color-resizer-hover: var(--color-accent-100);
