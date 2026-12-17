@@ -303,7 +303,7 @@ func vfsFileDownloadHandler(
 			// user. If the buffer is smaller than the pool allocate
 			// on the heap but otherwise use the pool.
 			buf, err := allocs.MakeByteSlice(int(request.Length), BUFSIZE)
-			if err != nil {
+			if err != nil || request.Length == 0 {
 				buf = pool.Get().([]byte)
 				defer pool.Put(buf)
 			}
