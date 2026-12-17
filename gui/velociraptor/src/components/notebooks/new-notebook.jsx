@@ -93,6 +93,7 @@ class NewNotebookParameters extends React.Component {
                   <Form.Label column sm="3">{T("Collaborators")}</Form.Label>
                   <Col sm="8">
                     <UserForm
+                      allowFreeText
                       value={params.collaborators}
                       onChange={(value) => this.setValue({collaborators: value})}/>
                   </Col>
@@ -443,6 +444,7 @@ export class EditNotebook extends React.Component {
                   <Form.Label column sm="3">{T("Collaborators")}</Form.Label>
                   <Col sm="8">
                     <UserForm
+                      allowFreeText
                       value={this.state.collaborators}
                       onChange={(value) => this.setState({collaborators: value})}/>
                   </Col>
