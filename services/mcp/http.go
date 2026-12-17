@@ -30,6 +30,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
 	"strings"
@@ -77,8 +78,54 @@ type HTTPOptions struct {
 	// Idle sessions are closed after this long.
 	SessionTimeout time.Duration
 
+	// Web origins whose requests are accepted, with CORS replies so a
+	// browser lets the page read them (ParseAllowedOrigins). Requests
+	// from any other origin are refused.
+	AllowedOrigins map[string]bool
+
 	// Rejected requests are logged here.
 	Logger *slog.Logger
+}
+
+// ParseAllowedOrigins reads --allowed_origins: comma separated
+// origins such as https://app.example.com. It refuses anything that
+// is not one exact origin: "*", "null" (sent by sandboxed pages and
+// local files), or a URL with a path.
+func ParseAllowedOrigins(list string) (map[string]bool, error) {
+	origins := map[string]bool{}
+	for _, item := range strings.Split(list, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		origin, err := normalizeOrigin(item)
+		if err != nil {
+			return nil, err
+		}
+		origins[origin] = true
+	}
+	return origins, nil
+}
+
+func normalizeOrigin(item string) (string, error) {
+	if item == "*" || strings.EqualFold(item, "null") {
+		return "", fmt.Errorf("--allowed_origins: %q would let any page in; "+
+			"list each origin, such as https://app.example.com", item)
+	}
+	u, err := url.Parse(item)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("--allowed_origins: %q is not an origin; give "+
+			"scheme://host[:port] only, such as https://app.example.com", item)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Host)
+	// Browsers leave the default port out of Origin.
+	if (scheme == "https" && strings.HasSuffix(host, ":443")) ||
+		(scheme == "http" && strings.HasSuffix(host, ":80")) {
+		host = host[:strings.LastIndex(host, ":")]
+	}
+	return scheme + "://" + host, nil
 }
 
 // ReadTokenFile reads the bearer token from path. The token is the
@@ -176,7 +223,8 @@ func ServeHTTP(ctx context.Context, server *sdk.Server, opts HTTPOptions) error 
 	logger.Info("mcp listening", "url", url)
 	fmt.Fprintf(os.Stderr, "MCP listening on %s\n", url)
 	return serveHTTP(ctx, listener,
-		newHTTPHandler(server, opts.Token, opts.SessionTimeout, logger))
+		newHTTPHandler(server, opts.Token, opts.SessionTimeout,
+			opts.AllowedOrigins, logger))
 }
 
 // listenHTTP opens the listener, with TLS when there is a
@@ -266,7 +314,8 @@ func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler)
 // token. Every session gets the same MCP server: one process serves
 // one API user and one set of tiers, whoever connects.
 func newHTTPHandler(server *sdk.Server, token []byte,
-	session_timeout time.Duration, logger *slog.Logger) http.Handler {
+	session_timeout time.Duration, allowed_origins map[string]bool,
+	logger *slog.Logger) http.Handler {
 	want := sha256.Sum256(token)
 	verifier := func(ctx context.Context, presented string,
 		req *http.Request) (*auth.TokenInfo, error) {
@@ -305,16 +354,41 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set(remoteAddrHeader, r.RemoteAddr)
 		rec := &statusRecorder{ResponseWriter: w}
-		if fromBrowser(r) {
+		origin := strings.ToLower(r.Header.Get("Origin"))
+		allowed := origin != "" && allowed_origins[origin]
+		switch {
+		case fromBrowser(r) && !allowed:
 			http.Error(rec, "Forbidden: requests from web pages are not accepted",
 				http.StatusForbidden)
-		} else {
+		case allowed && r.Method == http.MethodOptions:
+			// The browser asks before sending the Authorization
+			// header; the request that follows still needs the token.
+			setCORSHeaders(rec.Header(), origin)
+			h := rec.Header()
+			h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, "+
+				"Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID")
+			h.Set("Access-Control-Max-Age", "600")
+			rec.WriteHeader(http.StatusNoContent)
+		default:
+			if allowed {
+				setCORSHeaders(rec.Header(), origin)
+			}
 			mux.ServeHTTP(rec, r)
 		}
 		if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden {
 			rejected.log(r, rec.status)
 		}
 	})
+}
+
+// setCORSHeaders lets a page from an allowed origin read the reply,
+// and the session ID in it. No credentials: the token is a header the
+// page sends itself, not a cookie.
+func setCORSHeaders(h http.Header, origin string) {
+	h.Set("Access-Control-Allow-Origin", origin)
+	h.Add("Vary", "Origin")
+	h.Set("Access-Control-Expose-Headers", "Mcp-Session-Id, WWW-Authenticate")
 }
 
 // rejectLog logs refused requests, but at most rejectLogMax a
@@ -357,6 +431,8 @@ func (self *rejectLog) log(r *http.Request, status int) {
 // neither. Refusing them stops a page from reaching the MCP through
 // the browser, by DNS rebinding or otherwise, whatever its Host
 // header says: a second guard besides the token.
+//
+// Origins on --allowed_origins are let through by the caller, not here.
 //
 // Sec-Fetch-Site "none" means the user, not a page, started the
 // request, and Chromium's own network stack (which Electron apps can

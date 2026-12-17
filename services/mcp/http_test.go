@@ -58,7 +58,7 @@ func serveTestHTTP(t *testing.T, api *fakeAPI, opts Options) (string, *lockedBuf
 	opts.Logger = slog.New(slog.NewJSONHandler(log, nil))
 	server := newServer(func() api_proto.APIClient { return api }, opts)
 	ts := httptest.NewServer(newHTTPHandler(server, []byte(testToken),
-		time.Minute, opts.Logger))
+		time.Minute, nil, opts.Logger))
 	t.Cleanup(ts.Close)
 	return ts.URL + HTTPPath, log
 }
@@ -246,6 +246,122 @@ func TestHTTPRefusesBrowserRequests(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestParseAllowedOrigins(t *testing.T) {
+	origins, err := ParseAllowedOrigins(
+		" https://App.Example.com:443/ , vscode-file://vscode-app,,http://h:8080")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{
+		"https://app.example.com":  true,
+		"vscode-file://vscode-app": true,
+		"http://h:8080":            true,
+	}, origins)
+
+	origins, err = ParseAllowedOrigins("")
+	require.NoError(t, err)
+	assert.Empty(t, origins)
+
+	// "*" and "null" would let any page, or any sandboxed page, in.
+	for _, wild := range []string{"*", "null", "NULL"} {
+		_, err := ParseAllowedOrigins(wild)
+		assert.ErrorContains(t, err, "any page", wild)
+	}
+	for _, bad := range []string{"app.example.com",
+		"https://a.example.com/path", "https://a.example.com?x=1",
+		"https://a.example.com#f", "https://user@a.example.com", "https://"} {
+		_, err := ParseAllowedOrigins(bad)
+		assert.Error(t, err, bad)
+	}
+}
+
+// An allowed origin gets CORS replies, so a client in a browser or
+// webview can work, and it still needs the token. Other origins are
+// refused as before.
+func TestHTTPAllowedOrigin(t *testing.T) {
+	const app = "https://app.example.com"
+	log := &lockedBuffer{}
+	logger := slog.New(slog.NewJSONHandler(log, nil))
+	server := newServer(func() api_proto.APIClient { return newFake() },
+		Options{Logger: logger})
+	ts := httptest.NewServer(newHTTPHandler(server, []byte(testToken),
+		time.Minute, map[string]bool{app: true}, logger))
+	t.Cleanup(ts.Close)
+	url := ts.URL + HTTPPath
+
+	do := func(method, origin, token string, extra map[string]string) *http.Response {
+		req, err := http.NewRequest(method, url, strings.NewReader(
+			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":`+
+				`{"protocolVersion":"2025-06-18","capabilities":{},`+
+				`"clientInfo":{"name":"page","version":"1"}}}`))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		for k, v := range extra {
+			req.Header.Set(k, v)
+		}
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		return res
+	}
+
+	// The browser's preflight, which carries no token.
+	res := do("OPTIONS", app, "", map[string]string{
+		"Access-Control-Request-Method":  "POST",
+		"Access-Control-Request-Headers": "authorization,content-type"})
+	assert.Equal(t, http.StatusNoContent, res.StatusCode)
+	assert.Equal(t, app, res.Header.Get("Access-Control-Allow-Origin"))
+	assert.Contains(t, res.Header.Get("Access-Control-Allow-Headers"), "Authorization")
+	assert.Contains(t, res.Header.Get("Access-Control-Allow-Methods"), "POST")
+	assert.Empty(t, res.Header.Get("Access-Control-Allow-Credentials"))
+
+	// With the token: served, readable by the page, session ID exposed.
+	res = do("POST", app, testToken, map[string]string{"Sec-Fetch-Site": "cross-site"})
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.Equal(t, app, res.Header.Get("Access-Control-Allow-Origin"))
+	assert.Contains(t, res.Header.Get("Access-Control-Expose-Headers"), "Mcp-Session-Id")
+	assert.NotEmpty(t, res.Header.Get("Mcp-Session-Id"))
+
+	// The origin doesn't replace the token.
+	res = do("POST", app, "", nil)
+	assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+	res = do("POST", app, "wrong", nil)
+	assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
+
+	// Browsers send the origin in lower case; matching ignores case.
+	res = do("POST", "HTTPS://APP.EXAMPLE.COM", testToken, nil)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+
+	// Any other origin is refused, preflight included, and gets no
+	// CORS headers.
+	for _, other := range []string{"https://evil.example.com",
+		"https://app.example.com:8443", "http://app.example.com", "null"} {
+		res = do("POST", other, testToken, nil)
+		assert.Equal(t, http.StatusForbidden, res.StatusCode, other)
+		assert.Empty(t, res.Header.Get("Access-Control-Allow-Origin"), other)
+		res = do("OPTIONS", other, "", map[string]string{
+			"Access-Control-Request-Method": "POST"})
+		assert.Equal(t, http.StatusForbidden, res.StatusCode, other)
+	}
+
+	// Without Origin, nothing changes.
+	res = do("POST", "", testToken, nil)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.Empty(t, res.Header.Get("Access-Control-Allow-Origin"))
+
+	// A whole session from the allowed origin works.
+	session, err := connectHTTP(t, url, testToken,
+		map[string]string{"Origin": app, "Sec-Fetch-Site": "cross-site"}, nil)
+	require.NoError(t, err)
+	_, err = session.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+}
+
 // A confirmation reaches the person over HTTP, and only a yes
 // collects.
 func TestHTTPConfirmationRoundTrip(t *testing.T) {
@@ -317,7 +433,7 @@ func TestServeHTTPS(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- serveHTTP(ctx, listener, newHTTPHandler(server, []byte(testToken),
-			time.Minute, slog.New(slog.DiscardHandler)))
+			time.Minute, nil, slog.New(slog.DiscardHandler)))
 	}()
 
 	pem_data, err := os.ReadFile(cert_file)

@@ -98,6 +98,12 @@ var (
 	mcp_tls_key = mcp_cmd.Flag("tls_key",
 		"With --listen: TLS private key file (PEM)").String()
 
+	mcp_allowed_origins = mcp_cmd.Flag("allowed_origins",
+		"With --listen: comma separated web origins (https://app.example.com) "+
+			"whose requests are accepted, for an MCP client that runs in a "+
+			"browser or webview; they still need the token. Requests with "+
+			"any other Origin get 403.").String()
+
 	mcp_session_timeout = mcp_cmd.Flag("session_timeout",
 		"With --listen: seconds before an idle session is closed").
 		Default("3600").Int()
@@ -152,15 +158,22 @@ func doMCP() error {
 		if err != nil {
 			return err
 		}
+		origins, err := mcp_proxy.ParseAllowedOrigins(*mcp_allowed_origins)
+		if err != nil {
+			return err
+		}
 		http_opts = &mcp_proxy.HTTPOptions{
 			Addr:           *mcp_listen,
 			CertFile:       *mcp_tls_cert,
 			KeyFile:        *mcp_tls_key,
 			Token:          token,
 			SessionTimeout: time.Duration(*mcp_session_timeout) * time.Second,
+			AllowedOrigins: origins,
 		}
-	} else if *mcp_token_file != "" || *mcp_tls_cert != "" || *mcp_tls_key != "" {
-		return fmt.Errorf("--token_file, --tls_cert and --tls_key only " +
+	} else if *mcp_token_file != "" || *mcp_tls_cert != "" ||
+		*mcp_tls_key != "" || *mcp_allowed_origins != "" {
+		return fmt.Errorf("--token_file, --tls_cert, --tls_key and " +
+			"--allowed_origins only " +
 			"apply with --listen")
 	}
 

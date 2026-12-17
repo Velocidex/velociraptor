@@ -308,9 +308,10 @@ claude mcp add --transport http velociraptor \
   get 401 and a line in the `--log` file. It refuses to start if the
   token holds fewer than 32 characters, fewer than 8 different ones,
   or anything but printable ASCII, or, on Linux and macOS, if the
-  token file or the TLS key can be read by other users (on Windows, check the file's permissions yourself, and
-  note that `>` in Windows PowerShell 5.1 writes UTF-16: use
-  `| Set-Content -Encoding ascii` instead). To change the token,
+  token file or the TLS key can be read by other users (on Windows,
+  check the files' permissions yourself, and note that `>` in Windows
+  PowerShell 5.1 writes UTF-16: use `| Set-Content -Encoding ascii`
+  instead). To change the token,
   change the file and restart.
 * **The token is a credential.** HTTPS keeps the API key off the AI
   client's machine, and limits such as `--collect_max_rows` still
@@ -324,17 +325,23 @@ claude mcp add --transport http velociraptor \
   trusts. To let something else handle TLS, listen on `127.0.0.1`
   behind a reverse proxy on the same host, or reach it through an SSH
   tunnel (`ssh -L 8443:127.0.0.1:8443 mcp-host`).
-* **Browsers are refused.** Requests a web page made (with an `Origin`
-  header, or a `Sec-Fetch-Site` header other than `none`) get 403,
-  token or not, so a malicious page can't reach the MCP through your
-  browser.
+* **Web pages are refused,** as the MCP spec requires: requests with
+  an `Origin` header, or a `Sec-Fetch-Site` header other than `none`,
+  get 403, token or not, so a malicious page can't use your browser
+  to reach the MCP. This guards against web pages only: any other
+  program can leave these headers out, and what stops it is the token
+  (and TLS).
+* **A client in a browser or webview** sends an `Origin` header. List
+  its origin with `--allowed_origins https://app.example.com` (exact
+  origins, comma separated; `*` and `null` are refused). Requests from
+  a listed origin get CORS headers so the browser lets the client read
+  the replies, and they still need the token.
 * **Sessions** that see no request for `--session_timeout` are closed;
   the AI client starts a new one.
-* **Clients:** any MCP client that can send an `Authorization` header
-  and no browser headers, such as Claude Code. Clients that send an
-  `Origin` header, as one running in a browser or webview may, get
-  403. Clients that only connect with OAuth, such as claude.ai
-  connectors, are not supported.
+* **Clients:** any MCP client that can send an `Authorization` header,
+  such as Claude Code; one that sends an `Origin` header needs
+  `--allowed_origins`. Clients that only connect with OAuth, such as
+  claude.ai connectors, are not supported.
 
 ## Flags
 
@@ -355,6 +362,7 @@ claude mcp add --transport http velociraptor \
 | `--token_file` | none | With `--listen`: file holding the bearer token callers must send |
 | `--tls_cert`, `--tls_key` | none | With `--listen`: TLS certificate and key (PEM); required unless the address is loopback |
 | `--session_timeout` | 3600 | With `--listen`: seconds before an idle session is closed |
+| `--allowed_origins` | none | With `--listen`: web origins whose requests are accepted (with CORS), for a client in a browser or webview; they still need the token |
 | `--allow_query_with_collect` | off | Allow `--enable query` together with `collect`, `hunt` or `server`, or with an API user that has more than the `api` role, which lets `run_vql` collect without those tools' confirmations |
 
 ## Logging
