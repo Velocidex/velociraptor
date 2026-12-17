@@ -1091,8 +1091,8 @@ www.velocidex.com/golang/evtx v0.2.1-0.20261214030330-d29c6e8260a6 h1:bN6/+aOL7O
 www.velocidex.com/golang/evtx v0.2.1-0.20261214030330-d29c6e8260a6/go.mod h1:AEH50xeMcAUGiCXLAueUOq800jFgFyqngyPt88fDzow=
 www.velocidex.com/golang/go-ese v0.2.1-0.20260812030448-458e8abf4a57 h1:CRdOpwPmVFzjfSrJXLj+xHOMyKfK4+WlJTf9IDMdXtk=
 www.velocidex.com/golang/go-ese v0.2.1-0.20260812030448-458e8abf4a57/go.mod h1:H1Gw62XkspXEtZPT2ep+L57GgdKIDHwueazxKnn5EXc=
-www.velocidex.com/golang/go-ntfs v0.2.2-0.20261103162018-5a41b3a7eccf h1:3etUhWxvko8QV1Cvmuc4Wye+30DWu8iL48HEmgMjWms=
-www.velocidex.com/golang/go-ntfs v0.2.2-0.20261103162018-5a41b3a7eccf/go.mod h1:4MSO8W9iNMXyBpjSpxApWfMjJUb9IWFD2Yis5JPZaSY=
+www.velocidex.com/golang/go-ntfs v0.2.2-0.20261217015306-8ea01a70917f h1:uhZPm18PDRdYwbohaafQUZB14EBhj+fDvzwswQhkMt8=
+www.velocidex.com/golang/go-ntfs v0.2.2-0.20261217015306-8ea01a70917f/go.mod h1:4MSO8W9iNMXyBpjSpxApWfMjJUb9IWFD2Yis5JPZaSY=
 www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68 h1:OGUCLS1Gcfmq3n1McBNBKTyj0T1J8Hwwvt8xazKFdsI=
 www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68/go.mod h1:byFva4x75NZZAnINjR4K4wWLjClmccJkDAwpYqSsWRw=
 www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980 h1:YZhTjoaHG0/wuIOYHDg4q5nlKLx4BOkfORsiv8hWmxw=
