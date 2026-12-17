@@ -359,6 +359,37 @@ func TestReadTokenFile(t *testing.T) {
 		assert.ErrorContains(t, err, "chmod 600")
 	}
 
+	// A UTF-8 byte order mark, as Notepad writes, is dropped.
+	require.NoError(t, os.Chmod(path, 0600))
+	require.NoError(t, os.WriteFile(path,
+		append([]byte{0xef, 0xbb, 0xbf}, []byte(testToken+"\r\n")...), 0600))
+	token, err = ReadTokenFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, testToken, string(token))
+
+	// UTF-16, as PowerShell 5.1's > writes, and characters a client
+	// can't send in the header are refused, not accepted and then
+	// matched by nothing.
+	utf16 := []byte{0xff, 0xfe}
+	for _, c := range testToken {
+		utf16 = append(utf16, byte(c), 0)
+	}
+	for name, content := range map[string][]byte{
+		"UTF-16":     utf16,
+		"space":      []byte(testToken[:20] + " " + testToken[20:]),
+		"NUL":        []byte(testToken + "\x00"),
+		"non-ASCII":  []byte(testToken + "é"),
+		"inner tab":  []byte(testToken[:20] + "\t" + testToken[20:]),
+		"inner line": []byte(testToken[:20] + "\n" + testToken[20:]),
+	} {
+		require.NoError(t, os.WriteFile(path, content, 0600))
+		_, err = ReadTokenFile(path)
+		assert.Error(t, err, name)
+	}
+	_ = os.WriteFile(path, utf16, 0600)
+	_, err = ReadTokenFile(path)
+	assert.ErrorContains(t, err, "UTF-16")
+
 	// WriteFile keeps an existing file's mode: make it private again.
 	require.NoError(t, os.Chmod(path, 0600))
 	require.NoError(t, os.WriteFile(path,

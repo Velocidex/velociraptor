@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -103,7 +104,26 @@ func ReadTokenFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("token file %s is larger than %d bytes; it "+
 			"should hold only the token", path, maxTokenFileBytes)
 	}
+	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) ||
+		bytes.HasPrefix(data, []byte{0xfe, 0xff}) {
+		return nil, fmt.Errorf("token file %s is saved as UTF-16; save it as "+
+			"plain text, for example in PowerShell: openssl rand -hex 32 | "+
+			"Set-Content -Encoding ascii %s", path, path)
+	}
+	// Notepad may start a file with a UTF-8 byte order mark.
+	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	token := strings.TrimSpace(string(data))
+	// A client sends the token in an Authorization header, split on
+	// white space: anything but printable ASCII without spaces could
+	// never match, and every request would get 401.
+	for _, c := range []byte(token) {
+		if c < 0x21 || c > 0x7e {
+			return nil, fmt.Errorf("token file %s holds a character a client "+
+				"can't send (byte 0x%02x); the token must be printable ASCII "+
+				"with no spaces, for example from: openssl rand -hex 32",
+				path, c)
+		}
+	}
 	if len(token) < minTokenLength {
 		return nil, fmt.Errorf("the token in %s is shorter than %d characters; "+
 			"make one with: openssl rand -hex 32 > %s", path, minTokenLength, path)

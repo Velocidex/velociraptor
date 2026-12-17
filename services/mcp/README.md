@@ -306,10 +306,12 @@ claude mcp add --transport http velociraptor \
 
 * **The token** is required. Requests without it, or with another,
   get 401 and a line in the `--log` file. It refuses to start if the
-  token holds fewer than 32 characters, or, on Linux and macOS, if
-  the token file can be read by other users (on Windows, check the
-  file's permissions yourself). To change the token, change the file
-  and restart.
+  token holds fewer than 32 characters or anything but printable
+  ASCII, or, on Linux and macOS, if the token file can be read by
+  other users (on Windows, check the file's permissions yourself, and
+  note that `>` in Windows PowerShell 5.1 writes UTF-16: use
+  `| Set-Content -Encoding ascii` instead). To change the token,
+  change the file and restart.
 * **The token is a credential.** HTTPS keeps the API key off the AI
   client's machine, and limits such as `--collect_max_rows` still
   apply to anyone with the token. But an agent that can read the
