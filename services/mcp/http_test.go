@@ -273,6 +273,19 @@ func TestListenRefusesPlainHTTPOffLoopback(t *testing.T) {
 	assert.True(t, strings.HasPrefix(url, "http://127.0.0.1:"), url)
 }
 
+// A TLS key others can read is refused, like the token file.
+func TestListenRefusesAReadableTLSKey(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no mode bits on Windows")
+	}
+	cert_file, key_file := writeTestCert(t)
+	require.NoError(t, os.Chmod(key_file, 0644))
+	_, _, err := listenHTTP(HTTPOptions{Addr: "127.0.0.1:0",
+		Token: []byte(testToken), CertFile: cert_file, KeyFile: key_file})
+	assert.ErrorContains(t, err, "TLS key")
+	assert.ErrorContains(t, err, "chmod 600")
+}
+
 func TestListenNeedsTokenAndBothTLSFiles(t *testing.T) {
 	_, _, err := listenHTTP(HTTPOptions{Addr: "127.0.0.1:0"})
 	assert.ErrorContains(t, err, "bearer token")
@@ -396,6 +409,11 @@ func TestReadTokenFile(t *testing.T) {
 		[]byte(strings.Repeat("a", maxTokenFileBytes+1)), 0600))
 	_, err = ReadTokenFile(path)
 	assert.ErrorContains(t, err, "larger than")
+
+	// Long enough but easy to guess.
+	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("ab", 20)), 0600))
+	_, err = ReadTokenFile(path)
+	assert.ErrorContains(t, err, "too easy to guess")
 
 	_, err = ReadTokenFile(filepath.Join(dir, "missing"))
 	assert.Error(t, err)

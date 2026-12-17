@@ -50,6 +50,13 @@ const minTokenLength = 32
 // maxTokenFileBytes bounds what is read from --token_file.
 const maxTokenFileBytes = 4096
 
+// minTokenDistinct is the fewest different characters a token may
+// use.
+const minTokenDistinct = 8
+
+// maxKeyFileBytes bounds what is read from --tls_key.
+const maxKeyFileBytes = 1 << 20
+
 // remoteAddrHeader carries the caller's address from the HTTP layer
 // to the tool calls' log line. It is always overwritten with the
 // connection's address, so a client cannot set it.
@@ -79,30 +86,9 @@ type HTTPOptions struct {
 // be readable by other users, since anyone with the token can use
 // the MCP as its API user.
 func ReadTokenFile(path string) ([]byte, error) {
-	// Check and read the same open file, so it can't be swapped
-	// between the two.
-	fd, err := os.Open(path)
+	data, err := readPrivateFile("token file", path, maxTokenFileBytes)
 	if err != nil {
 		return nil, err
-	}
-	defer fd.Close()
-	info, err := fd.Stat()
-	if err != nil {
-		return nil, err
-	}
-	// Windows has ACLs, not mode bits: there the file's permissions
-	// are the operator's to check.
-	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("token file %s can be read by other users "+
-			"(mode %v); run chmod 600 %s", path, info.Mode().Perm(), path)
-	}
-	data, err := io.ReadAll(io.LimitReader(fd, maxTokenFileBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > maxTokenFileBytes {
-		return nil, fmt.Errorf("token file %s is larger than %d bytes; it "+
-			"should hold only the token", path, maxTokenFileBytes)
 	}
 	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) ||
 		bytes.HasPrefix(data, []byte{0xfe, 0xff}) {
@@ -128,7 +114,49 @@ func ReadTokenFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("the token in %s is shorter than %d characters; "+
 			"make one with: openssl rand -hex 32 > %s", path, minTokenLength, path)
 	}
+	// Length alone lets through tokens such as 32 copies of one
+	// letter. A random token has many more distinct characters: hex
+	// has 16 to choose from.
+	distinct := map[byte]bool{}
+	for _, c := range []byte(token) {
+		distinct[c] = true
+	}
+	if len(distinct) < minTokenDistinct {
+		return nil, fmt.Errorf("the token in %s is too easy to guess: it uses "+
+			"fewer than %d different characters; make a random one with: "+
+			"openssl rand -hex 32 > %s", path, minTokenDistinct, path)
+	}
 	return []byte(token), nil
+}
+
+// readPrivateFile reads a file that must not be readable by other
+// users, such as the token or the TLS key. It checks and reads the
+// same open file, so the file can't be swapped between the two, and
+// reads at most limit bytes.
+func readPrivateFile(what, path string, limit int) ([]byte, error) {
+	fd, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer fd.Close()
+	info, err := fd.Stat()
+	if err != nil {
+		return nil, err
+	}
+	// Windows has ACLs, not mode bits: there the file's permissions
+	// are the operator's to check.
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("%s %s can be read by other users "+
+			"(mode %v); run chmod 600 %s", what, path, info.Mode().Perm(), path)
+	}
+	data, err := io.ReadAll(io.LimitReader(fd, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > limit {
+		return nil, fmt.Errorf("%s %s is larger than %d bytes", what, path, limit)
+	}
+	return data, nil
 }
 
 // ServeHTTP serves the MCP server over streamable HTTP until ctx is
@@ -164,7 +192,18 @@ func listenHTTP(opts HTTPOptions) (net.Listener, string, error) {
 
 	var tls_config *tls.Config
 	if use_tls {
-		cert, err := tls.LoadX509KeyPair(opts.CertFile, opts.KeyFile)
+		// Whoever can read the key can pose as this endpoint and
+		// collect the tokens clients send, so it gets the token
+		// file's check.
+		key, err := readPrivateFile("TLS key", opts.KeyFile, maxKeyFileBytes)
+		if err != nil {
+			return nil, "", err
+		}
+		cert_pem, err := os.ReadFile(opts.CertFile)
+		if err != nil {
+			return nil, "", err
+		}
+		cert, err := tls.X509KeyPair(cert_pem, key)
 		if err != nil {
 			return nil, "", err
 		}

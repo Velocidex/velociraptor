@@ -288,7 +288,7 @@ On the MCP host:
 
 ```bash
 openssl rand -hex 32 > mcp-alice.token
-chmod 600 mcp-alice.token
+chmod 600 mcp-alice.token mcp.key
 velociraptor --api_config mcp-alice.api.yaml mcp --enable collect \
     --listen 0.0.0.0:8443 --token_file mcp-alice.token \
     --tls_cert mcp.crt --tls_key mcp.key --log mcp-calls.log
@@ -306,9 +306,9 @@ claude mcp add --transport http velociraptor \
 
 * **The token** is required. Requests without it, or with another,
   get 401 and a line in the `--log` file. It refuses to start if the
-  token holds fewer than 32 characters or anything but printable
-  ASCII, or, on Linux and macOS, if the token file can be read by
-  other users (on Windows, check the file's permissions yourself, and
+  token holds fewer than 32 characters, fewer than 8 different ones,
+  or anything but printable ASCII, or, on Linux and macOS, if the
+  token file or the TLS key can be read by other users (on Windows, check the file's permissions yourself, and
   note that `>` in Windows PowerShell 5.1 writes UTF-16: use
   `| Set-Content -Encoding ascii` instead). To change the token,
   change the file and restart.
