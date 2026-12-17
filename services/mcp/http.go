@@ -356,8 +356,14 @@ func (self *rejectLog) log(r *http.Request, status int) {
 // neither. Refusing them stops a page from reaching the MCP through
 // the browser, by DNS rebinding or otherwise, whatever its Host
 // header says: a second guard besides the token.
+//
+// Sec-Fetch-Site "none" means the user, not a page, started the
+// request, and Chromium's own network stack (which Electron apps can
+// use) may send it, so it doesn't count; net/http's
+// CrossOriginProtection treats it the same way.
 func fromBrowser(r *http.Request) bool {
-	return r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != ""
+	site := r.Header.Get("Sec-Fetch-Site")
+	return r.Header.Get("Origin") != "" || (site != "" && site != "none")
 }
 
 func isLoopback(addr net.Addr) bool {

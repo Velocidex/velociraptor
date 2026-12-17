@@ -218,6 +218,8 @@ func TestHTTPRefusesBrowserRequests(t *testing.T) {
 		{"Origin": "https://evil.example.com"},
 		{"Origin": "null"},
 		{"Sec-Fetch-Site": "same-origin"},
+		{"Sec-Fetch-Site": "cross-site"},
+		{"Sec-Fetch-Site": "none", "Origin": "https://evil.example.com"},
 	} {
 		req, err := http.NewRequest("POST", url, strings.NewReader(
 			`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
@@ -236,6 +238,12 @@ func TestHTTPRefusesBrowserRequests(t *testing.T) {
 		assert.Error(t, err, "%v", header)
 	}
 	assert.Contains(t, log.String(), `"status":403`)
+
+	// "none": the user, not a page, started the request, as an
+	// Electron app's own network stack may say. It gets through.
+	_, err := connectHTTP(t, url, testToken,
+		map[string]string{"Sec-Fetch-Site": "none"}, nil)
+	assert.NoError(t, err)
 }
 
 // A confirmation reaches the person over HTTP, and only a yes
