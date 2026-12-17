@@ -359,8 +359,10 @@ its arguments, how long it took, the reply size and any error. When
 the server refused part of a call that otherwise worked, such as a
 `collect_client()` or `label()` inside a `run_vql` query, the line also
 lists those refusals under `denied`. Over HTTP each line also has the
-`session` and the caller's `remote` address, and every request
-refused for a missing or wrong token is logged as `rejected request`.
+`session` and the caller's `remote` address, and requests refused
+for a missing or wrong token, or for coming from a browser, are logged
+as `rejected request`: up to 10 a minute, with the rest counted in a
+`rejected requests not logged` line.
 Collections and hunts are also in the server's audit log
 (`Server.Audit.Logs`) under the API user's name.
 

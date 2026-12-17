@@ -165,6 +165,24 @@ func TestHTTPServesToolsWithToken(t *testing.T) {
 	assert.NotContains(t, line, "6.6.6.6")
 }
 
+// A flood of refused requests logs at most rejectLogMax lines a
+// minute; the rest are counted.
+func TestRejectedRequestsLogIsLimited(t *testing.T) {
+	log := &lockedBuffer{}
+	limiter := &rejectLog{logger: slog.New(slog.NewJSONHandler(log, nil))}
+	req := httptest.NewRequest("POST", HTTPPath, nil)
+	for i := 0; i < 50; i++ {
+		limiter.log(req, http.StatusUnauthorized)
+	}
+	assert.Equal(t, rejectLogMax, strings.Count(log.String(), `"msg":"rejected request"`))
+
+	// A minute later the count is logged, and logging starts again.
+	limiter.window = limiter.window.Add(-time.Minute)
+	limiter.log(req, http.StatusUnauthorized)
+	assert.Contains(t, log.String(), `"msg":"rejected requests not logged","count":40`)
+	assert.Equal(t, rejectLogMax+1, strings.Count(log.String(), `"msg":"rejected request"`))
+}
+
 // Behind a reverse proxy on the same host, requests reach a loopback
 // address with the proxy's public Host header. The token is the
 // guard, not the Host header.

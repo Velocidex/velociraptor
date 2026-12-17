@@ -25,12 +25,14 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -73,7 +75,14 @@ type HTTPOptions struct {
 // be readable by other users, since anyone with the token can use
 // the MCP as its API user.
 func ReadTokenFile(path string) ([]byte, error) {
-	info, err := os.Stat(path)
+	// Check and read the same open file, so it can't be swapped
+	// between the two.
+	fd, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer fd.Close()
+	info, err := fd.Stat()
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +92,7 @@ func ReadTokenFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("token file %s can be read by other users "+
 			"(mode %v); run chmod 600 %s", path, info.Mode().Perm(), path)
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(io.LimitReader(fd, 4096))
 	if err != nil {
 		return nil, err
 	}
@@ -224,6 +233,7 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 
 	mux := http.NewServeMux()
 	mux.Handle(HTTPPath, protected)
+	rejected := &rejectLog{logger: logger}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set(remoteAddrHeader, r.RemoteAddr)
@@ -235,10 +245,43 @@ func newHTTPHandler(server *sdk.Server, token []byte,
 			mux.ServeHTTP(rec, r)
 		}
 		if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden {
-			logger.Warn("rejected request", "remote", r.RemoteAddr,
-				"method", r.Method, "path", r.URL.Path, "status", rec.status)
+			rejected.log(r, rec.status)
 		}
 	})
+}
+
+// rejectLog logs refused requests, but at most rejectLogMax a
+// minute, so that a flood of them can't fill the --log file's disk.
+// The ones it leaves out are counted in a line with the next one it
+// logs.
+type rejectLog struct {
+	mu      sync.Mutex
+	logger  *slog.Logger
+	window  time.Time
+	logged  int
+	skipped int
+}
+
+const rejectLogMax = 10
+
+func (self *rejectLog) log(r *http.Request, status int) {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	now := time.Now()
+	if now.Sub(self.window) >= time.Minute {
+		if self.skipped > 0 {
+			self.logger.Warn("rejected requests not logged",
+				"count", self.skipped, "since", self.window)
+		}
+		self.window, self.logged, self.skipped = now, 0, 0
+	}
+	if self.logged >= rejectLogMax {
+		self.skipped++
+		return
+	}
+	self.logged++
+	self.logger.Warn("rejected request", "remote", r.RemoteAddr,
+		"method", r.Method, "path", r.URL.Path, "status", status)
 }
 
 // fromBrowser is true for requests a web page made. Browsers add
