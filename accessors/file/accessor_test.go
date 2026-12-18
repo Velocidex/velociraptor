@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/config"
