@@ -164,8 +164,10 @@ func StartMCPService(
 		_ = gateway.Close()
 	}()
 
-	logger.Info("Launched MCP service on https://%v%v (root org; other orgs at %v/<org id>)",
-		bind_addr, mcp_service.HTTPPath, mcp_service.HTTPPath)
+	// No angle brackets: the logger takes them for colour markup.
+	logger.Info("Launched MCP service on https://%v%v for the root org, "+
+		"and %v/ORG_ID for each other org", bind_addr, mcp_service.HTTPPath,
+		mcp_service.HTTPPath)
 	return nil
 }
 
