@@ -318,10 +318,15 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 
 	// The user must exist: pinning above is skipped for users issued
 	// a certificate before pinning existed.
-	_, err = services.GetUserManager().GetUser(
+	record, err := services.GetUserManager().GetUser(
 		r.Context(), utils.GetSuperuserName(config_obj), name)
 	if err != nil {
 		return "", fmt.Errorf("no user %v", name)
+	}
+
+	// The GUI turns locked users away; so does the MCP service.
+	if record.Locked {
+		return "", fmt.Errorf("user %v is locked", name)
 	}
 	return name, nil
 }

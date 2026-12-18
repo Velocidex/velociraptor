@@ -226,6 +226,24 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	self.refused(status, body, "user alice does not have the MCP permission")
 
+	// Locking a user cuts off a session already open, as the GUI
+	// turns locked users away.
+	status, session, body, err = self.post(&bob, "", mcpInitialize)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status, body)
+	user_manager := services.GetUserManager()
+	record, err := user_manager.GetUser(self.Ctx,
+		utils.GetSuperuserName(self.ConfigObj), "bob")
+	require.NoError(t, err)
+	record.Locked = true
+	require.NoError(t, user_manager.SetUser(self.Ctx, record))
+	status, _, body, err = self.post(&bob, session, mcpToolsList)
+	require.NoError(t, err)
+	self.refused(status, body, "user bob is locked")
+	status, _, body, err = self.post(&bob, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, "user bob is locked")
+
 	// A notification has no id to answer, so it gets the HTTP status.
 	status, _, body, err = self.post(&alice, session,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
