@@ -187,6 +187,28 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	self.refused(status, body, "")
 
+	// A user with no pinned certificate, such as one made in the GUI,
+	// on a certificate from the right CA with that name: every client
+	// config carries one of those, so it is refused...
+	gina_bundle, err := crypto.GenerateServerCert(self.ConfigObj, "gina")
+	require.NoError(t, err)
+	require.NoError(t, services.GetUserManager().SetUser(self.Ctx,
+		&api_proto.VelociraptorUser{Name: "gina"}))
+	require.NoError(t, services.SetPolicy(self.ConfigObj, "gina",
+		&acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true}))
+	gina := self.keyPair(gina_bundle)
+	status, _, body, err = self.post(&gina, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, "not the one issued to its user")
+
+	// ...unless pinning is turned off.
+	self.ConfigObj.Security = &config_proto.Security{
+		DisableApiCertificatePinning: true}
+	status, _, body, err = self.post(&gina, "", mcpInitialize)
+	self.ConfigObj.Security = nil
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status, body)
+
 	// An administrator without the MCP permission.
 	status, _, body, err = self.post(&carol, "", mcpInitialize)
 	require.NoError(t, err)

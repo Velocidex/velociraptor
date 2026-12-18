@@ -364,10 +364,12 @@ uses, and each certificate names a Velociraptor user:
   built-in role includes it, `administrator` included: grant it on
   purpose. It is checked on every request, so taking it away cuts off
   sessions already open ([when changes apply](#when-changes-apply)).
-* **The certificate must be the one issued to its user.** It is
-  checked against the Velociraptor CA and the fingerprint pinned to
-  the user, as on the gRPC API. The server's own identities and
-  locked users are refused.
+* **The certificate must be the one issued to its user** by `config
+  api_client`. It is checked against the Velociraptor CA and the
+  fingerprint pinned to the user. Unlike the gRPC API, a user with no
+  pinned certificate, such as one made in the GUI, is refused: every
+  client config carries a certificate from the same CA. The server's
+  own identities and locked users are refused too.
 * **Tiers and limits** come from the `MCP` section of the server
   config and apply to everyone; each user's own permissions limit what
   the tiers can do.
@@ -490,7 +492,7 @@ send it to sign in with OAuth.
 |---|---|---|
 | A TLS handshake error, and one in the server's log | No client certificate, or one from another CA | Step 3; check the environment variables were set before Claude Code started |
 | A certificate name or trust error | The URL's host isn't `Frontend.hostname`, or `NODE_EXTRA_CA_CERTS` is missing | Connect by `Frontend.hostname`, or set `Frontend.tls_certificate_filename` |
-| `the client certificate is not the one issued to its user` | A replaced certificate, or one not issued by `config api_client` | Issue a new one |
+| `the client certificate is not the one issued to its user` | A replaced certificate, one not issued by `config api_client`, or a user with no certificate from it, such as one made in the GUI | Issue one with `config api_client` |
 | `user ... does not have the MCP permission in org ...` | No `mcp` in that org, or no such org | Step 2 |
 | `user ... is locked` | The user's record is locked | Unlock the user |
 | `PermissionDenied ...` in a tool's result | The user lacks the permission for that call | Grant it, or leave the tier out |
@@ -533,7 +535,8 @@ Collections and hunts are also in the server's audit log
 
 When the server serves MCP, tool calls and rejected requests go to the
 frontend's log, with the user and org on each line, and refused
-certificates and permissions are also written to the audit log.
+certificates and permissions are also written to the audit log: up to
+10 a minute, with the rest counted in a line in the frontend's log.
 
 ## Tests
 

@@ -250,10 +250,11 @@ func mcpCAPool(config_obj *config_proto.Config) (*x509.CertPool, error) {
 // to and checks that the user has the MCP permission in org.
 func mcpIdentify(config_obj *config_proto.Config,
 	ca_pool *x509.CertPool) mcp_service.Identify {
+	limit := &auditLimit{now: time.Now}
 	return func(r *http.Request, org string) (string, int, error) {
 		user, err := mcpCertUser(r, config_obj, ca_pool)
 		if err != nil {
-			mcpAudit(r, config_obj, "", "MCP: client certificate refused")
+			limit.audit(r, config_obj, "", "MCP: client certificate refused")
 			return "", http.StatusUnauthorized, err
 		}
 
@@ -274,7 +275,7 @@ func mcpIdentify(config_obj *config_proto.Config,
 			ok, err = services.CheckAccess(org_config, user, acls.MCP)
 		}
 		if err != nil || !ok {
-			mcpAudit(r, config_obj, user, "MCP: user lacks the MCP permission")
+			limit.audit(r, config_obj, user, "MCP: user lacks the MCP permission")
 			return "", http.StatusForbidden, fmt.Errorf(
 				"user %v does not have the MCP permission in org %v", user, org)
 		}
@@ -316,12 +317,19 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 			"not a user", name)
 	}
 
-	// The user must exist: pinning above is skipped for users issued
-	// a certificate before pinning existed.
 	record, err := services.GetUserManager().GetUser(
 		r.Context(), utils.GetSuperuserName(config_obj), name)
 	if err != nil {
 		return "", fmt.Errorf("no user %v", name)
+	}
+
+	// VerifyFingerprint lets in a user with no pinned certificate,
+	// such as one made in the GUI, on any certificate from the CA
+	// with that name, and every client config carries one of those.
+	// This port is new and meant to be reached, so it requires the
+	// pin that config api_client sets, unless pinning is off.
+	if len(record.CertificateFingerprint) == 0 && !pinningDisabled(config_obj) {
+		return "", errors.New("the client certificate is not the one issued to its user")
 	}
 
 	// The GUI turns locked users away; so does the MCP service.
@@ -329,6 +337,55 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 		return "", fmt.Errorf("user %v is locked", name)
 	}
 	return name, nil
+}
+
+func pinningDisabled(config_obj *config_proto.Config) bool {
+	return config_obj.Security != nil &&
+		config_obj.Security.DisableApiCertificatePinning
+}
+
+// mcpAuditMax is the most refusals written to the audit log in a
+// minute. Any client's own certificate passes the TLS handshake, so
+// without a limit one endpoint could fill the audit log.
+const mcpAuditMax = 10
+
+// auditLimit counts audit records in one-minute windows.
+type auditLimit struct {
+	mu      sync.Mutex
+	now     func() time.Time
+	window  time.Time
+	written int
+	skipped int
+}
+
+// allow says whether to write one more record, and how many were
+// skipped in the window that just ended, to report once.
+func (self *auditLimit) allow() (ok bool, skipped int) {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	now := self.now()
+	if now.Sub(self.window) >= time.Minute {
+		skipped = self.skipped
+		self.window, self.written, self.skipped = now, 0, 0
+	}
+	if self.written >= mcpAuditMax {
+		self.skipped++
+		return false, skipped
+	}
+	self.written++
+	return true, skipped
+}
+
+func (self *auditLimit) audit(r *http.Request, config_obj *config_proto.Config,
+	user, operation string) {
+	ok, skipped := self.allow()
+	if skipped > 0 {
+		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
+		logger.Warn("MCP: %v refused requests in the last minute were not audited", skipped)
+	}
+	if ok {
+		mcpAudit(r, config_obj, user, operation)
+	}
 }
 
 func mcpAudit(r *http.Request, config_obj *config_proto.Config,
