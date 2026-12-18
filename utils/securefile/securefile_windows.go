@@ -118,8 +118,11 @@ func hasOnlyTrustedWriters(path string) bool {
 		return false
 	}
 
-	const writeMask = uint32(windows.GENERIC_WRITE) |
-		uint32(windows.FILE_GENERIC_WRITE) |
+	// Do not use FILE_GENERIC_WRITE here: it includes SYNCHRONIZE
+	// and READ_CONTROL, which are present on ordinary read-only ACEs
+	// and would make such ACEs look like write access.
+	const writeMask = uint32(windows.GENERIC_ALL) |
+		uint32(windows.GENERIC_WRITE) |
 		uint32(windows.WRITE_DAC) |
 		uint32(windows.WRITE_OWNER) |
 		uint32(windows.DELETE) |
@@ -132,6 +135,13 @@ func hasOnlyTrustedWriters(path string) bool {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(dacl, i, &ace); err != nil {
 			return false
+		}
+		if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 {
+			// Inherit-only ACEs do not grant access to this object
+			// itself. For example, the default C:\Users DACL includes
+			// an inherit-only CREATOR OWNER full-control ACE which
+			// applies to child objects, not to C:\Users.
+			continue
 		}
 		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
 			// Be conservative: deny/object ACEs are not something we
