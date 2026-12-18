@@ -280,7 +280,7 @@ func (self *MCPServiceTest) refused(status int, body, reason string) {
 	t := self.T()
 	assert.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"error":{"code":-32001,"message":"`, body)
-	// The request's own id, echoed.
+	// The id of the request, echoed.
 	assert.Regexp(t, `"id":[12],`, body)
 	assert.Contains(t, body, reason)
 }

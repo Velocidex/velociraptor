@@ -133,8 +133,8 @@ func (self Options) withDefaults() Options {
 }
 
 // Settings names the settings the query tier's refusals point to, in
-// the operator's own terms: velociraptor mcp's flags, or the fields of
-// the MCP config section.
+// the operator's own terms: the flags of velociraptor mcp, or the
+// fields of the MCP config section.
 type Settings struct {
 	// Turns the query tier on.
 	EnableQuery string
@@ -151,7 +151,7 @@ type Settings struct {
 	SeparateTiers, APIRoleUser string
 }
 
-// CLISettings are velociraptor mcp's flags.
+// CLISettings are the flags of velociraptor mcp.
 var CLISettings = Settings{
 	EnableQuery: "--enable query",
 	Allow:       "--allow_query_with_collect",

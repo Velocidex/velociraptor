@@ -135,7 +135,7 @@ func AsUser(gateway grpc.ClientConnInterface, user, org string) api_proto.APICli
 // HTTP status to send and a reason the caller may see.
 type Identify func(r *http.Request, org string) (user string, status int, err error)
 
-// orgFromPath gives the org a request's path names: HTTPPath is the
+// orgFromPath gives the org the path of a request names: HTTPPath is the
 // root org, HTTPPath/<org id> another one.
 func orgFromPath(path string) (org string, ok bool) {
 	if path == HTTPPath {

@@ -178,7 +178,7 @@ func StartMCPService(
 		_ = gateway.Close()
 	}()
 
-	// No angle brackets: the logger takes them for colour markup.
+	// No angle brackets: the logger takes them for color markup.
 	logger.Info("Launched MCP service on https://%v%v for the root org, "+
 		"and %v/ORG_ID for each other org", bind_addr, mcp_service.HTTPPath,
 		mcp_service.HTTPPath)
@@ -457,7 +457,7 @@ func (self *mcpLogWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// The logger takes <...> for colour markup and drops it, and tool
+// The logger takes <...> for color markup and drops it, and tool
 // arguments come from the model: escape the brackets, as JSON does,
 // so the line records exactly what was called.
 var mcpLogEscaper = strings.NewReplacer("<", `\u003c`, ">", `\u003e`)

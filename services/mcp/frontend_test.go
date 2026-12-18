@@ -96,8 +96,8 @@ func TestParseTiersAndOptions(t *testing.T) {
 	assert.ErrorContains(t, err, `unknown tier "admin"`)
 
 	// The query tier with one that collects needs the override, and
-	// the refusal names the config's fields, not velociraptor mcp's
-	// flags.
+	// the refusal names the config's fields, not the flags of
+	// velociraptor mcp.
 	_, _, err = OptionsFromConfig(&config_proto.MCPConfig{
 		Enable: []string{"query", "collect"}}, "test")
 	require.Error(t, err)
