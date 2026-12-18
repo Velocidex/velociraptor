@@ -92,13 +92,14 @@ func OptionsFromConfig(cfg *config_proto.MCPConfig, version string) (
 	return opts.withDefaults(), warning, nil
 }
 
-// userConn stamps one user on every call made through the gateway
-// connection, as the GUI's gateway does for the signed-in user. It
-// works below the API client, so no call can leave it out: one that
+// userConn stamps one user and org on every call made through the
+// gateway connection, as the GUI's gateway does for the signed-in user.
+// It works below the API client, so no call can leave it out: one that
 // did would run as the gateway itself.
 type userConn struct {
 	conn grpc.ClientConnInterface
 	user string
+	org  string
 }
 
 func (self userConn) withUser(ctx context.Context) context.Context {
@@ -107,6 +108,7 @@ func (self userConn) withUser(ctx context.Context) context.Context {
 	md, _ := metadata.FromOutgoingContext(ctx)
 	md = md.Copy()
 	md.Set(constants.GRPC_MD_USER, utils.Quote(self.user))
+	md.Set(constants.GRPC_MD_ORG_ID, utils.NormalizedOrgId(self.org))
 	return metadata.NewOutgoingContext(ctx, md)
 }
 
@@ -120,17 +122,45 @@ func (self userConn) NewStream(ctx context.Context, desc *grpc.StreamDesc,
 	return self.conn.NewStream(self.withUser(ctx), desc, method, opts...)
 }
 
-// AsUser is an API client whose every call runs as user. gateway must
-// be a connection made with the gateway's identity (GRPC_GW): the API
-// server takes the user from the call only from the gateway.
-func AsUser(gateway grpc.ClientConnInterface, user string) api_proto.APIClient {
-	return api_proto.NewAPIClient(userConn{conn: gateway, user: user})
+// AsUser is an API client whose every call runs as user, in org ("" or
+// "root" for the root org). gateway must be a connection made with the
+// gateway's identity (GRPC_GW): the API server takes the user and org
+// from the call only from the gateway.
+func AsUser(gateway grpc.ClientConnInterface, user, org string) api_proto.APIClient {
+	return api_proto.NewAPIClient(userConn{conn: gateway, user: user, org: org})
 }
 
 // Identify says which Velociraptor user made a request, and whether
-// that user may use the MCP service. A refusal comes with the HTTP
-// status to send and a reason the caller may see.
-type Identify func(r *http.Request) (user string, status int, err error)
+// that user may use the MCP service in org. A refusal comes with the
+// HTTP status to send and a reason the caller may see.
+type Identify func(r *http.Request, org string) (user string, status int, err error)
+
+// orgFromPath gives the org a request's path names: HTTPPath is the
+// root org, HTTPPath/<org id> another one.
+func orgFromPath(path string) (org string, ok bool) {
+	if path == HTTPPath {
+		return "root", true
+	}
+	org, found := strings.CutPrefix(path, HTTPPath+"/")
+	if !found || !validOrgID(org) {
+		return "", false
+	}
+	return utils.NormalizedOrgId(org), true
+}
+
+// validOrgID keeps a path's org ID to what org IDs are made of.
+func validOrgID(org string) bool {
+	if org == "" || len(org) > 64 {
+		return false
+	}
+	for _, c := range org {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
+			c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
 
 // FrontendOptions configures NewFrontendHandler.
 type FrontendOptions struct {
@@ -150,11 +180,12 @@ type FrontendOptions struct {
 	Logger *slog.Logger
 }
 
-// NewFrontendHandler serves MCP at HTTPPath, each request as the
-// user Identify finds. Every request is identified again, so taking
-// away a user's MCP permission takes effect at once. Each user has
-// sessions of their own: a session ID works only for the user that
-// opened the session.
+// NewFrontendHandler serves MCP at HTTPPath for the root org and at
+// HTTPPath/<org id> for others, each request as the user Identify
+// finds. Every request is identified again, so taking away a user's
+// MCP permission takes effect at once. Each user has sessions of their
+// own in each org: a session ID works only for the user that opened
+// it, in the org it was opened in.
 func NewFrontendHandler(opts FrontendOptions) http.Handler {
 	logger := opts.Logger
 	if logger == nil {
@@ -163,16 +194,18 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 	opts.Server.Logger = logger
 	rejected := &rejectLog{logger: logger}
 
+	type userOrg struct{ user, org string }
 	var mu sync.Mutex
-	per_user := map[string]http.Handler{}
-	userHandler := func(user string) http.Handler {
+	per_user := map[userOrg]http.Handler{}
+	userHandler := func(user, org string) http.Handler {
 		mu.Lock()
 		defer mu.Unlock()
-		h, ok := per_user[user]
+		key := userOrg{user: user, org: org}
+		h, ok := per_user[key]
 		if !ok {
 			server_opts := opts.Server
-			server_opts.Logger = logger.With("api_user", user)
-			api := AsUser(opts.Gateway, user)
+			server_opts.Logger = logger.With("api_user", user, "org", org)
+			api := AsUser(opts.Gateway, user, org)
 			h = sdk.NewStreamableHTTPHandler(
 				// Called for each new session: a fresh server, so
 				// the query tier's check of the user starts over.
@@ -188,7 +221,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 					// server does not have.
 					DisableLocalhostProtection: true,
 				})
-			per_user[user] = h
+			per_user[key] = h
 		}
 		return h
 	}
@@ -202,7 +235,8 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 			}
 		}()
 
-		if r.URL.Path != HTTPPath {
+		org, ok := orgFromPath(r.URL.Path)
+		if !ok {
 			http.NotFound(rec, r)
 			return
 		}
@@ -212,7 +246,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 			return
 		}
 
-		user, status, err := opts.Identify(r)
+		user, status, err := opts.Identify(r, org)
 		if err != nil {
 			refuse(rec, r, status, err.Error(), rejected)
 			return
@@ -223,7 +257,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 		if r.Method == http.MethodPost && r.Header.Get("Mcp-Session-Id") == "" &&
 			opts.Server.Tiers[TierQuery] {
 			check_ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-			_, err := CheckQueryUserFor(check_ctx, AsUser(opts.Gateway, user),
+			_, err := CheckQueryUserFor(check_ctx, AsUser(opts.Gateway, user, org),
 				opts.Server.AllowQueryWithCollect, ConfigSettings)
 			cancel()
 			if err != nil {
@@ -232,7 +266,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 			}
 		}
 
-		userHandler(user).ServeHTTP(rec, r)
+		userHandler(user, org).ServeHTTP(rec, r)
 	})
 }
 

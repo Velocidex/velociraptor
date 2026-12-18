@@ -164,7 +164,8 @@ func StartMCPService(
 		_ = gateway.Close()
 	}()
 
-	logger.Info("Launched MCP service on https://%v%v", bind_addr, mcp_service.HTTPPath)
+	logger.Info("Launched MCP service on https://%v%v (root org; other orgs at %v/<org id>)",
+		bind_addr, mcp_service.HTTPPath, mcp_service.HTTPPath)
 	return nil
 }
 
@@ -244,21 +245,36 @@ func mcpCAPool(config_obj *config_proto.Config) (*x509.CertPool, error) {
 }
 
 // mcpIdentify finds the user a request's client certificate is pinned
-// to and checks that the user has the MCP permission.
+// to and checks that the user has the MCP permission in org.
 func mcpIdentify(config_obj *config_proto.Config,
 	ca_pool *x509.CertPool) mcp_service.Identify {
-	return func(r *http.Request) (string, int, error) {
+	return func(r *http.Request, org string) (string, int, error) {
 		user, err := mcpCertUser(r, config_obj, ca_pool)
 		if err != nil {
 			mcpAudit(r, config_obj, "", "MCP: client certificate refused")
 			return "", http.StatusUnauthorized, err
 		}
 
-		ok, err := services.CheckAccess(config_obj, user, acls.MCP)
+		// An org that doesn't exist and one the user isn't in are
+		// refused alike, so the reply doesn't say which orgs exist.
+		org_config := config_obj
+		if !utils.IsRootOrg(org) {
+			org_manager, err := services.GetOrgManager()
+			if err == nil {
+				org_config, err = org_manager.GetOrgConfig(org)
+			}
+			if err != nil {
+				org_config = nil
+			}
+		}
+		ok := false
+		if org_config != nil {
+			ok, err = services.CheckAccess(org_config, user, acls.MCP)
+		}
 		if err != nil || !ok {
 			mcpAudit(r, config_obj, user, "MCP: user lacks the MCP permission")
 			return "", http.StatusForbidden, fmt.Errorf(
-				"user %v does not have the MCP permission", user)
+				"user %v does not have the MCP permission in org %v", user, org)
 		}
 		return user, 0, nil
 	}

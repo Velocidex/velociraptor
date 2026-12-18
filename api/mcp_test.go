@@ -103,6 +103,11 @@ func (self *MCPServiceTest) keyPair(bundle *crypto.CertBundle) tls.Certificate {
 // status, the session ID and the body.
 func (self *MCPServiceTest) post(cert *tls.Certificate, session, body string,
 	headers ...string) (int, string, string, error) {
+	return self.postTo(self.url, cert, session, body, headers...)
+}
+
+func (self *MCPServiceTest) postTo(url string, cert *tls.Certificate, session, body string,
+	headers ...string) (int, string, string, error) {
 	tls_config := &tls.Config{RootCAs: self.ca_pool, ServerName: self.server}
 	if cert != nil {
 		tls_config.Certificates = []tls.Certificate{*cert}
@@ -111,7 +116,7 @@ func (self *MCPServiceTest) post(cert *tls.Certificate, session, body string,
 		Timeout:   10 * time.Second,
 		Transport: &http.Transport{TLSClientConfig: tls_config},
 	}
-	req, err := http.NewRequest("POST", self.url, bytes.NewBufferString(body))
+	req, err := http.NewRequest("POST", url, bytes.NewBufferString(body))
 	require.NoError(self.T(), err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
@@ -238,6 +243,55 @@ func (self *MCPServiceTest) refused(status int, body, reason string) {
 	// The request's own id, echoed.
 	assert.Regexp(t, `"id":[12],`, body)
 	assert.Contains(t, body, reason)
+}
+
+// /mcp/<org id> serves another org: the MCP permission is checked
+// there, and sessions don't cross orgs.
+func (self *MCPServiceTest) TestOrgs() {
+	t := self.T()
+	org_manager, err := services.GetOrgManager()
+	require.NoError(t, err)
+	_, err = org_manager.CreateNewOrg("SideOrg", "OSIDE", services.RandomNonce)
+	require.NoError(t, err)
+	side_config, err := org_manager.GetOrgConfig("OSIDE")
+	require.NoError(t, err)
+	side_url := self.url + "/OSIDE"
+
+	// erin has MCP in the root org only; frank in both.
+	erin := self.addUser("erin", &acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true})
+	frank := self.addUser("frank", &acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true})
+	require.NoError(t, services.SetPolicy(side_config, "frank",
+		&acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true}))
+
+	status, _, body, err := self.postTo(side_url, &erin, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, "user erin does not have the MCP permission in org OSIDE")
+
+	// An org that doesn't exist is refused like one the user isn't in.
+	status, _, body, err = self.postTo(self.url+"/ONOPE", &frank, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, "user frank does not have the MCP permission in org ONOPE")
+
+	// frank's session in OSIDE works there, not in the root org.
+	status, session, body, err := self.postTo(side_url, &frank, "", mcpInitialize)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status, body)
+	_, _, _, err = self.postTo(side_url, &frank, session,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	require.NoError(t, err)
+	status, _, body, err = self.postTo(side_url, &frank, session, mcpToolsList)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, "find_clients")
+
+	status, _, body, err = self.post(&frank, session, mcpToolsList)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusNotFound, status, body)
+
+	// Paths that name no org are not served.
+	status, _, _, err = self.postTo(self.url+"/OSIDE/x", &frank, "", mcpInitialize)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusNotFound, status)
 }
 
 func (self *MCPServiceTest) TestPortClash() {
