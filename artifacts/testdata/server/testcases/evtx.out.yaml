@@ -104,3 +104,8 @@ Output: [
  }
 ]
 
+# The AssignedDHCP source collected on its own. It used to read the
+# files variable of RejectedDHCP and failed with "Symbol files not
+# found". There are no DHCP client logs in testdata, so no rows.
+Query: SELECT * FROM Artifact.Windows.EventLogs.DHCP(source='AssignedDHCP', eventDirGlob=srcDir + '/artifacts/testdata/files/')
+Output: []
