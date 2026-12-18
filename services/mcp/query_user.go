@@ -52,8 +52,10 @@ import (
 // Velociraptor later among them.
 
 // queryUserAllowed is the api role (acls.GetRolePermissions), by the
-// ApiClientACL field names that acl grant takes.
-var queryUserAllowed = map[string]bool{"any_query": true, "read_results": true}
+// ApiClientACL field names that acl grant takes, plus mcp: it only
+// lets the user into the frontend's MCP service, and VQL can't use it.
+var queryUserAllowed = map[string]bool{
+	"any_query": true, "read_results": true, "mcp": true}
 
 // beyondAPIRole names every permission p grants that the api role
 // does not, in the order ApiClientACL declares them. It goes through

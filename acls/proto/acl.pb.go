@@ -50,6 +50,10 @@ type ApiClientACL struct {
 	PrepareResults  bool `protobuf:"varint,17,opt,name=prepare_results,json=prepareResults,proto3" json:"prepare_results,omitempty"`
 	DeleteResults   bool `protobuf:"varint,23,opt,name=delete_results,json=deleteResults,proto3" json:"delete_results,omitempty"`
 	DatastoreAccess bool `protobuf:"varint,18,opt,name=datastore_access,json=datastoreAccess,proto3" json:"datastore_access,omitempty"`
+	// Allowed to use the MCP service in the frontend. It lets the
+	// user in, nothing more: every tool call is still checked
+	// against the user's other permissions.
+	Mcp bool `protobuf:"varint,26,opt,name=mcp,proto3" json:"mcp,omitempty"`
 	// A list of roles in lieu of the permissions above. These will be
 	// interpolated into this ACL object.
 	Roles         []string `protobuf:"bytes,9,rep,name=roles,proto3" json:"roles,omitempty"`
@@ -248,6 +252,13 @@ func (x *ApiClientACL) GetDatastoreAccess() bool {
 	return false
 }
 
+func (x *ApiClientACL) GetMcp() bool {
+	if x != nil {
+		return x.Mcp
+	}
+	return false
+}
+
 func (x *ApiClientACL) GetRoles() []string {
 	if x != nil {
 		return x.Roles
@@ -313,7 +324,7 @@ var File_acl_proto protoreflect.FileDescriptor
 
 const file_acl_proto_rawDesc = "" +
 	"\n" +
-	"\tacl.proto\x12\x05proto\x1a\x14proto/semantic.proto\"\xa8\a\n" +
+	"\tacl.proto\x12\x05proto\x1a\x14proto/semantic.proto\"\xba\a\n" +
 	"\fApiClientACL\x12\x1d\n" +
 	"\n" +
 	"super_user\x18\x15 \x01(\bR\tsuperUser\x12\x1b\n" +
@@ -340,7 +351,8 @@ const file_acl_proto_rawDesc = "" +
 	"\rmachine_state\x18\x10 \x01(\bR\fmachineState\x12'\n" +
 	"\x0fprepare_results\x18\x11 \x01(\bR\x0eprepareResults\x12%\n" +
 	"\x0edelete_results\x18\x17 \x01(\bR\rdeleteResults\x12)\n" +
-	"\x10datastore_access\x18\x12 \x01(\bR\x0fdatastoreAccess\x12\x14\n" +
+	"\x10datastore_access\x18\x12 \x01(\bR\x0fdatastoreAccess\x12\x10\n" +
+	"\x03mcp\x18\x1a \x01(\bR\x03mcp\x12\x14\n" +
 	"\x05roles\x18\t \x03(\tR\x05roles\"Q\n" +
 	"\x04Role\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x125\n" +

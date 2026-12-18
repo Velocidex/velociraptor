@@ -51,8 +51,13 @@ func TestOnlyTheAPIRolePasses(t *testing.T) {
 		default:
 			t.Fatalf("ApiClientACL.%s is new: decide how the query tier treats it", name)
 		}
-		if name == "any_query" || name == "read_results" {
+		// mcp only lets the user into the frontend's MCP service.
+		if name == "any_query" || name == "read_results" || name == "mcp" {
 			assert.Empty(t, beyondAPIRole(p), name)
+			api := newFake()
+			api.permissions = p
+			_, err := CheckQueryUser(context.Background(), api, false)
+			assert.NoError(t, err, name)
 			continue
 		}
 		assert.Equal(t, []string{name}, beyondAPIRole(p))
@@ -66,7 +71,7 @@ func TestOnlyTheAPIRolePasses(t *testing.T) {
 	assert.GreaterOrEqual(t, checked, 21)
 
 	assert.Equal(t, []string{"collect_client", "something_new"}, namesBeyondAPIRole(
-		[]string{"READ_RESULTS", "ANY_QUERY", "COLLECT_CLIENT", "SOMETHING_NEW"}))
+		[]string{"READ_RESULTS", "ANY_QUERY", "MCP", "COLLECT_CLIENT", "SOMETHING_NEW"}))
 }
 
 // At start: a query user with more than the api role is refused, or warned about
