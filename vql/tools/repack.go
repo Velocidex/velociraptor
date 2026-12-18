@@ -195,6 +195,18 @@ func (self RepackFunction) Call(ctx context.Context,
 		exe_bytes[end+i] = compressed_config_data[i]
 	}
 
+	// The config is in pages a macOS code signature covers: bring the
+	// signature up to date, or Apple Silicon Macs kill the binary when
+	// it reads its config.
+	signed, err := ResignMachO(exe_bytes)
+	if err != nil {
+		scope.Log("ERROR:client_repack: %v", err)
+		return vfilter.Null{}
+	}
+	if signed {
+		scope.Log("client_repack: updated the binary's ad hoc code signature")
+	}
+
 	// Write to a local file.
 	if arg.DestFilename != "" {
 		arg.DestFilename, err = file.CheckPath(arg.DestFilename)
