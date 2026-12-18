@@ -51,8 +51,7 @@ func putUSNRecordV2(buf []byte, offset int64, mft_id uint64, name string) int64 
 func carve(args *ordereddict.Dict) ([]vfilter.Row, string) {
 	log_buffer := &bytes.Buffer{}
 	scope := vql_subsystem.MakeScope()
-	scope.AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	defer scope.Close()
 

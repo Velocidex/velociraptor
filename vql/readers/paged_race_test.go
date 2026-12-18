@@ -64,8 +64,8 @@ func raceByteAt(file_idx, offset int) byte {
 func (self *RaceTestSuite) SetupTest() {
 	self.scope = vql_subsystem.MakeScope()
 	self.scope.AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}).
 		Set(constants.SCOPE_ROOT, self.scope))
+	self.scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 
 	// Establish the pool at a small size limit before anything calls
 	// NewAccessorReader (which would create it at its own default).
