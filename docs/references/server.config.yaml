@@ -212,9 +212,9 @@ Client:
   ## This is the directory Velociraptor will use for temporary
   ## files and tool caches. Velociraptor creates a private
   ## subdirectory below this location if it is not itself private
-  ## (e.g. a sticky world-writable /tmp), and rejects locations which
+  ## (e.g. a root-owned sticky /tmp), and rejects locations which
   ## are writable by untrusted users. If not specified or not usable,
-  ## Velociraptor falls back to the system temp directory.
+  ## Velociraptor falls back to the per-user state/cache directory.
   tempdir_windows: $ProgramFiles\Velociraptor\Tools
   tempdir_linux:   /var/lib/velociraptor/tools
   tempdir_darwin:  /Library/Application Support/Velociraptor/Tools

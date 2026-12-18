@@ -30,8 +30,9 @@ import (
 )
 
 type SecureVerifyFileArgs struct {
-	Path *accessors.OSPath `vfilter:"required,field=path,doc=Path of the file to verify"`
-	Hash string            `vfilter:"required,field=hash,doc=Expected SHA256 hash of the file"`
+	Path  *accessors.OSPath `vfilter:"required,field=path,doc=Path of the file to verify"`
+	Hash  string            `vfilter:"required,field=hash,doc=Expected SHA256 hash of the file"`
+	Prune bool              `vfilter:"optional,field=prune,doc=Remove the file when verification fails"`
 }
 
 type SecureVerifyFileFunction struct{}
@@ -53,6 +54,24 @@ func (self SecureVerifyFileFunction) Call(ctx context.Context,
 		return false
 	}
 
+	if arg.Prune {
+		err := vql_subsystem.CheckAccess(scope, acls.FILESYSTEM_WRITE)
+		if err != nil {
+			scope.Log("secure_verify_file: %v", err)
+			return false
+		}
+		pruned, err := securefile.PruneInvalidFile(arg.Path.String(), arg.Hash)
+		if err != nil {
+			scope.Log("secure_verify_file: %v", err)
+			return false
+		}
+		if pruned {
+			scope.Log("secure_verify_file: removed invalid cache file %v",
+				arg.Path.String())
+			return false
+		}
+	}
+
 	err = securefile.VerifyFile(arg.Path.String(), arg.Hash)
 	if err != nil {
 		scope.Log("secure_verify_file: %v", err)
@@ -65,7 +84,7 @@ func (self SecureVerifyFileFunction) Info(
 	scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
 		Name:    "secure_verify_file",
-		Doc:     "Verify that a file is secured from unprivileged tampering and matches a SHA256 hash.",
+		Doc:     "Verify that a file is secured from unprivileged tampering and matches a SHA256 hash. With prune=TRUE, failed cache entries are removed.",
 		ArgType: type_map.AddType(scope, &SecureVerifyFileArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(
 			acls.FILESYSTEM_READ).Build(),

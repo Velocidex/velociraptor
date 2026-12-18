@@ -39,6 +39,8 @@ var (
 	g_tempdir string = os.TempDir()
 )
 
+var errNoSecureTempDir = fmt.Errorf("no secure temp directory configured")
+
 func GetTempDir() string {
 	mu.Lock()
 	defer mu.Unlock()
@@ -49,19 +51,31 @@ func GetTempDir() string {
 // Wrap ioutil.TempFile to ensure that temp files are always written
 // in the correct directory.
 func TempFile(pattern string) (f *os.File, err error) {
+	dir := GetTempDir()
+	if dir == "" {
+		return nil, errNoSecureTempDir
+	}
 	// Force the temporary file to be placed in the global tempdir
-	return ioutil.TempFile(GetTempDir(), pattern)
+	return ioutil.TempFile(dir, pattern)
 }
 
 // Wrap ioutil.TempDir to ensure that temp files are always written
 // in the correct directory.
 func TempDir(pattern string) (string, error) {
+	dir := GetTempDir()
+	if dir == "" {
+		return "", errNoSecureTempDir
+	}
 	// Force the temporary file to be placed in the global tempdir
-	return os.MkdirTemp(GetTempDir(), pattern)
+	return os.MkdirTemp(dir, pattern)
 }
 
 func CreateTemp(pattern string) (f *os.File, err error) {
-	return os.CreateTemp(GetTempDir(), pattern)
+	dir := GetTempDir()
+	if dir == "" {
+		return nil, errNoSecureTempDir
+	}
+	return os.CreateTemp(dir, pattern)
 }
 
 func setTempDir(path string) {
@@ -84,12 +98,13 @@ func SetTempDir(path string) error {
 // GetTempDirectory returns a secure directory to use for temporary
 // files and tool caches.
 //
-// base_tempdir is tried first, then the OS default. An existing
-// directory is used directly only if it is owned by the current user,
-// is not writable by group/other and its parent chain is safe. If the
-// base is safe for creating entries (e.g. sticky /tmp) but not itself
-// private, a deterministic private subdirectory (Velociraptor0..9) is
-// reused so tool caches survive restarts, with a random fallback.
+// base_tempdir is tried first, then the per-user state/cache directory.
+// An existing directory is used directly only if it is owned by the
+// current user, is not writable by group/other and its parent chain is
+// safe. If the base is safe for creating entries (e.g. root-owned
+// sticky /tmp) but not itself private, a deterministic private
+// subdirectory (Velociraptor0..9) is reused so tool caches survive
+// restarts, with a random fallback.
 func GetTempDirectory(config_obj *config_proto.Config,
 	base_tempdir string) (string, error) {
 	var logger *logging.LogContext
@@ -103,6 +118,39 @@ func logTempDir(logger *logging.LogContext, format string, args ...interface{}) 
 	if logger != nil {
 		logger.Warn(format, args...)
 	}
+}
+
+// perUserTempDir returns the per-user fallback location for tools and
+// temp files. It is deliberately independent of os.TempDir().
+func perUserTempDir() string {
+	switch runtime.GOOS {
+	case "windows":
+		if dir := os.Getenv("LOCALAPPDATA"); dir != "" &&
+			filepath.IsAbs(dir) {
+			return filepath.Join(dir, "Velociraptor", "Tools")
+		}
+		if dir, err := os.UserCacheDir(); err == nil && dir != "" &&
+			filepath.IsAbs(dir) {
+			return filepath.Join(dir, "Velociraptor", "Tools")
+		}
+	case "darwin":
+		if home, err := os.UserHomeDir(); err == nil && home != "" &&
+			filepath.IsAbs(home) {
+			return filepath.Join(home, "Library", "Application Support",
+				"Velociraptor", "Tools")
+		}
+	default:
+		if state := os.Getenv("XDG_STATE_HOME"); state != "" &&
+			filepath.IsAbs(state) {
+			return filepath.Join(state, "velociraptor", "tools")
+		}
+		if home, err := os.UserHomeDir(); err == nil && home != "" &&
+			filepath.IsAbs(home) {
+			return filepath.Join(home, ".local", "state",
+				"velociraptor", "tools")
+		}
+	}
+	return ""
 }
 
 // ensureBaseDir creates a missing configured temp directory, but only
@@ -163,27 +211,24 @@ func tryEnsurePrivateDir(logger *logging.LogContext, path string) (string, bool)
 func getSecureTempDir(logger *logging.LogContext,
 	base_tempdir string) (string, error) {
 	candidates := make([]string, 0, 2)
-	if base_tempdir != "" {
-		candidates = append(candidates, utils.ExpandEnv(base_tempdir))
-	}
-	default_dir := os.TempDir()
-	if default_dir != "" && default_dir != base_tempdir {
-		dup := false
-		for _, c := range candidates {
-			if c != "" && filepath.Clean(c) == filepath.Clean(default_dir) {
-				dup = true
-				break
-			}
+	seen := make(map[string]bool)
+
+	addCandidate := func(path string) {
+		if path == "" {
+			return
 		}
-		if !dup {
-			candidates = append(candidates, default_dir)
+		path = filepath.Clean(utils.ExpandEnv(path))
+		if seen[path] {
+			return
 		}
+		seen[path] = true
+		candidates = append(candidates, path)
 	}
 
+	addCandidate(base_tempdir)
+	addCandidate(perUserTempDir())
+
 	for _, tempdir := range candidates {
-		if tempdir == "" {
-			continue
-		}
 		tempdir = filepath.Clean(tempdir)
 
 		if _, err := os.Stat(tempdir); os.IsNotExist(err) {
@@ -234,8 +279,6 @@ func SetTempfile(config_obj *config_proto.Config) {
 		tmpdir := ""
 		logger := logging.GetLogger(config_obj, &logging.ClientComponent)
 
-		// We must set some temp directory that is reasonable even if
-		// the config does not specify.
 		switch runtime.GOOS {
 		case "windows":
 			tmpdir = config_obj.Client.TempdirWindows
@@ -247,22 +290,17 @@ func SetTempfile(config_obj *config_proto.Config) {
 			tmpdir = config_obj.Client.TempdirDarwin
 		}
 
-		// Fall back to system default
-		if tmpdir == "" {
-			tmpdir = os.TempDir()
-		}
-
-		// Expand the tmpdir if needed.
+		// Expand the configured tmpdir if needed. An empty value lets
+		// getSecureTempDir use the per-user fallback.
 		tmpdir = utils.ExpandEnv(tmpdir)
 
 		secure_dir, err := getSecureTempDir(logger, tmpdir)
 		if err != nil {
-			logger.Error("Unable to create a secure temp dir from %v: %v - falling back to %v",
-				tmpdir, err, os.TempDir())
-			// No we don't have a secure directory, fall back to system
-			// default, that is the best we can do - we hope we can
-			// write there.
-			secure_dir = os.TempDir()
+			logger.Error("Unable to create a secure temp dir from %v: %v",
+				tmpdir, err)
+			// Fail closed instead of falling back to os.TempDir().
+			setTempDir("")
+			return
 		}
 
 		// Set the env vars the same on all platforms to be consistent

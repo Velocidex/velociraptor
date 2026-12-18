@@ -87,6 +87,38 @@ func VerifyFile(path string, expectedHash string) error {
 	return err
 }
 
+// PruneInvalidFile removes path when it no longer passes VerifyFile.
+// It only deletes a regular file or a symlink at that exact path; it
+// never follows symlinks and never removes directories or other file
+// types. A valid cached file is left untouched. The returned boolean
+// reports whether a stale entry was removed.
+func PruneInvalidFile(path string, expectedHash string) (bool, error) {
+	if _, err := normalizeHash(expectedHash); err != nil {
+		return false, err
+	}
+	if err := VerifyFile(path, expectedHash); err == nil {
+		return false, nil
+	}
+
+	fi, err := os.Lstat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("inspect cache entry %v: %w", path, err)
+	}
+	if fi.IsDir() {
+		return false, fmt.Errorf("refusing to prune directory %v", path)
+	}
+	if !fi.Mode().IsRegular() && fi.Mode()&os.ModeSymlink == 0 {
+		return false, fmt.Errorf("refusing to prune non-regular file %v", path)
+	}
+	if err := os.Remove(path); err != nil {
+		return false, fmt.Errorf("remove invalid cache file %v: %w", path, err)
+	}
+	return true, nil
+}
+
 // SecureCopy copies srcPath to destPath atomically (write to a temp
 // file in the same directory, hash while copying, verify hash, sync,
 // chmod and rename). The destination is never left containing partial
@@ -211,7 +243,7 @@ func MakeVerifiedCopy(baseDir, srcPath, expectedHash string) (string, func(), er
 	}
 
 	if baseDir == "" {
-		baseDir = os.TempDir()
+		return "", nil, fmt.Errorf("no secure base directory provided")
 	}
 	dir, err := os.MkdirTemp(baseDir, "velociraptor-verify-*")
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -27,9 +28,30 @@ func makeFile(t *testing.T, path string, data []byte, mode os.FileMode) {
 	}
 }
 
+func secureTestDir(t *testing.T) string {
+	t.Helper()
+	bases := []string{""}
+	if runtime.GOOS == "linux" {
+		bases = append(bases, "/dev/shm", "/run/lock")
+	}
+	for _, base := range bases {
+		dir, err := os.MkdirTemp(base, "velociraptor-test-*")
+		if err != nil {
+			continue
+		}
+		_ = os.Chmod(dir, 0o700)
+		if IsSecureDir(dir) {
+			t.Cleanup(func() { os.RemoveAll(dir) })
+			return dir
+		}
+		_ = os.RemoveAll(dir)
+	}
+	t.Skip("no secure temp directory available for test")
+	return ""
+}
+
 func TestVerifyFile(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("tool-binary-content")
 	path := filepath.Join(dir, "tool")
@@ -49,8 +71,7 @@ func TestVerifyFile(t *testing.T) {
 }
 
 func TestVerifyFileRejectsSymlink(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("legitimate")
 	target := filepath.Join(dir, "real")
@@ -66,8 +87,7 @@ func TestVerifyFileRejectsSymlink(t *testing.T) {
 }
 
 func TestVerifyFileRejectsGroupWritableFile(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("tool")
 	path := filepath.Join(dir, "tool")
@@ -79,8 +99,7 @@ func TestVerifyFileRejectsGroupWritableFile(t *testing.T) {
 }
 
 func TestVerifyFileRejectsUnsafeParent(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 	unsafe := filepath.Join(dir, "shared")
 	if err := os.Mkdir(unsafe, 0o700); err != nil {
 		t.Fatal(err)
@@ -101,8 +120,7 @@ func TestVerifyFileRejectsWrongOwner(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("requires root to create a file with another owner")
 	}
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("tool")
 	path := filepath.Join(dir, "tool")
@@ -116,9 +134,33 @@ func TestVerifyFileRejectsWrongOwner(t *testing.T) {
 	}
 }
 
+func TestVerifyFileRejectsStickyUntrustedOwner(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("requires root to change directory ownership")
+	}
+	dir := secureTestDir(t)
+	os.Chmod(dir, os.ModeSticky|0o777)
+	if err := os.Chown(dir, 12345, 12345); err != nil {
+		t.Fatal(err)
+	}
+
+	data := []byte("tool")
+	path := filepath.Join(dir, "tool")
+	makeFile(t, path, data, 0o600)
+	if err := os.Chown(path, os.Geteuid(), os.Getegid()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := VerifyFile(path, testHash(data)); err == nil {
+		t.Fatal("VerifyFile() accepted an untrusted sticky directory owner")
+	}
+	if IsBaseDirSafeForSubdir(dir) {
+		t.Fatal("IsBaseDirSafeForSubdir() accepted an untrusted sticky owner")
+	}
+}
+
 func TestSecureCopy(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("downloaded-tool")
 	src := filepath.Join(dir, "download.tmp")
@@ -149,8 +191,7 @@ func TestSecureCopy(t *testing.T) {
 }
 
 func TestSecureCopyRejectsMismatchWithoutWritingDest(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("downloaded-tool")
 	src := filepath.Join(dir, "download.tmp")
@@ -173,8 +214,7 @@ func TestSecureCopyRejectsMismatchWithoutWritingDest(t *testing.T) {
 }
 
 func TestSecureCopyRejectsInsecureSource(t *testing.T) {
-	dir := t.TempDir()
-	os.Chmod(dir, 0o700)
+	dir := secureTestDir(t)
 
 	data := []byte("downloaded-tool")
 	src := filepath.Join(dir, "download.tmp")
@@ -187,8 +227,7 @@ func TestSecureCopyRejectsInsecureSource(t *testing.T) {
 }
 
 func TestMakeVerifiedCopy(t *testing.T) {
-	base := t.TempDir()
-	os.Chmod(base, 0o700)
+	base := secureTestDir(t)
 
 	data := []byte("verified-exec")
 	src := filepath.Join(base, "mytool")
@@ -229,8 +268,7 @@ func TestMakeVerifiedCopy(t *testing.T) {
 }
 
 func TestMakeVerifiedCopyRejectsMismatch(t *testing.T) {
-	base := t.TempDir()
-	os.Chmod(base, 0o700)
+	base := secureTestDir(t)
 
 	src := filepath.Join(base, "tool")
 	makeFile(t, src, []byte("data"), 0o600)
@@ -248,5 +286,124 @@ func TestMakeVerifiedCopyRejectsMismatch(t *testing.T) {
 		if strings.HasPrefix(e.Name(), "velociraptor-verify-") {
 			t.Fatalf("leftover private dir %v", e.Name())
 		}
+	}
+}
+
+func TestMakeVerifiedCopyRejectsEmptyBase(t *testing.T) {
+	dir := secureTestDir(t)
+	src := filepath.Join(dir, "tool")
+	data := []byte("data")
+	makeFile(t, src, data, 0o600)
+
+	if _, _, err := MakeVerifiedCopy("", src, testHash(data)); err == nil {
+		t.Fatal("MakeVerifiedCopy() accepted an empty base dir")
+	}
+}
+
+func TestPruneInvalidFileRemovesWrongHash(t *testing.T) {
+	dir := secureTestDir(t)
+	path := filepath.Join(dir, "tool")
+	makeFile(t, path, []byte("corrupt"), 0o600)
+
+	pruned, err := PruneInvalidFile(path, testHash([]byte("expected")))
+	if err != nil {
+		t.Fatalf("PruneInvalidFile() = %v", err)
+	}
+	if !pruned {
+		t.Fatal("PruneInvalidFile() did not prune wrong hash")
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("invalid file still exists: %v", err)
+	}
+}
+
+func TestPruneInvalidFileKeepsValidFile(t *testing.T) {
+	dir := secureTestDir(t)
+	data := []byte("valid")
+	path := filepath.Join(dir, "tool")
+	makeFile(t, path, data, 0o600)
+
+	pruned, err := PruneInvalidFile(path, testHash(data))
+	if err != nil {
+		t.Fatalf("PruneInvalidFile() = %v", err)
+	}
+	if pruned {
+		t.Fatal("PruneInvalidFile() pruned valid file")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("valid file removed: %v", err)
+	}
+}
+
+func TestPruneInvalidFileRemovesSymlinkOnly(t *testing.T) {
+	dir := secureTestDir(t)
+	target := filepath.Join(dir, "target")
+	makeFile(t, target, []byte("valid"), 0o600)
+	link := filepath.Join(dir, "tool")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink unsupported: %v", err)
+	}
+
+	pruned, err := PruneInvalidFile(link, testHash([]byte("valid")))
+	if err != nil {
+		t.Fatalf("PruneInvalidFile() = %v", err)
+	}
+	if !pruned {
+		t.Fatal("PruneInvalidFile() did not prune invalid symlink")
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Fatalf("symlink still exists: %v", err)
+	}
+	if _, err := os.Lstat(target); err != nil {
+		t.Fatalf("symlink target removed: %v", err)
+	}
+}
+
+func TestPruneInvalidFileRefusesDirectory(t *testing.T) {
+	dir := secureTestDir(t)
+	path := filepath.Join(dir, "cache-dir")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	pruned, err := PruneInvalidFile(path, testHash([]byte("expected")))
+	if err == nil {
+		t.Fatal("PruneInvalidFile() accepted a directory")
+	}
+	if pruned {
+		t.Fatal("PruneInvalidFile() reported pruning a directory")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("directory removed: %v", err)
+	}
+}
+
+func TestPruneInvalidFileRejectsMalformedHash(t *testing.T) {
+	dir := secureTestDir(t)
+	path := filepath.Join(dir, "tool")
+	makeFile(t, path, []byte("corrupt"), 0o600)
+
+	pruned, err := PruneInvalidFile(path, "")
+	if err == nil {
+		t.Fatal("PruneInvalidFile() accepted an empty hash")
+	}
+	if pruned {
+		t.Fatal("PruneInvalidFile() reported pruning with invalid hash")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("file removed despite invalid hash: %v", err)
+	}
+}
+
+func TestPruneInvalidFileMissingIsNotError(t *testing.T) {
+	dir := secureTestDir(t)
+	path := filepath.Join(dir, "missing")
+
+	pruned, err := PruneInvalidFile(path, testHash([]byte("expected")))
+	if err != nil {
+		t.Fatalf("PruneInvalidFile() missing file = %v", err)
+	}
+	if pruned {
+		t.Fatal("PruneInvalidFile() reported pruning missing file")
 	}
 }

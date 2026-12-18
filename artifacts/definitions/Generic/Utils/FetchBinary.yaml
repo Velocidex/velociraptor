@@ -137,8 +137,8 @@ sources:
         FROM stat(filename=ToolPath)
         WHERE log(message=format(format="Local hash of %v: %v, expected %v", args=[
             OSPath, Hash.SHA256, args.ToolHash]))
-        AND Hash.SHA256 = args.ToolHash
-        AND secure_verify_file(path=OSPath, hash=args.ToolHash)
+        AND args.ToolHash
+        AND secure_verify_file(path=OSPath, hash=args.ToolHash, prune=TRUE)
 
       // Find the required_tool either in the local cache or
       // download it (and put it in the cache for next time). If we

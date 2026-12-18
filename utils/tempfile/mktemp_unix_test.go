@@ -5,7 +5,11 @@ package tempfile
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/utils/securefile"
 )
 
 func chmod(t *testing.T, path string, mode os.FileMode) {
@@ -15,8 +19,30 @@ func chmod(t *testing.T, path string, mode os.FileMode) {
 	}
 }
 
+func secureTestBase(t *testing.T) string {
+	t.Helper()
+	bases := []string{""}
+	if runtime.GOOS == "linux" {
+		bases = append(bases, "/dev/shm", "/run/lock")
+	}
+	for _, base := range bases {
+		dir, err := os.MkdirTemp(base, "velociraptor-test-*")
+		if err != nil {
+			continue
+		}
+		chmod(t, dir, 0o700)
+		if securefile.IsSecureDir(dir) {
+			t.Cleanup(func() { os.RemoveAll(dir) })
+			return dir
+		}
+		os.RemoveAll(dir)
+	}
+	t.Skip("no secure temp directory available for test")
+	return ""
+}
+
 func TestGetTempDirectoryStickyBaseCreatesAndReuses(t *testing.T) {
-	base := t.TempDir()
+	base := secureTestBase(t)
 	chmod(t, base, os.ModeSticky|0o777)
 
 	dir1, err := GetTempDirectory(nil, base)
@@ -45,7 +71,7 @@ func TestGetTempDirectoryStickyBaseCreatesAndReuses(t *testing.T) {
 }
 
 func TestGetTempDirectoryUsesProtectedBase(t *testing.T) {
-	base := t.TempDir()
+	base := secureTestBase(t)
 	chmod(t, base, 0o755)
 
 	dir, err := GetTempDirectory(nil, base)
@@ -58,7 +84,7 @@ func TestGetTempDirectoryUsesProtectedBase(t *testing.T) {
 }
 
 func TestGetTempDirectorySkipsExistingInsecureSubdir(t *testing.T) {
-	base := t.TempDir()
+	base := secureTestBase(t)
 	chmod(t, base, os.ModeSticky|0o777)
 
 	insecure := filepath.Join(base, "Velociraptor0")
@@ -79,12 +105,12 @@ func TestGetTempDirectorySkipsExistingInsecureSubdir(t *testing.T) {
 }
 
 func TestGetTempDirectoryRejectsNonStickyWorldWritableBase(t *testing.T) {
-	base := t.TempDir()
+	base := secureTestBase(t)
 	chmod(t, base, 0o777)
 
-	fallback := t.TempDir()
-	chmod(t, fallback, 0o700)
-	t.Setenv("TMPDIR", fallback)
+	fallbackRoot := secureTestBase(t)
+	fallback := filepath.Join(fallbackRoot, "state")
+	t.Setenv("XDG_STATE_HOME", fallback)
 
 	dir, err := GetTempDirectory(nil, base)
 	if err != nil {
@@ -93,7 +119,63 @@ func TestGetTempDirectoryRejectsNonStickyWorldWritableBase(t *testing.T) {
 	if dir == base || filepath.Dir(dir) == base {
 		t.Fatalf("GetTempDirectory() used unsafe base: %v", dir)
 	}
-	if dir != fallback {
-		t.Fatalf("GetTempDirectory() = %v, want fallback %v", dir, fallback)
+	want := filepath.Join(fallback, "velociraptor", "tools")
+	if dir != want {
+		t.Fatalf("GetTempDirectory() = %v, want per-user fallback %v", dir, want)
+	}
+}
+
+func TestSetTempfileFallsBackPerUser(t *testing.T) {
+	fallbackRoot := secureTestBase(t)
+	state := filepath.Join(fallbackRoot, "state")
+	t.Setenv("XDG_STATE_HOME", state)
+
+	oldDir := GetTempDir()
+	defer setTempDir(oldDir)
+	oldTMP, hadTMP := os.LookupEnv("TMP")
+	oldTEMP, hadTEMP := os.LookupEnv("TEMP")
+	oldTMPDIR, hadTMPDIR := os.LookupEnv("TMPDIR")
+	t.Cleanup(func() {
+		restoreEnv("TMP", oldTMP, hadTMP)
+		restoreEnv("TEMP", oldTEMP, hadTEMP)
+		restoreEnv("TMPDIR", oldTMPDIR, hadTMPDIR)
+	})
+
+	cfg := &config_proto.Config{Client: &config_proto.ClientConfig{}}
+	SetTempfile(cfg)
+
+	want := filepath.Join(state, "velociraptor", "tools")
+	if got := GetTempDir(); got != want {
+		t.Fatalf("GetTempDir() = %v, want %v", got, want)
+	}
+	if got := os.Getenv("TMPDIR"); got != want {
+		t.Fatalf("TMPDIR = %v, want %v", got, want)
+	}
+	if fi, err := os.Stat(want); err != nil || !fi.IsDir() {
+		t.Fatalf("per-user fallback was not created: %v", err)
+	}
+}
+
+func TestEmptyTempDirFailsClosed(t *testing.T) {
+	oldDir := GetTempDir()
+	defer setTempDir(oldDir)
+	setTempDir("")
+
+	if _, err := TempFile("tool-*"); err == nil {
+		t.Fatal("TempFile() succeeded with empty temp dir")
+	}
+	if _, err := TempDir("tool-*"); err == nil {
+		t.Fatal("TempDir() succeeded with empty temp dir")
+	}
+	if _, err := CreateTemp("tool-*"); err == nil {
+		t.Fatal("CreateTemp() succeeded with empty temp dir")
+	}
+}
+
+func restoreEnv(name, value string, wasSet bool) {
+	if wasSet {
+		os.Setenv(name, value)
+	} else {
+		os.Unsetenv(name)
 	}
 }

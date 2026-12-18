@@ -39,15 +39,12 @@ func parentChainSafe(startDir string) bool {
 		perm := mode.Perm()
 		sticky := mode&os.ModeSticky != 0
 		if !isTrustedOwner(int(st.Uid), euid) {
-			// Allow shared sticky directories such as /tmp even if
-			// they are owned by a system account such as nobody.
-			// Entries we create are owned by euid, so other users can
-			// not rename them; only the directory owner could, and
-			// exec-time verification guards against a swapped file.
-			if !sticky || perm&0o022 == 0 {
-				return false
-			}
-		} else if perm&0o022 != 0 && !sticky {
+			// Even a sticky directory's owner can rename or replace
+			// entries inside it and can clear the sticky bit, so an
+			// untrusted owner makes the whole chain unsafe.
+			return false
+		}
+		if perm&0o022 != 0 && !sticky {
 			return false
 		}
 		next := filepath.Dir(cur)
@@ -110,7 +107,8 @@ func IsSecureDir(path string) bool {
 
 // IsBaseDirSafeForSubdir verifies that a new directory created inside
 // path cannot be renamed or replaced by an unprivileged user. Sticky
-// world-writable directories such as /tmp are acceptable.
+// world-writable directories such as /tmp are acceptable only when
+// owned by a trusted user (root or the effective user).
 func IsBaseDirSafeForSubdir(path string) bool {
 	fi, err := os.Stat(path)
 	if err != nil || !fi.IsDir() {
@@ -125,9 +123,7 @@ func IsBaseDirSafeForSubdir(path string) bool {
 	perm := mode.Perm()
 	sticky := mode&os.ModeSticky != 0
 	if !isTrustedOwner(int(st.Uid), euid) {
-		if !sticky || perm&0o022 == 0 {
-			return false
-		}
+		return false
 	}
 	if perm&0o022 != 0 && !sticky {
 		return false
