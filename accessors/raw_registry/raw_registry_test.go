@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/config"
 	"www.velocidex.com/golang/velociraptor/glob"
@@ -71,8 +70,8 @@ func TestAccessorRawReg(t *testing.T) {
 		"Permission denied: [FILESYSTEM_READ]")
 
 	// Now repeat with proper access
-	scope = vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope = vql_subsystem.MakeScope()
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 
 	hits, err := runtest(scope)
 	assert.NoError(t, err)

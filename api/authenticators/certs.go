@@ -173,6 +173,15 @@ func (self *CertAuthenticator) AuthenticateUserHandler(
 				return
 			}
 
+			// These are not real users ever.
+			if utils.IsGatewayUser(self.config_obj, username) ||
+				utils.IsSuperuser(self.config_obj, username) {
+				http.Error(w,
+					fmt.Sprintf("authorization failed: You can not use a server certificate to log in."),
+					http.StatusUnauthorized)
+				return
+			}
+
 			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
 			users_manager := services.GetUserManager()
 			user_record, err := users_manager.GetUser(r.Context(), username, username)

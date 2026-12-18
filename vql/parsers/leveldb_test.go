@@ -53,8 +53,7 @@ func (m denyFilesystemWriteACLManager) CheckAccess(
 
 func makeReadOnlyTestScope(logBuf *bytes.Buffer) vfilter.Scope {
 	scope := vql_subsystem.MakeScope()
-	scope.AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, denyFilesystemWriteACLManager{}))
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, denyFilesystemWriteACLManager{})
 	if logBuf != nil {
 		scope.SetLogger(utils.WriteLogger{Writer: logBuf})
 	} else {

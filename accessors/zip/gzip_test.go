@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
@@ -18,8 +17,8 @@ import (
 )
 
 func TestAccessorGzip(t *testing.T) {
-	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope := vql_subsystem.MakeScope()
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	gzip_accessor, err := accessors.GetAccessor("gzip", scope)
@@ -37,8 +36,8 @@ func TestAccessorGzip(t *testing.T) {
 }
 
 func TestAccessorBzip2(t *testing.T) {
-	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope := vql_subsystem.MakeScope()
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	gzip_accessor, err := accessors.GetAccessor("bzip2", scope)

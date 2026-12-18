@@ -140,6 +140,14 @@ func (self *SamlAuthenticator) AuthenticateUserHandler(
 
 			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
 			username := sa.GetAttributes().Get(self.user_attribute)
+
+			// These are not real users ever.
+			if utils.IsGatewayUser(self.config_obj, username) ||
+				utils.IsSuperuser(self.config_obj, username) {
+				reject_handler.ServeHTTP(w, r)
+				return
+			}
+
 			user_record, err := self.MaybeCreateUser(r.Context(), username, remote_addr)
 			if err != nil {
 				err := services.LogAudit(r.Context(),

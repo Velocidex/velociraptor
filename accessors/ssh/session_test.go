@@ -24,8 +24,7 @@ type SSHSessionTestSuite struct {
 // principal that the secret below is granted to.
 func (self *SSHSessionTestSuite) makeScope() vfilter.Scope {
 	scope := vql_subsystem.MakeScope()
-	scope.AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	vql_subsystem.CacheSet(scope, constants.SCOPE_SERVER_CONFIG, self.ConfigObj)
 	return scope
 }

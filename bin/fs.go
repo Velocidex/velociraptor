@@ -45,7 +45,6 @@ import (
 	"www.velocidex.com/golang/velociraptor/uploads"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/allocs"
-	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	vfilter "www.velocidex.com/golang/vfilter"
 )
@@ -171,11 +170,9 @@ func doLS(path, accessor string) error {
 	logger := &LogWriter{config_obj: config_obj}
 	builder := services.ScopeBuilder{
 		Config:     config_obj,
-		ACLManager: acl_managers.NullACLManager{},
+		ACLManager: acl_managers.NewRoleACLManager(config_obj, "administrator"),
 		Logger:     logger,
 		Env: ordereddict.NewDict().
-			Set(vql_subsystem.ACL_MANAGER_VAR,
-				acl_managers.NewRoleACLManager(config_obj, "administrator")).
 			Set("accessor", accessor).
 			Set("path", path),
 	}

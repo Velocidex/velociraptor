@@ -83,6 +83,13 @@ func (self *BasicAuthenticator) AuthenticateUserHandler(
 				return
 			}
 
+			// These are not real users ever.
+			if utils.IsGatewayUser(self.config_obj, username) ||
+				utils.IsSuperuser(self.config_obj, username) {
+				http.Error(w, "Not authorized", http.StatusUnauthorized)
+				return
+			}
+
 			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
 
 			// Get the full user record with hashes so we can

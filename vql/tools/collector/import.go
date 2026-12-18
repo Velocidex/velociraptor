@@ -396,7 +396,7 @@ func (self ImportCollectionFunction) importHuntObject(
 	hunt.State = api_proto.Hunt_STOPPED
 	hunt.OrgIds = nil
 
-	manager_any, pres := scope.Resolve(vql_subsystem.ACL_MANAGER_VAR)
+	manager_any, pres := scope.GetContext(vql_subsystem.ACL_MANAGER_VAR)
 	if !pres {
 		return "", errors.New("No ACL manager")
 	}
