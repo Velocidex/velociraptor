@@ -368,8 +368,10 @@ uses, and each certificate names a Velociraptor user:
   api_client`. It is checked against the Velociraptor CA and the
   fingerprint pinned to the user. Unlike the gRPC API, a user with no
   pinned certificate, such as one made in the GUI, is refused: every
-  client config carries a certificate from the same CA. The server's
-  own identities and locked users are refused too.
+  client config carries a certificate from the same CA. For the same
+  reason the service doesn't start if
+  `Security.disable_api_certificate_pinning` is set. The server's own
+  identities and locked users are refused too.
 * **Tiers and limits** come from the `MCP` section of the server
   config and apply to everyone; each user's own permissions limit what
   the tiers can do.
@@ -432,8 +434,7 @@ done
 
 To cut an agent off, take away its `mcp` permission. To replace its
 certificate, issue a new one with `config api_client`: the new
-fingerprint is pinned and the old certificate stops working, unless
-`Security.disable_api_certificate_pinning` is set.
+fingerprint is pinned and the old certificate stops working.
 
 #### When changes apply
 
@@ -459,6 +460,12 @@ export NODE_EXTRA_CA_CERTS=/path/to/agent-alice.ca_certificate.pem
 
 claude mcp add --transport http velociraptor https://vr.example.com:8443/mcp
 ```
+
+`NODE_EXTRA_CA_CERTS` makes Claude Code trust the Velociraptor CA for
+every connection it makes, not just this one: anyone with the CA's key
+could then impersonate any site to it. Where you can, give the
+frontend a certificate from a public CA
+(`Frontend.tls_certificate_filename`) and leave it out.
 
 `/mcp` serves the root org; `/mcp/O1234` serves org `O1234`. Add one
 entry for each org the agent works in. `claude mcp list` shows

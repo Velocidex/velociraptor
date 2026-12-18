@@ -209,14 +209,6 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	self.refused(status, body, "not the one issued to its user")
 
-	// ...unless pinning is turned off.
-	self.ConfigObj.Security = &config_proto.Security{
-		DisableApiCertificatePinning: true}
-	status, _, body, err = self.post(&gina, "", mcpInitialize)
-	self.ConfigObj.Security = nil
-	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, status, body)
-
 	// An administrator without the MCP permission.
 	status, _, body, err = self.post(&carol, "", mcpInitialize)
 	require.NoError(t, err)
@@ -347,6 +339,15 @@ func (self *MCPServiceTest) TestPortClash() {
 	config_obj.MCP.BindPort = config_obj.Frontend.BindPort
 	err := api.StartMCPService(self.Ctx, &sync.WaitGroup{}, config_obj)
 	assert.ErrorContains(self.T(), err, "also Frontend.bind_port")
+}
+
+// With pinning off the service can't tell certificates apart, so it
+// doesn't start.
+func (self *MCPServiceTest) TestNeedsPinning() {
+	config_obj := proto_clone(self.ConfigObj)
+	config_obj.Security = &config_proto.Security{DisableApiCertificatePinning: true}
+	err := api.StartMCPService(self.Ctx, &sync.WaitGroup{}, config_obj)
+	assert.ErrorContains(self.T(), err, "needs API certificate pinning")
 }
 
 // A minion has no gRPC API to call, so it leaves the MCP service to

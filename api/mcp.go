@@ -77,6 +77,13 @@ func StartMCPService(
 		return err
 	}
 
+	// Without pinning, any certificate from the CA passes for the
+	// user it names, and every client config carries one.
+	if pinningDisabled(config_obj) {
+		return errors.New("MCP service: needs API certificate pinning, " +
+			"but Security.disable_api_certificate_pinning is set")
+	}
+
 	opts, warning, err := mcp_service.OptionsFromConfig(cfg, constants.VERSION)
 	if err != nil {
 		return err
@@ -335,9 +342,9 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 	// such as one made in the GUI, on any certificate from the CA
 	// with that name, and every client config carries one of those.
 	// This port is new and meant to be reached, so it requires the
-	// pin that config api_client sets, unless pinning is off.
-	// The same length VerifyFingerprint compares at.
-	if len(record.CertificateFingerprint) != sha256.Size && !pinningDisabled(config_obj) {
+	// pin config api_client sets, of the length VerifyFingerprint
+	// compares. (The service doesn't start with pinning off.)
+	if len(record.CertificateFingerprint) != sha256.Size {
 		return "", errors.New("the client certificate is not the one issued to its user")
 	}
 
