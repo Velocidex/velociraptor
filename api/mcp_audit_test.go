@@ -29,3 +29,13 @@ func TestMCPAuditLimit(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, 0, skipped)
 }
+
+// Tool arguments reach the frontend's log with nothing removed: the
+// logger would take <...> for colour markup.
+func TestMCPLogText(t *testing.T) {
+	line := `msg="tool call" args="{\"query\":\"SELECT * FROM clients() WHERE a <b> 1 AND x() AND c </> 2\"}"` + "\n"
+	got := mcpLogText(line)
+	assert.NotContains(t, got, "<")
+	assert.NotContains(t, got, ">")
+	assert.Contains(t, got, `a \u003cb\u003e 1 AND x() AND c \u003c/\u003e 2`)
+}

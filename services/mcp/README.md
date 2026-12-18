@@ -391,7 +391,9 @@ from the Velociraptor CA for `Frontend.hostname`: agents must connect
 by that name. `GUI.allowed_cidr`, if set, applies to the service too,
 by the connection's own address; a forwarded-for header is never
 trusted, since no proxy can sit in front of mutual TLS. The server's
-log shows `Launched MCP service on https://...`.
+log shows `Launched MCP service on https://...`. With several
+frontends, only the master serves MCP: tool calls go to the gRPC API,
+which runs there.
 
 ### 2. Issue a certificate to each agent
 

@@ -201,6 +201,14 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	self.refused(status, body, "not the one issued to its user")
 
+	// A fingerprint of the wrong length, which VerifyFingerprint
+	// doesn't compare, is no pin either.
+	require.NoError(t, services.GetUserManager().SetUser(self.Ctx,
+		&api_proto.VelociraptorUser{Name: "gina", CertificateFingerprint: []byte("short")}))
+	status, _, body, err = self.post(&gina, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, "not the one issued to its user")
+
 	// ...unless pinning is turned off.
 	self.ConfigObj.Security = &config_proto.Security{
 		DisableApiCertificatePinning: true}
@@ -339,6 +347,14 @@ func (self *MCPServiceTest) TestPortClash() {
 	config_obj.MCP.BindPort = config_obj.Frontend.BindPort
 	err := api.StartMCPService(self.Ctx, &sync.WaitGroup{}, config_obj)
 	assert.ErrorContains(self.T(), err, "also Frontend.bind_port")
+}
+
+// A minion has no gRPC API to call, so it leaves the MCP service to
+// the master: here it would otherwise find the master's port taken.
+func (self *MCPServiceTest) TestMinionLeavesItToTheMaster() {
+	config_obj := proto_clone(self.ConfigObj)
+	config_obj.Frontend.IsMinion = true
+	assert.NoError(self.T(), api.StartMCPService(self.Ctx, &sync.WaitGroup{}, config_obj))
 }
 
 func proto_clone(config_obj *config_proto.Config) *config_proto.Config {

@@ -28,6 +28,7 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -64,6 +65,12 @@ func StartMCPService(
 	}
 
 	logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
+
+	// Tool calls go to the gRPC API, which runs on the master only.
+	if !services.IsMaster(config_obj) {
+		logger.Info("MCP service: runs on the master frontend only")
+		return nil
+	}
 
 	err := checkMCPPort(config_obj)
 	if err != nil {
@@ -254,7 +261,7 @@ func mcpIdentify(config_obj *config_proto.Config,
 	return func(r *http.Request, org string) (string, int, error) {
 		user, err := mcpCertUser(r, config_obj, ca_pool)
 		if err != nil {
-			limit.audit(r, config_obj, "", "MCP: client certificate refused")
+			limit.audit(r, config_obj, "", "MCP: client certificate refused", err)
 			return "", http.StatusUnauthorized, err
 		}
 
@@ -275,9 +282,10 @@ func mcpIdentify(config_obj *config_proto.Config,
 			ok, err = services.CheckAccess(org_config, user, acls.MCP)
 		}
 		if err != nil || !ok {
-			limit.audit(r, config_obj, user, "MCP: user lacks the MCP permission")
-			return "", http.StatusForbidden, fmt.Errorf(
+			refusal := fmt.Errorf(
 				"user %v does not have the MCP permission in org %v", user, org)
+			limit.audit(r, config_obj, user, "MCP: user lacks the MCP permission", refusal)
+			return "", http.StatusForbidden, refusal
 		}
 		return user, 0, nil
 	}
@@ -328,7 +336,8 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 	// with that name, and every client config carries one of those.
 	// This port is new and meant to be reached, so it requires the
 	// pin that config api_client sets, unless pinning is off.
-	if len(record.CertificateFingerprint) == 0 && !pinningDisabled(config_obj) {
+	// The same length VerifyFingerprint compares at.
+	if len(record.CertificateFingerprint) != sha256.Size && !pinningDisabled(config_obj) {
 		return "", errors.New("the client certificate is not the one issued to its user")
 	}
 
@@ -377,21 +386,22 @@ func (self *auditLimit) allow() (ok bool, skipped int) {
 }
 
 func (self *auditLimit) audit(r *http.Request, config_obj *config_proto.Config,
-	user, operation string) {
+	user, operation string, reason error) {
 	ok, skipped := self.allow()
 	if skipped > 0 {
 		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
 		logger.Warn("MCP: %v refused requests in the last minute were not audited", skipped)
 	}
 	if ok {
-		mcpAudit(r, config_obj, user, operation)
+		mcpAudit(r, config_obj, user, operation, reason)
 	}
 }
 
 func mcpAudit(r *http.Request, config_obj *config_proto.Config,
-	user, operation string) {
+	user, operation string, reason error) {
 	err := services.LogAudit(r.Context(), config_obj, user, operation,
 		ordereddict.NewDict().
+			Set("reason", reason.Error()).
 			Set("remote", r.RemoteAddr).
 			Set("path", r.URL.Path))
 	if err != nil {
@@ -436,6 +446,15 @@ type mcpLogWriter struct {
 }
 
 func (self *mcpLogWriter) Write(p []byte) (int, error) {
-	self.logger.Info("%s", strings.TrimSpace(string(p)))
+	self.logger.Info("%s", mcpLogText(string(p)))
 	return len(p), nil
+}
+
+// The logger takes <...> for colour markup and drops it, and tool
+// arguments come from the model: escape the brackets, as JSON does,
+// so the line records exactly what was called.
+var mcpLogEscaper = strings.NewReplacer("<", `\u003c`, ">", `\u003e`)
+
+func mcpLogText(line string) string {
+	return mcpLogEscaper.Replace(strings.TrimSpace(line))
 }
