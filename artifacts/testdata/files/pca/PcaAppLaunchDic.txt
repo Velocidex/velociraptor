@@ -1,0 +1,6 @@
+C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2507.26.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe|2026-11-02 08:14:03.512
+E:\tools\procdump64.exe|2026-11-03 21:47:19.004
+C:\Users\analyst\Downloads\AnyDesk.exe|2026-11-03 21:52:40.876
+
+this line is not a PCA record
+\\fileserver\share\payload.exe|2026-11-04 02:10:55.300
