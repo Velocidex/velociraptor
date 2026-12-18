@@ -260,6 +260,9 @@ func (self *MemcacheFileWriter) Truncate() error {
 
 	// Next flush will truncate
 	self.truncated = true
+	if self.last_flush.IsZero() {
+		self.last_flush = utils.GetTime().Now()
+	}
 	self.buffer.Truncate(0)
 	self.written_size = 0
 	self.delegate_size = 0
@@ -817,6 +820,39 @@ func (self *MemcacheFileStore) Close() error {
 
 func (self *MemcacheFileStore) Move(src, dest api.FSPathSpec) error {
 	defer api.Instrument("move", "MemcacheFileStore", src)()
+
+	src_key := src.AsClientPath()
+	dest_key := dest.AsClientPath()
+
+	// Evict and drain any cached writers for src or dest before renaming on the
+	// delegate so buffered src writes reach disk first and future dest writers
+	// do not reuse a stale delegate_size or overwrite the moved file.
+	self.mu.Lock()
+	src_writer := self.data_cache[src_key]
+	if src_writer != nil {
+		delete(self.data_cache, src_key)
+		metricDataLRU.Dec()
+	}
+	dest_writer := self.data_cache[dest_key]
+	if dest_writer != nil {
+		delete(self.data_cache, dest_key)
+		metricDataLRU.Dec()
+	}
+	self.mu.Unlock()
+
+	for _, writer := range []*MemcacheFileWriter{dest_writer, src_writer} {
+		if writer == nil {
+			continue
+		}
+		for {
+			err := writer.FlushSync()
+			if err == currentlyFlushingError {
+				time.Sleep(time.Millisecond)
+				continue
+			}
+			break
+		}
+	}
 
 	return self.delegate.Move(src, dest)
 }

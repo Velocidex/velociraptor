@@ -137,9 +137,9 @@ func (self *flowIndexBuilder) buildFlowIndexFromDatastore(
 	client_path_manager := paths.NewClientPathManager(self.client_id)
 	file_store_factory := file_store.GetFileStore(config_obj)
 
-	rs_writer, err := result_sets.NewResultSetWriter(file_store_factory,
+	rs_writer, err := result_sets.NewAtomicResultSetWriter(file_store_factory,
 		client_path_manager.FlowIndex(),
-		json.DefaultEncOpts(), utils.SyncCompleter, result_sets.TruncateMode)
+		json.DefaultEncOpts(), utils.SyncCompleter)
 	if err != nil {
 		return err
 	}
@@ -187,9 +187,9 @@ func (self *flowIndexBuilder) RemoveClientFlowsFromIndex(
 	}
 	defer rs_reader.Close()
 
-	rs_writer, err := result_sets.NewResultSetWriter(file_store_factory,
+	rs_writer, err := result_sets.NewAtomicResultSetWriter(file_store_factory,
 		client_path_manager.FlowIndex(),
-		json.DefaultEncOpts(), utils.SyncCompleter, result_sets.TruncateMode)
+		json.DefaultEncOpts(), utils.SyncCompleter)
 	if err != nil {
 		return err
 	}
