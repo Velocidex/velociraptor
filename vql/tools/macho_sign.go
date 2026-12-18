@@ -106,7 +106,7 @@ func resignThin(data []byte) (bool, error) {
 }
 
 // resignBlob rewrites the code hashes of every code directory in the
-// signature superblob sig, from the pages of data. Blobs are big
+// embedded signature sig, from the pages of data. Blobs are big
 // endian whatever the architecture.
 func resignBlob(data, sig []byte) error {
 	be := binary.BigEndian
@@ -150,7 +150,8 @@ func resignBlob(data, sig []byte) error {
 	return nil
 }
 
-// The fields of a CodeDirectory used here (xnu's cs_blobs.h).
+// The fields of a CodeDirectory used here, from cs_blobs.h in the
+// macOS kernel sources.
 const (
 	cdLength      = 4
 	cdHashOffset  = 16
