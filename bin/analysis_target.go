@@ -55,8 +55,7 @@ func applyRemapping(config_obj *config_proto.Config) error {
 	// too early in the startup process to initialize the proper
 	// repository manager so we just make it up.
 	scope := vql_subsystem.MakeScope()
-	scope.AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	defer scope.Close()
 
 	// Apply the remapping on this scope to catch any errors in the

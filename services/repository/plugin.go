@@ -310,14 +310,11 @@ func (self *ArtifactRepositoryPlugin) copyScope(
 	// change with subscopes so it should be faster to get them from
 	// the context.
 	for _, field := range []string{
-		vql_subsystem.ACL_MANAGER_VAR,
 		constants.SCOPE_MOCK,
 		constants.SCOPE_CONFIG,
 		constants.SCOPE_THROTTLE,
 		constants.SCOPE_ROOT,
-		constants.SCOPE_RESPONDER,
-		constants.SCOPE_REPOSITORY,
-		constants.SCOPE_UPLOADER} {
+		constants.SCOPE_RESPONDER} {
 		value, pres := scope.Resolve(field)
 		if pres {
 			env.Set(field, value)
@@ -348,8 +345,11 @@ func (self *ArtifactRepositoryPlugin) copyScope(
 
 	// Copy critical context variables
 	for _, field := range []string{
+		vql_subsystem.ACL_MANAGER_VAR,
 		constants.SCOPE_RESPONDER_CONTEXT,
 		vql_subsystem.CACHE_VAR,
+		constants.SCOPE_REPOSITORY,
+		constants.SCOPE_UPLOADER,
 	} {
 		value, pres := scope.GetContext(field)
 		if pres {
