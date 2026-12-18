@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/emptypb"
+	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
@@ -70,10 +71,15 @@ func TestParseTiersAndOptions(t *testing.T) {
 	_, err = ParseTiers([]string{"collect,admin"})
 	assert.ErrorContains(t, err, `unknown tier "admin"`)
 
-	// The query tier with one that collects needs the override.
+	// The query tier with one that collects needs the override, and
+	// the refusal names the config's fields, not velociraptor mcp's
+	// flags.
 	_, _, err = OptionsFromConfig(&config_proto.MCPConfig{
 		Enable: []string{"query", "collect"}}, "test")
-	assert.Error(t, err)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "MCP.enable query with collect")
+	assert.Contains(t, err.Error(), "set MCP.allow_query_with_collect to allow this anyway")
+	assert.NotContains(t, err.Error(), "--")
 
 	opts, _, err := OptionsFromConfig(&config_proto.MCPConfig{
 		Enable: []string{"collect"}, CollectMaxRows: 5, CallTimeout: 7}, "test")
@@ -83,4 +89,17 @@ func TestParseTiersAndOptions(t *testing.T) {
 	assert.Equal(t, "7s", opts.CallTimeout.String())
 	// Unset limits get the defaults.
 	assert.Equal(t, uint64(600), opts.CollectTimeout)
+}
+
+// A query user with more than the api role is refused in the config's
+// terms too.
+func TestQueryUserRefusalNamesConfig(t *testing.T) {
+	api := newFake()
+	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, CollectClient: true}
+	_, err := CheckQueryUserFor(context.Background(), api, false, ConfigSettings)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "MCP.enable query: API user mcp-test has more than the api role")
+	assert.Contains(t, err.Error(), "Give users of the query tier only the api role")
+	assert.Contains(t, err.Error(), "set MCP.allow_query_with_collect")
+	assert.NotContains(t, err.Error(), "--allow")
 }

@@ -103,7 +103,7 @@ var errNoPermissions = errors.New("the server did not say what this API user may
 // running the query tier as this user, or "" if nothing is. An org
 // that won't say (PermissionDenied) is one the user can't move a query
 // to either, so it is left out; any other failure is an error.
-func askQueryUser(ctx context.Context, api api_proto.APIClient) (string, error) {
+func askQueryUser(ctx context.Context, api api_proto.APIClient, names Settings) (string, error) {
 	user, err := api.GetUserUITraits(ctx, &emptypb.Empty{})
 	if err != nil {
 		return "", err
@@ -150,16 +150,20 @@ func askQueryUser(ctx context.Context, api api_proto.APIClient) (string, error) 
 	if len(found) == 0 {
 		return "", ask_err
 	}
-	return fmt.Sprintf("--enable query: API user %s has more than the api role "+
+	return fmt.Sprintf("%s: API user %s has more than the api role "+
 		"(any_query, read_results): %s. run_vql runs any VQL the model writes, so it could "+
 		"use those too, for example to collect from clients or start hunts (collect_client(), "+
 		"hunt(), query(runas=...), query(org_id=...)) without the confirmations, OS check and "+
 		"limits of the collect, hunt and server tools",
-		user.GetUsername(), strings.Join(found, "; ")), nil
+		names.EnableQuery, user.GetUsername(), strings.Join(found, "; ")), nil
 }
 
-const queryUserAdvice = ". Run the query tier with its own API user that has only the api " +
-	"role (config api_client --role api), or pass --allow_query_with_collect to allow this anyway"
+// queryUserAdvice is what to do about a query user with more than the
+// api role.
+func queryUserAdvice(names Settings) string {
+	return fmt.Sprintf(". %s, or %s %s to allow this anyway",
+		names.APIRoleUser, names.AllowVerb, names.Allow)
+}
 
 // CheckQueryUser asks the server what the API user may do, for a
 // velociraptor mcp with the query tier. It refuses a user with more
@@ -170,19 +174,27 @@ const queryUserAdvice = ". Run the query tier with its own API user that has onl
 // passes, and the operator should know why before then.
 func CheckQueryUser(ctx context.Context, api api_proto.APIClient, allow bool) (
 	warning string, err error) {
-	problem, err := askQueryUser(ctx, api)
+	return CheckQueryUserFor(ctx, api, allow, CLISettings)
+}
+
+// CheckQueryUserFor is CheckQueryUser, naming the settings as names
+// does.
+func CheckQueryUserFor(ctx context.Context, api api_proto.APIClient, allow bool,
+	names Settings) (warning string, err error) {
+	problem, err := askQueryUser(ctx, api, names)
 	switch {
 	case err != nil && (allow || ctx.Err() != nil || isTransportError(err)):
 		return "", nil
 	case err != nil:
-		return fmt.Sprintf("warning: --enable query: could not check what the API user "+
-			"may do, so run_vql runs no query until it can: %s.", status.Convert(err).Message()), nil
+		return fmt.Sprintf("warning: %s: could not check what the API user "+
+			"may do, so run_vql runs no query until it can: %s.", names.EnableQuery,
+			status.Convert(err).Message()), nil
 	case problem == "":
 		return "", nil
 	case allow:
-		return "warning: " + problem + " (allowed by --allow_query_with_collect).", nil
+		return "warning: " + problem + " (allowed by " + names.Allow + ").", nil
 	}
-	return "", fmt.Errorf("%s%s", problem, queryUserAdvice)
+	return "", fmt.Errorf("%s%s", problem, queryUserAdvice(names))
 }
 
 // queryUserRecheck is how long run_vql keeps the server's answer: a
@@ -201,9 +213,10 @@ func (self *Server) checkQueryUser(ctx context.Context) error {
 	if !self.query_user.checked.IsZero() && time.Since(self.query_user.checked) < queryUserRecheck {
 		return self.query_user.err
 	}
-	problem, err := askQueryUser(ctx, self.api())
+	names := self.opts.Settings
+	problem, err := askQueryUser(ctx, self.api(), names)
 	if errors.Is(err, errNoPermissions) {
-		return fmt.Errorf("run_vql is refused: %w%s", err, queryUserAdvice)
+		return fmt.Errorf("run_vql is refused: %w%s", err, queryUserAdvice(names))
 	}
 	if err != nil {
 		return err
@@ -211,7 +224,7 @@ func (self *Server) checkQueryUser(ctx context.Context) error {
 	self.query_user.checked = time.Now()
 	self.query_user.err = nil
 	if problem != "" {
-		self.query_user.err = fmt.Errorf("run_vql is refused: %s%s", problem, queryUserAdvice)
+		self.query_user.err = fmt.Errorf("run_vql is refused: %s%s", problem, queryUserAdvice(names))
 	}
 	return self.query_user.err
 }

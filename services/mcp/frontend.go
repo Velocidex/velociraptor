@@ -70,7 +70,7 @@ func OptionsFromConfig(cfg *config_proto.MCPConfig, version string) (
 	if err != nil {
 		return opts, "", fmt.Errorf("MCP.enable: %w", err)
 	}
-	warning, err = CheckTiers(tiers, cfg.AllowQueryWithCollect)
+	warning, err = CheckTiersFor(ConfigSettings, tiers, cfg.AllowQueryWithCollect)
 	if err != nil {
 		return opts, "", err
 	}
@@ -85,6 +85,7 @@ func OptionsFromConfig(cfg *config_proto.MCPConfig, version string) (
 		ForceWithoutConfirmation:     cfg.ForceWithoutConfirmation,
 		StartHuntWithoutConfirmation: cfg.StartHuntWithoutConfirmation,
 		AllowQueryWithCollect:        cfg.AllowQueryWithCollect,
+		Settings:                     ConfigSettings,
 	}
 	return opts.withDefaults(), warning, nil
 }
@@ -220,8 +221,8 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 		if r.Method == http.MethodPost && r.Header.Get("Mcp-Session-Id") == "" &&
 			opts.Server.Tiers[TierQuery] {
 			check_ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-			_, err := CheckQueryUser(check_ctx, AsUser(opts.Gateway, user),
-				opts.Server.AllowQueryWithCollect)
+			_, err := CheckQueryUserFor(check_ctx, AsUser(opts.Gateway, user),
+				opts.Server.AllowQueryWithCollect, ConfigSettings)
 			cancel()
 			if err != nil {
 				http.Error(rec, err.Error(), http.StatusForbidden)

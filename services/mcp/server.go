@@ -91,6 +91,9 @@ type Options struct {
 	// start hunts or grant itself those (--allow_query_with_collect).
 	AllowQueryWithCollect bool
 
+	// How refusals name the settings: CLISettings unless set.
+	Settings Settings
+
 	// Where to log one line per tool call. Never stdout: stdio
 	// carries the protocol.
 	Logger *slog.Logger
@@ -123,7 +126,53 @@ func (self Options) withDefaults() Options {
 	if self.Logger == nil {
 		self.Logger = slog.New(slog.DiscardHandler)
 	}
+	if self.Settings.EnableQuery == "" {
+		self.Settings = CLISettings
+	}
 	return self
+}
+
+// Settings names the settings the query tier's refusals point to, in
+// the operator's own terms: velociraptor mcp's flags, or the fields of
+// the MCP config section.
+type Settings struct {
+	// Turns the query tier on.
+	EnableQuery string
+
+	// Allows the query tier with more, and how to give it.
+	Allow, AllowVerb string
+
+	// Why one tier set shares one API user's permissions.
+	SharedUser string
+
+	// What to do instead of allowing: for a query tier offered with
+	// a tier that collects, and for a user with more than the api
+	// role.
+	SeparateTiers, APIRoleUser string
+}
+
+// CLISettings are velociraptor mcp's flags.
+var CLISettings = Settings{
+	EnableQuery: "--enable query",
+	Allow:       "--allow_query_with_collect",
+	AllowVerb:   "pass",
+	SharedUser:  "one velociraptor mcp runs as one API user",
+	SeparateTiers: "Run the query tier as a separate velociraptor mcp with its own " +
+		"API user (only the api role)",
+	APIRoleUser: "Run the query tier with its own API user that has only the api " +
+		"role (config api_client --role api)",
+}
+
+// ConfigSettings are the MCP config section's fields.
+var ConfigSettings = Settings{
+	EnableQuery: "MCP.enable query",
+	Allow:       "MCP.allow_query_with_collect",
+	AllowVerb:   "set",
+	SharedUser:  "the MCP service runs each user's calls with all of that user's permissions",
+	SeparateTiers: "Leave the query tier out of MCP.enable, or run it with " +
+		"velociraptor mcp and an API user that has only the api role",
+	APIRoleUser: "Give users of the query tier only the api role " +
+		"(config api_client --role api)",
 }
 
 // CheckTiers refuses the query tier together with a tier that can
@@ -134,6 +183,12 @@ func (self Options) withDefaults() Options {
 // the confirmations, OS check and limits the collect, hunt and server
 // tools apply. With allow it returns a warning to show instead.
 func CheckTiers(tiers map[string]bool, allow bool) (warning string, err error) {
+	return CheckTiersFor(CLISettings, tiers, allow)
+}
+
+// CheckTiersFor is CheckTiers, naming the settings as names does.
+func CheckTiersFor(names Settings, tiers map[string]bool, allow bool) (
+	warning string, err error) {
 	if !tiers[TierQuery] {
 		return "", nil
 	}
@@ -146,15 +201,15 @@ func CheckTiers(tiers map[string]bool, allow bool) (warning string, err error) {
 	if len(others) == 0 {
 		return "", nil
 	}
-	problem := fmt.Sprintf("--enable query with %s: one velociraptor mcp runs as one API user, "+
+	problem := fmt.Sprintf("%s with %s: %s, "+
 		"so run_vql could collect from clients, run server artifacts or start hunts in VQL "+
 		"(collect_client(), hunt()) without the confirmations, OS check and limits of the %s tools",
-		strings.Join(others, ", "), strings.Join(others, ", "))
+		names.EnableQuery, strings.Join(others, ", "), names.SharedUser, strings.Join(others, ", "))
 	if !allow {
-		return "", fmt.Errorf("%s. Run the query tier as a separate velociraptor mcp with its own "+
-			"API user (only the api role), or pass --allow_query_with_collect to allow this anyway", problem)
+		return "", fmt.Errorf("%s. %s, or %s %s to allow this anyway", problem,
+			names.SeparateTiers, names.AllowVerb, names.Allow)
 	}
-	return "warning: " + problem + " (allowed by --allow_query_with_collect).", nil
+	return "warning: " + problem + " (allowed by " + names.Allow + ").", nil
 }
 
 type Server struct {
