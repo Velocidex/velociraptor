@@ -422,7 +422,7 @@ func (self ExecvePlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *v
 		Doc:      "Execute the commands given by argv.",
 		ArgType:  type_map.AddType(scope, &ShellPluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.EXECVE).Build(),
-		Version:  2,
+		Version:  3,
 	}
 }
 

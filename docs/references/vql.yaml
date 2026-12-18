@@ -3332,7 +3332,7 @@
     it does not invoke powershell which means that any execution
     artifacts are not trampled by this VQL.
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: argv
     type: string
