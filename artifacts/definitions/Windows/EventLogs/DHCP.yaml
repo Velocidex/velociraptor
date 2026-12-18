@@ -61,10 +61,16 @@ sources:
 
   - name: AssignedDHCP
     query: |
+        LET operational_files = SELECT *
+          FROM glob(
+            root=eventDirGlob,
+            globs=operationalLog,
+            accessor=accessor)
+
         SELECT Time AS _Time,
                timestamp(epoch=Time) As Timestamp,
                Computer, MAC, ClientIP, DHCPServer, Type FROM foreach(
-           row=files,
+           row=operational_files,
            query={
               SELECT System.TimeCreated.SystemTime as Time,
                      System.Computer AS Computer,
