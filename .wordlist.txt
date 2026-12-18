@@ -35,5 +35,3 @@ startswith
 endswith
 tombstoned
 extensionless
-chmod
-writability

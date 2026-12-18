@@ -99,7 +99,7 @@ func verifyOpenedFile(f *os.File, path string, fi os.FileInfo) error {
 
 // IsSecureDir verifies that path is a real directory (not a symlink),
 // owned by the effective user, not writable by group or others, and
-// located below a safe parent chain. Writability is checked separately
+// located below a safe parent chain. Write access is checked separately
 // with IsDirWritable.
 func IsSecureDir(path string) bool {
 	fi, err := os.Lstat(path)

@@ -121,7 +121,7 @@ func PruneInvalidFile(path string, expectedHash string) (bool, error) {
 
 // SecureCopy copies srcPath to destPath atomically (write to a temp
 // file in the same directory, hash while copying, verify hash, sync,
-// chmod and rename). The destination is never left containing partial
+// `chmod` and rename). The destination is never left containing partial
 // or unverified content.
 func SecureCopy(srcPath, destPath, expectedHash string, executable bool) (string, error) {
 	src, err := openNoFollow(srcPath)

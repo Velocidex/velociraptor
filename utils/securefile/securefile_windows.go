@@ -191,7 +191,7 @@ func verifyOpenedFile(f *os.File, path string, fi os.FileInfo) error {
 }
 
 // IsSecureDir verifies that path is a real directory (not a reparse
-// point) whose ACL only lets trusted principals write. Writability is
+// point) whose ACL only lets trusted principals write. Write access is
 // checked separately with IsDirWritable.
 func IsSecureDir(path string) bool {
 	if isReparsePoint(path) {
