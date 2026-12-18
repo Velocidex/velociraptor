@@ -1,0 +1,2 @@
+# Keep the original encodings (UTF-16LE and CRLF line ends) of the PCA logs.
+*.txt binary
