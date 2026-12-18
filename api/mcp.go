@@ -43,6 +43,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/acls"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/crypto"
 	"www.velocidex.com/golang/velociraptor/grpc_client"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
@@ -84,6 +85,10 @@ func StartMCPService(
 
 	tls_config := &tls.Config{}
 	err = getTLSConfig(config_obj, tls_config)
+	if err != nil {
+		return err
+	}
+	tls_config.Certificates, err = mcpCertificates(config_obj)
 	if err != nil {
 		return err
 	}
@@ -188,6 +193,43 @@ func checkMCPPort(config_obj *config_proto.Config) error {
 		}
 	}
 	return nil
+}
+
+// mcpCertificates is the certificate the MCP service presents. AI
+// clients check it against the hostname they connect to, unlike
+// Velociraptor clients, which pin the frontend certificate's fixed
+// name. So the service uses the frontend's own certificate only when
+// the operator gave one (Frontend.tls_certificate_filename), which
+// is issued for the real hostname; otherwise it issues itself one
+// from the Velociraptor CA for Frontend.hostname. Agents trust that
+// CA already: it is the ca_certificate of their api_client config.
+func mcpCertificates(config_obj *config_proto.Config) ([]tls.Certificate, error) {
+	if config_obj.Frontend == nil {
+		return nil, errors.New("MCP service: no Frontend section in the config")
+	}
+	if config_obj.Frontend.TlsCertificateFilename != "" {
+		return getCertificates(config_obj)
+	}
+	hostname := config_obj.Frontend.Hostname
+	if hostname == "" {
+		return nil, errors.New("MCP service: set Frontend.hostname, the name " +
+			"agents connect to, or give Frontend.tls_certificate_filename")
+	}
+	if config_obj.CA == nil || config_obj.CA.PrivateKey == "" {
+		return nil, errors.New("MCP service: the config has no CA key to " +
+			"issue a certificate for " + hostname +
+			"; give Frontend.tls_certificate_filename")
+	}
+	bundle, err := crypto.GenerateServerCert(config_obj, hostname)
+	if err != nil {
+		return nil, fmt.Errorf("MCP service: issuing a certificate for %v: %w",
+			hostname, err)
+	}
+	cert, err := tls.X509KeyPair([]byte(bundle.Cert), []byte(bundle.PrivateKey))
+	if err != nil {
+		return nil, err
+	}
+	return []tls.Certificate{cert}, nil
 }
 
 // mcpCAPool is the Velociraptor CA alone: a caller's certificate must

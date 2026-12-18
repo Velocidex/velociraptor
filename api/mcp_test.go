@@ -21,7 +21,6 @@ import (
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/crypto"
-	crypto_utils "www.velocidex.com/golang/velociraptor/crypto/utils"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -62,10 +61,9 @@ func (self *MCPServiceTest) SetupTest() {
 	self.ca_pool = x509.NewCertPool()
 	require.True(self.T(), self.ca_pool.AppendCertsFromPEM(
 		[]byte(self.ConfigObj.Client.CaCertificate)))
-	frontend, err := crypto_utils.ParseX509CertFromPemStr(
-		[]byte(self.ConfigObj.Frontend.Certificate))
-	require.NoError(self.T(), err)
-	self.server = frontend.Subject.CommonName
+	// Agents check the certificate against the hostname they connect
+	// to: the service's is issued for Frontend.hostname.
+	self.server = self.ConfigObj.Frontend.Hostname
 
 	ctx, cancel := context.WithCancel(self.Ctx)
 	self.cancel = cancel
