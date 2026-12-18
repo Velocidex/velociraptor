@@ -15,6 +15,10 @@ components:
    ([Serving over HTTPS](#serving-over-https)).
 2. The Velociraptor API server.
 
+The server can also serve MCP itself, over mutual TLS, with each
+agent's calls made as its own Velociraptor user
+([Serving from the Velociraptor server](#serving-from-the-velociraptor-server)).
+
 Every tool call is translated into calls on the Velociraptor API, made
 as the API user in the API client config. The server enforces that
 user's permissions and writes its audit records, so what a model can
@@ -344,6 +348,153 @@ claude mcp add --transport http velociraptor \
   `--allowed_origins`. Clients that only connect with OAuth, such as
   claude.ai connectors, are not supported.
 
+## Serving from the Velociraptor server
+
+The server can serve MCP itself, on a port of its own, instead of a
+separate `velociraptor mcp` process. Agents connect with a client
+certificate from the Velociraptor CA, the same kind the gRPC API
+uses, and each certificate names a Velociraptor user:
+
+* **Calls run as the agent's own user.** Every tool call is made
+  through the server's gateway as the user the certificate names, so
+  the server applies that user's permissions and writes its audit
+  records under that user's name. There is no API key file outside
+  the server.
+* **The user needs the `mcp` permission** in the org it calls. No
+  built-in role includes it, `administrator` included: grant it on
+  purpose. It is checked on every request, so taking it away cuts off
+  sessions already open ([when changes apply](#when-changes-apply)).
+* **The certificate must be the one issued to its user.** It is
+  checked against the Velociraptor CA and the fingerprint pinned to
+  the user, as on the gRPC API. The server's own identities and
+  locked users are refused.
+* **Tiers and limits** come from the `MCP` section of the server
+  config and apply to everyone; each user's own permissions limit what
+  the tiers can do.
+
+### 1. Turn the service on
+
+In `server.config.yaml`, then restart the server:
+
+```yaml
+MCP:
+  bind_address: 0.0.0.0    # or 127.0.0.1 for agents on the server host
+  bind_port: 8443          # required; can't share the frontend or GUI port
+  enable: [collect]        # tiers beyond read: collect, hunt, server, query
+```
+
+The service presents the frontend's certificate
+(`Frontend.tls_certificate_filename`) if one is set, and otherwise one
+from the Velociraptor CA for `Frontend.hostname`: agents must connect
+by that name. `GUI.allowed_cidr`, if set, applies to the service too,
+by the connection's own address; a forwarded-for header is never
+trusted, since no proxy can sit in front of mutual TLS. The server's
+log shows `Launched MCP service on https://...`.
+
+### 2. Issue a certificate to each agent
+
+```bash
+velociraptor --config server.config.yaml config api_client \
+    --name agent-alice --role reader agent-alice.api.yaml
+velociraptor --config server.config.yaml acl grant agent-alice \
+    '{"mcp": true}' --merge
+```
+
+Add `collect_client`, `start_hunt` or `collect_server` as in
+[Create an API user](#1-create-an-api-user) for the tiers you enable.
+For the query tier, the user must hold only the `api` role, plus
+`mcp`, unless `allow_query_with_collect` is set.
+
+To grant the permission in another org, use the org's user settings
+in the GUI, or VQL on the server:
+
+```sql
+SELECT user_grant(user='agent-alice', orgs=['O1234'],
+                  policy=dict(roles=['reader'], mcp=TRUE))
+FROM scope()
+```
+
+The AI client needs the certificate, its key and the CA certificate as
+PEM files. Take them out of the `.api.yaml`, and keep the key as
+private as the file it came from:
+
+```bash
+for k in ca_certificate client_cert client_private_key; do
+  (umask 077; awk -v k="$k" '$0 ~ "^"k": " {f=1; next}
+      /^[^ ]/ {f=0} f {sub(/^ +/, ""); print}' \
+      agent-alice.api.yaml > "agent-alice.$k.pem")
+done
+```
+
+To cut an agent off, take away its `mcp` permission. To replace its
+certificate, issue a new one with `config api_client`: the new
+fingerprint is pinned and the old certificate stops working, unless
+`Security.disable_api_certificate_pinning` is set.
+
+#### When changes apply
+
+The server keeps users and permissions in memory. A change made
+through the server (the GUI, VQL on the server, or the API) applies to
+the next request. A change made with the `velociraptor` command line
+against a running server's data, such as `acl grant` or `config
+api_client`, applies when the server next reloads them: within
+`Defaults.acl_lru_timeout_sec`, 300 seconds by default. Until then a
+re-issued certificate is refused and the old one still works. The
+gRPC API behaves the same way.
+
+### 3. Connect Claude Code
+
+Claude Code reads the client certificate from environment variables,
+which must be set when it starts:
+
+```bash
+export CLAUDE_CODE_CLIENT_CERT=/path/to/agent-alice.client_cert.pem
+export CLAUDE_CODE_CLIENT_KEY=/path/to/agent-alice.client_private_key.pem
+# Only if the service's certificate is from the Velociraptor CA:
+export NODE_EXTRA_CA_CERTS=/path/to/agent-alice.ca_certificate.pem
+
+claude mcp add --transport http velociraptor https://vr.example.com:8443/mcp
+```
+
+`/mcp` serves the root org; `/mcp/O1234` serves org `O1234`. Add one
+entry for each org the agent works in. `claude mcp list` shows
+`Connected`, or the reason for a refusal.
+
+Clients that can't present a client certificate, such as claude.ai
+and Claude Desktop connectors, can't connect.
+
+### Configuration
+
+| Field | Default | Meaning |
+|---|---|---|
+| `bind_address` | all addresses | Address to listen on |
+| `bind_port` | none | Port to listen on; the service is off unless it is set |
+| `enable` | none | Tiers beyond read: `collect`, `hunt`, `query`, `server` |
+| `allow_query_with_collect` | off | As `--allow_query_with_collect` |
+| `force_without_confirmation` | off | As `--force_without_confirmation` |
+| `start_hunt_without_confirmation` | off | As `--start_hunt_without_confirmation` |
+| `collect_max_rows` | 10000 | As `--collect_max_rows` |
+| `collect_max_upload_bytes` | 104857600 | As `--collect_max_upload` |
+| `collect_timeout` | 600 | As `--collect_timeout` |
+| `collect_cpu_limit` | 50 | As `--collect_cpu_limit` |
+| `call_timeout` | 60 | As `--call_timeout` |
+| `session_timeout` | 3600 | As `--session_timeout` |
+
+### Refusals
+
+A refused MCP request gets a JSON-RPC error with the reason, which
+Claude Code shows as `-32001: ...`. An HTTP 401 or 403 would instead
+send it to sign in with OAuth.
+
+| Message | Cause | Fix |
+|---|---|---|
+| A TLS handshake error, and one in the server's log | No client certificate, or one from another CA | Step 3; check the environment variables were set before Claude Code started |
+| A certificate name or trust error | The URL's host isn't `Frontend.hostname`, or `NODE_EXTRA_CA_CERTS` is missing | Connect by `Frontend.hostname`, or set `Frontend.tls_certificate_filename` |
+| `the client certificate is not the one issued to its user` | A replaced certificate, or one not issued by `config api_client` | Issue a new one |
+| `user ... does not have the MCP permission in org ...` | No `mcp` in that org, or no such org | Step 2 |
+| `user ... is locked` | The user's record is locked | Unlock the user |
+| `PermissionDenied ...` in a tool's result | The user lacks the permission for that call | Grant it, or leave the tier out |
+
 ## Flags
 
 | Flag | Default | Meaning |
@@ -380,12 +531,20 @@ as `rejected request`: up to 10 a minute, with the rest counted in a
 Collections and hunts are also in the server's audit log
 (`Server.Audit.Logs`) under the API user's name.
 
+When the server serves MCP, tool calls and rejected requests go to the
+frontend's log, with the user and org on each line, and refused
+certificates and permissions are also written to the audit log.
+
 ## Tests
 
 `go test ./services/mcp/` runs the tools against a fake API, and over
 the MCP protocol through an in-memory transport and over HTTP. The tool list is a
 golden fixture (`fixtures/TestToolList.golden`): update it with
 `-update` when a tool changes on purpose.
+
+`go test ./api/ -run TestMCPService` starts the server's MCP service
+over mutual TLS and checks certificates, the `mcp` permission, locked
+users, sessions and orgs.
 
 `bin/mcp_test.go` runs the real binary against a running server when
 `VELOCIRAPTOR_API_CONFIG` names an API client config.
