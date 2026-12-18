@@ -201,6 +201,7 @@ func TestRepliesOnlyNameToolsThisConnectionHas(t *testing.T) {
 				"artifact": "Generic.Client.Info/BasicInformation", "start_row": 90}},
 			{"get_hunt_flows", map[string]any{"hunt_id": "H.RUNNING", "start_row": 5}},
 			{"get_results", map[string]any{"client_id": mac, "flow_id": "F.QUEUED", "artifact": "X"}},
+			{"get_policy", nil},
 		}
 		for _, c := range calls {
 			if !have[c.tool] {
@@ -227,7 +228,7 @@ func allToolNames(t *testing.T) []string {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	require.Len(t, names, 19)
+	require.Len(t, names, 20)
 	return names
 }
 

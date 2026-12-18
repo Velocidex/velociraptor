@@ -375,6 +375,26 @@ func (self *LocalToolsTest) TestPermissions() {
 	assert.True(t, errors.Is(err, ErrVQLDenied), err.Error())
 }
 
+// get_policy asks the server, in VQL, about the user the connection
+// runs as. These users have roles but no user record, as an API
+// client made with config api_client has.
+func (self *LocalToolsTest) TestPolicy() {
+	t := self.T()
+	p, err := self.server("reader").getPolicy(self.Ctx, PolicyIn{})
+	require.NoError(t, err)
+	assert.Equal(t, "reader", p.User)
+	assert.Equal(t, "root", p.Org)
+	assert.Equal(t, []string{"reader"}, p.Roles)
+	assert.Contains(t, p.Permissions, "READ_RESULTS")
+	assert.NotContains(t, p.Permissions, "COLLECT_CLIENT")
+	assert.NotContains(t, p.Note, "Could not ask")
+
+	p, err = self.server("api_user").getPolicy(self.Ctx, PolicyIn{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"api"}, p.Roles)
+	assert.Contains(t, p.Permissions, "ANY_QUERY")
+}
+
 func TestLocalTools(t *testing.T) {
 	suite.Run(t, &LocalToolsTest{})
 }

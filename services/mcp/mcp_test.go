@@ -919,7 +919,8 @@ func TestReadTierHidesCollectTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	assert.Len(t, names, 12)
+	assert.Len(t, names, 13)
+	assert.Contains(t, names, "get_policy")
 	assert.Contains(t, names, "get_hunt_results")
 	assert.Contains(t, names, "get_results")
 	assert.Contains(t, names, "validate_vql")

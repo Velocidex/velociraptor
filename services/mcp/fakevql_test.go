@@ -557,7 +557,8 @@ func (self fakeBackend) function(ctx context.Context, name string,
 			details := ordereddict.NewDict().Set("name", user.GetUsername()).
 				Set("org_id", current)
 			if p := user.GetInterfaceTraits().GetPermissions(); p != nil {
-				details.Set("effective_policy", protoRow(p))
+				details.Set("roles", p.GetRoles()).
+					Set("effective_policy", protoRow(p))
 			} else {
 				details.Set("effective_policy", nil)
 			}

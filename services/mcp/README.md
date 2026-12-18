@@ -35,11 +35,22 @@ user.
 
 | Tier | Enabled by | Tools | Permissions needed |
 |---|---|---|---|
-| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results`, `validate_vql` | `reader` role |
+| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results`, `validate_vql`, `get_policy` | `reader` role |
 | collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
 | hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
 | query | `--enable query` | `run_vql` | `reader` role plus `any_query`, on its own API user |
 | server | `--enable server` | `collect_server_artifact` | `reader` role plus `collect_server` and each artifact's required permissions, on its own API user |
+
+A call works only if both allow it: this server's flags (its tiers,
+confirmations and limits) and the API user's permissions, which the
+Velociraptor server checks on every call. `get_policy` shows both
+halves, so the model, or the person reading along, can see why a tool
+is missing or a call was refused: which tiers are on, whether forcing
+a collection and starting a hunt ask the user, whether the query tier
+may run as a user that can collect, the limits on pages, replies and
+collections, and the API user's roles and permissions as the server
+gives them. If the server can't be asked, it still gives this server's
+own settings, with a note saying so.
 
 `collect_artifact` and `create_hunt` take client artifacts only: a
 `client_event` artifact is a monitoring query that would run until the
@@ -276,6 +287,7 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | `PermissionDenied ... COLLECT_SERVER` | `--enable server` without the `collect_server` permission | Grant it, or drop `--enable server` |
 | `--enable query with collect ...` at start | The query tier enabled together with `collect`, `hunt` or `server` | Run `query` as its own `velociraptor mcp` with its own API user, or pass `--allow_query_with_collect` |
 | `--enable query: API user ... has more than the api role` at start, or `run_vql is refused` | The query tier's API user has a permission besides `any_query` and `read_results`, in some org | Give the query tier its own API user with only the `api` role, or pass `--allow_query_with_collect` |
+| A tool is missing, or a call is refused and it's unclear why | A tier is off, or the API user lacks a permission | Ask the model to call `get_policy` |
 | "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
 
 ## Serving over HTTPS
