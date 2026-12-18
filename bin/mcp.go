@@ -23,7 +23,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -177,19 +176,9 @@ func doMCP() error {
 			"apply with --listen")
 	}
 
-	tiers := map[string]bool{mcp_proxy.TierRead: true}
-	for _, t := range strings.Split(*mcp_enable, ",") {
-		t = strings.TrimSpace(strings.ToLower(t))
-		switch t {
-		case "":
-		case mcp_proxy.TierCollect, mcp_proxy.TierHunt, mcp_proxy.TierQuery,
-			mcp_proxy.TierServer:
-			tiers[t] = true
-		default:
-			return fmt.Errorf("unknown tier %q (known: %s, %s, %s, %s)", t,
-				mcp_proxy.TierCollect, mcp_proxy.TierHunt, mcp_proxy.TierQuery,
-				mcp_proxy.TierServer)
-		}
+	tiers, err := mcp_proxy.ParseTiers([]string{*mcp_enable})
+	if err != nil {
+		return err
 	}
 
 	tier_warning, err := mcp_proxy.CheckTiers(tiers, *mcp_allow_query_with_collect)

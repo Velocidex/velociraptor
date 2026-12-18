@@ -1,0 +1,319 @@
+/*
+Velociraptor - Dig Deeper
+Copyright (C) 2019-2025 Rapid7 Inc.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+package api
+
+// The MCP service: MCP for AI agents, served by the frontend on a
+// port of its own over mutual TLS. A caller presents a client
+// certificate issued by the Velociraptor CA (config api_client),
+// which names a Velociraptor user and is pinned to that user, as on
+// the gRPC API. That user needs the MCP permission. Tool calls then
+// run as that user through the gateway connection, so the user's own
+// permissions apply to everything an agent does.
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Velocidex/ordereddict"
+	"www.velocidex.com/golang/velociraptor/acls"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/grpc_client"
+	"www.velocidex.com/golang/velociraptor/logging"
+	"www.velocidex.com/golang/velociraptor/services"
+	mcp_service "www.velocidex.com/golang/velociraptor/services/mcp"
+	"www.velocidex.com/golang/velociraptor/utils"
+)
+
+// StartMCPService starts the MCP service if the config asks for it
+// (MCP.bind_port).
+func StartMCPService(
+	ctx context.Context,
+	wg *sync.WaitGroup,
+	config_obj *config_proto.Config) error {
+
+	cfg := config_obj.MCP
+	if cfg == nil || cfg.BindPort == 0 {
+		return nil
+	}
+
+	logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
+
+	err := checkMCPPort(config_obj)
+	if err != nil {
+		return err
+	}
+
+	opts, warning, err := mcp_service.OptionsFromConfig(cfg, constants.VERSION)
+	if err != nil {
+		return err
+	}
+	if warning != "" {
+		logger.Warn("MCP service: %v", warning)
+	}
+
+	ca_pool, err := mcpCAPool(config_obj)
+	if err != nil {
+		return err
+	}
+
+	tls_config := &tls.Config{}
+	err = getTLSConfig(config_obj, tls_config)
+	if err != nil {
+		return err
+	}
+	err = addClientCerts(config_obj, tls_config)
+	if err != nil {
+		return err
+	}
+
+	// Calls run as each user through the gateway's identity, the way
+	// the GUI's do.
+	gateway, err := grpc_client.NewDirectConnectionClient().NewClientConn(
+		ctx, config_obj, grpc_client.GRPC_GW)
+	if err != nil {
+		return fmt.Errorf("MCP service: connecting to the API as the gateway: %w", err)
+	}
+
+	session_timeout := time.Hour
+	if cfg.SessionTimeout > 0 {
+		session_timeout = time.Duration(cfg.SessionTimeout) * time.Second
+	}
+
+	handler := mcpIpFilter(config_obj, mcp_service.NewFrontendHandler(
+		mcp_service.FrontendOptions{
+			Server:         opts,
+			Identify:       mcpIdentify(config_obj, ca_pool),
+			Gateway:        gateway,
+			SessionTimeout: session_timeout,
+			Logger: slog.New(slog.NewTextHandler(
+				&mcpLogWriter{logger: logger}, nil)).With("service", "mcp"),
+		}))
+
+	bind_addr := net.JoinHostPort(cfg.BindAddress, fmt.Sprintf("%d", cfg.BindPort))
+	listener, err := tls.Listen("tcp", bind_addr, tls_config)
+	if err != nil {
+		_ = gateway.Close()
+		return fmt.Errorf("MCP service: %w", err)
+	}
+
+	server := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		// No WriteTimeout: replies stream for as long as a tool call
+		// runs.
+		ErrorLog: utils.NewStandardLogger(
+			logging.NewPlainLogger(config_obj, &logging.FrontendComponent)),
+	}
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		err := server.Serve(listener)
+		if err != nil && err != http.ErrServerClosed {
+			logger.Error("MCP service: %v", err)
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		<-ctx.Done()
+
+		logger.Info("<red>Shutting down</> MCP service")
+		timeout_ctx, cancel := utils.WithTimeoutCause(
+			context.Background(), 10*time.Second,
+			errors.New("MCP service deadline reached"))
+		defer cancel()
+
+		// Open event streams don't end by themselves.
+		if err := server.Shutdown(timeout_ctx); err != nil {
+			_ = server.Close()
+		}
+		_ = gateway.Close()
+	}()
+
+	logger.Info("Launched MCP service on https://%v%v", bind_addr, mcp_service.HTTPPath)
+	return nil
+}
+
+// checkMCPPort refuses a port another listener of this server uses.
+// The frontend in particular can't share it: clients have no
+// certificate to present, and TLS asks for one before any HTTP.
+func checkMCPPort(config_obj *config_proto.Config) error {
+	port := config_obj.MCP.BindPort
+	taken := map[string]uint32{}
+	if config_obj.Frontend != nil {
+		taken["Frontend"] = config_obj.Frontend.BindPort
+	}
+	if config_obj.GUI != nil {
+		taken["GUI"] = config_obj.GUI.BindPort
+	}
+	if config_obj.API != nil {
+		taken["API"] = config_obj.API.BindPort
+	}
+	if config_obj.Monitoring != nil {
+		taken["Monitoring"] = config_obj.Monitoring.BindPort
+	}
+	for name, other := range taken {
+		if other == port {
+			return fmt.Errorf("MCP.bind_port %d is also %s.bind_port: "+
+				"the MCP service needs a port of its own", port, name)
+		}
+	}
+	return nil
+}
+
+// mcpCAPool is the Velociraptor CA alone: a caller's certificate must
+// be issued by it directly, as on the gRPC API.
+func mcpCAPool(config_obj *config_proto.Config) (*x509.CertPool, error) {
+	pool := x509.NewCertPool()
+	if config_obj.Client == nil ||
+		!pool.AppendCertsFromPEM([]byte(config_obj.Client.CaCertificate)) {
+		return nil, errors.New("MCP service: no CA certificate in Client.ca_certificate")
+	}
+	return pool, nil
+}
+
+// mcpIdentify finds the user a request's client certificate is pinned
+// to and checks that the user has the MCP permission.
+func mcpIdentify(config_obj *config_proto.Config,
+	ca_pool *x509.CertPool) mcp_service.Identify {
+	return func(r *http.Request) (string, int, error) {
+		user, err := mcpCertUser(r, config_obj, ca_pool)
+		if err != nil {
+			mcpAudit(r, config_obj, "", "MCP: client certificate refused")
+			return "", http.StatusUnauthorized, err
+		}
+
+		ok, err := services.CheckAccess(config_obj, user, acls.MCP)
+		if err != nil || !ok {
+			mcpAudit(r, config_obj, user, "MCP: user lacks the MCP permission")
+			return "", http.StatusForbidden, fmt.Errorf(
+				"user %v does not have the MCP permission", user)
+		}
+		return user, 0, nil
+	}
+}
+
+// mcpCertUser verifies the leaf certificate against the Velociraptor
+// CA, with no intermediates, and finds the user it is pinned to, as
+// services/users.GetGRPCUserInfo does for the gRPC API.
+func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
+	ca_pool *x509.CertPool) (string, error) {
+	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
+		return "", errors.New("a client certificate is required")
+	}
+
+	// Only the leaf proves the caller holds its key.
+	cert := r.TLS.PeerCertificates[0]
+	chains, err := cert.Verify(x509.VerifyOptions{
+		CurrentTime:   utils.GetTime().Now(),
+		Intermediates: nil,
+		Roots:         ca_pool,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	})
+	if err != nil || len(chains) == 0 {
+		return "", errors.New("the client certificate was not issued by this server's CA")
+	}
+
+	name, err := services.VerifyFingerprint(r.Context(), config_obj, cert)
+	if err != nil {
+		return "", errors.New("the client certificate is not the one issued to its user")
+	}
+
+	// VerifyFingerprint lets the server's own identities through
+	// unpinned; they have every permission, and agents have no use
+	// for them.
+	if utils.IsSuperuser(config_obj, name) || utils.IsGatewayUser(config_obj, name) {
+		return "", fmt.Errorf("%v is one of the server's own identities, "+
+			"not a user", name)
+	}
+
+	// The user must exist: pinning above is skipped for users issued
+	// a certificate before pinning existed.
+	_, err = services.GetUserManager().GetUser(
+		r.Context(), utils.GetSuperuserName(config_obj), name)
+	if err != nil {
+		return "", fmt.Errorf("no user %v", name)
+	}
+	return name, nil
+}
+
+func mcpAudit(r *http.Request, config_obj *config_proto.Config,
+	user, operation string) {
+	err := services.LogAudit(r.Context(), config_obj, user, operation,
+		ordereddict.NewDict().
+			Set("remote", r.RemoteAddr).
+			Set("path", r.URL.Path))
+	if err != nil {
+		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
+		logger.Error("MCP audit: %v %v %v", operation, user, r.RemoteAddr)
+	}
+}
+
+// mcpIpFilter applies GUI.allowed_cidr to the connection's own
+// address. Unlike the GUI's filter it ignores forwarded-for headers:
+// mutual TLS ends here, so no proxy sits in front to set one, and
+// anyone else can.
+func mcpIpFilter(config_obj *config_proto.Config, parent http.Handler) http.Handler {
+	if config_obj.GUI == nil || len(config_obj.GUI.AllowedCidr) == 0 {
+		return parent
+	}
+	ranges := []*net.IPNet{}
+	for _, cidr := range config_obj.GUI.AllowedCidr {
+		_, cidr_net, err := net.ParseCIDR(cidr)
+		if err == nil {
+			ranges = append(ranges, cidr_net)
+		}
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		ip := net.ParseIP(host)
+		if err == nil && ip != nil {
+			for _, cidr := range ranges {
+				if cidr.Contains(ip) {
+					parent.ServeHTTP(w, r)
+					return
+				}
+			}
+		}
+		http.Error(w, "rejected", http.StatusUnauthorized)
+	})
+}
+
+// mcpLogWriter passes the MCP service's log lines to the frontend log.
+type mcpLogWriter struct {
+	logger *logging.LogContext
+}
+
+func (self *mcpLogWriter) Write(p []byte) (int, error) {
+	self.logger.Info("%s", strings.TrimSpace(string(p)))
+	return len(p), nil
+}

@@ -1,0 +1,234 @@
+/*
+Velociraptor - Dig Deeper
+Copyright (C) 2019-2025 Rapid7 Inc.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+package mcp
+
+// The MCP service in the frontend. Unlike velociraptor mcp, which
+// runs as one API user for whoever holds its token, it serves many
+// users at once: each caller is the Velociraptor user its client
+// certificate is pinned to (the api package works that out), and
+// every API call runs as that user through the gateway connection.
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
+	"www.velocidex.com/golang/velociraptor/utils"
+)
+
+// ParseTiers reads the tiers to enable beyond read, as --enable or
+// the MCP config's enable list gives them.
+func ParseTiers(list []string) (map[string]bool, error) {
+	tiers := map[string]bool{TierRead: true}
+	for _, item := range list {
+		for _, t := range strings.Split(item, ",") {
+			t = strings.TrimSpace(strings.ToLower(t))
+			switch t {
+			case "":
+			case TierCollect, TierHunt, TierQuery, TierServer:
+				tiers[t] = true
+			default:
+				return nil, fmt.Errorf("unknown tier %q (known: %s, %s, %s, %s)", t,
+					TierCollect, TierHunt, TierQuery, TierServer)
+			}
+		}
+	}
+	return tiers, nil
+}
+
+// OptionsFromConfig makes the MCP service's options from the server
+// config's MCP section. The warning is CheckTiers's, for the log.
+func OptionsFromConfig(cfg *config_proto.MCPConfig, version string) (
+	opts Options, warning string, err error) {
+	tiers, err := ParseTiers(cfg.Enable)
+	if err != nil {
+		return opts, "", fmt.Errorf("MCP.enable: %w", err)
+	}
+	warning, err = CheckTiers(tiers, cfg.AllowQueryWithCollect)
+	if err != nil {
+		return opts, "", err
+	}
+	opts = Options{
+		Tiers:                        tiers,
+		Version:                      version,
+		CollectMaxRows:               cfg.CollectMaxRows,
+		CollectMaxUploadBytes:        cfg.CollectMaxUploadBytes,
+		CollectTimeout:               cfg.CollectTimeout,
+		CollectCPULimit:              cfg.CollectCpuLimit,
+		CallTimeout:                  time.Duration(cfg.CallTimeout) * time.Second,
+		ForceWithoutConfirmation:     cfg.ForceWithoutConfirmation,
+		StartHuntWithoutConfirmation: cfg.StartHuntWithoutConfirmation,
+		AllowQueryWithCollect:        cfg.AllowQueryWithCollect,
+	}
+	return opts.withDefaults(), warning, nil
+}
+
+// userConn stamps one user on every call made through the gateway
+// connection, as the GUI's gateway does for the signed-in user. It
+// works below the API client, so no call can leave it out: one that
+// did would run as the gateway itself.
+type userConn struct {
+	conn grpc.ClientConnInterface
+	user string
+}
+
+func (self userConn) withUser(ctx context.Context) context.Context {
+	// Replace, never add to, whatever the context already carries:
+	// the server takes the first value.
+	md, _ := metadata.FromOutgoingContext(ctx)
+	md = md.Copy()
+	md.Set(constants.GRPC_MD_USER, utils.Quote(self.user))
+	return metadata.NewOutgoingContext(ctx, md)
+}
+
+func (self userConn) Invoke(ctx context.Context, method string,
+	args, reply any, opts ...grpc.CallOption) error {
+	return self.conn.Invoke(self.withUser(ctx), method, args, reply, opts...)
+}
+
+func (self userConn) NewStream(ctx context.Context, desc *grpc.StreamDesc,
+	method string, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+	return self.conn.NewStream(self.withUser(ctx), desc, method, opts...)
+}
+
+// AsUser is an API client whose every call runs as user. gateway must
+// be a connection made with the gateway's identity (GRPC_GW): the API
+// server takes the user from the call only from the gateway.
+func AsUser(gateway grpc.ClientConnInterface, user string) api_proto.APIClient {
+	return api_proto.NewAPIClient(userConn{conn: gateway, user: user})
+}
+
+// Identify says which Velociraptor user made a request, and whether
+// that user may use the MCP service. A refusal comes with the HTTP
+// status to send and a reason the caller may see.
+type Identify func(r *http.Request) (user string, status int, err error)
+
+// FrontendOptions configures NewFrontendHandler.
+type FrontendOptions struct {
+	// Tiers, limits and confirmations: the same for every user.
+	Server Options
+
+	// Works out the user of each request.
+	Identify Identify
+
+	// The gateway connection that calls run through.
+	Gateway grpc.ClientConnInterface
+
+	// Idle sessions are closed after this long.
+	SessionTimeout time.Duration
+
+	// Tool calls and refusals are logged here.
+	Logger *slog.Logger
+}
+
+// NewFrontendHandler serves MCP at HTTPPath, each request as the
+// user Identify finds. Every request is identified again, so taking
+// away a user's MCP permission takes effect at once. Each user has
+// sessions of their own: a session ID works only for the user that
+// opened the session.
+func NewFrontendHandler(opts FrontendOptions) http.Handler {
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	opts.Server.Logger = logger
+	rejected := &rejectLog{logger: logger}
+
+	var mu sync.Mutex
+	per_user := map[string]http.Handler{}
+	userHandler := func(user string) http.Handler {
+		mu.Lock()
+		defer mu.Unlock()
+		h, ok := per_user[user]
+		if !ok {
+			server_opts := opts.Server
+			server_opts.Logger = logger.With("api_user", user)
+			api := AsUser(opts.Gateway, user)
+			h = sdk.NewStreamableHTTPHandler(
+				// Called for each new session: a fresh server, so
+				// the query tier's check of the user starts over.
+				func(*http.Request) *sdk.Server {
+					return newServer(func() api_proto.APIClient { return api },
+						server_opts)
+				},
+				&sdk.StreamableHTTPOptions{
+					SessionTimeout: opts.SessionTimeout,
+					Logger:         logger,
+					// Every request presents a client certificate,
+					// which a web page making a browser call a local
+					// server does not have.
+					DisableLocalhostProtection: true,
+				})
+			per_user[user] = h
+		}
+		return h
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set(remoteAddrHeader, r.RemoteAddr)
+		rec := &statusRecorder{ResponseWriter: w}
+		defer func() {
+			if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden {
+				rejected.log(r, rec.status)
+			}
+		}()
+
+		if r.URL.Path != HTTPPath {
+			http.NotFound(rec, r)
+			return
+		}
+		if fromBrowser(r) {
+			http.Error(rec, "Forbidden: requests from web pages are not accepted",
+				http.StatusForbidden)
+			return
+		}
+
+		user, status, err := opts.Identify(r)
+		if err != nil {
+			http.Error(rec, err.Error(), status)
+			return
+		}
+
+		// A new session: refuse a query tier that would run as a user
+		// who can do more than the api role, before the session starts.
+		if r.Method == http.MethodPost && r.Header.Get("Mcp-Session-Id") == "" &&
+			opts.Server.Tiers[TierQuery] {
+			check_ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			_, err := CheckQueryUser(check_ctx, AsUser(opts.Gateway, user),
+				opts.Server.AllowQueryWithCollect)
+			cancel()
+			if err != nil {
+				http.Error(rec, err.Error(), http.StatusForbidden)
+				return
+			}
+		}
+
+		userHandler(user).ServeHTTP(rec, r)
+	})
+}

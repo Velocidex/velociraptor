@@ -1186,6 +1186,61 @@ message LoggingConfig {
     repeated string remote_syslog_components = 10;
 }
 
+// The MCP service: an MCP endpoint in the frontend for AI agents. A
+// caller must present a client certificate issued by this server's
+// CA (config api_client), pinned to a Velociraptor user, and that
+// user needs the MCP permission. Tool calls then run as that user,
+// checked against the user's own permissions.
+message MCPConfig {
+    string bind_address = 1 [(sem_type) = {
+            description: "Address to bind the MCP service to.",
+        }];
+
+    uint32 bind_port = 2 [(sem_type) = {
+            description: "Port for the MCP service. The service is off unless this is set. It can't share a port with the frontend or GUI.",
+        }];
+
+    repeated string enable = 3 [(sem_type) = {
+            description: "Tool tiers to offer beyond read: collect, hunt, server, query.",
+        }];
+
+    bool allow_query_with_collect = 4 [(sem_type) = {
+            description: "Allow the query tier together with collect, hunt or server, or for users with more than the api role.",
+        }];
+
+    bool force_without_confirmation = 5 [(sem_type) = {
+            description: "Let collect_artifact's force run without asking the user. Only for unattended agents.",
+        }];
+
+    bool start_hunt_without_confirmation = 6 [(sem_type) = {
+            description: "Let start_hunt run without asking the user. Only for unattended agents.",
+        }];
+
+    uint64 collect_max_rows = 7 [(sem_type) = {
+            description: "Row limit for collections a model starts (default 10000).",
+        }];
+
+    uint64 collect_max_upload_bytes = 8 [(sem_type) = {
+            description: "Upload byte limit for collections a model starts (default 100MB).",
+        }];
+
+    uint64 collect_timeout = 9 [(sem_type) = {
+            description: "Timeout in seconds for collections a model starts (default 600).",
+        }];
+
+    float collect_cpu_limit = 10 [(sem_type) = {
+            description: "CPU limit in percent for collections a model starts (default 50).",
+        }];
+
+    uint64 call_timeout = 11 [(sem_type) = {
+            description: "Seconds before a tool call that gets no answer fails (default 60).",
+        }];
+
+    uint64 session_timeout = 12 [(sem_type) = {
+            description: "Seconds before an idle session is closed (default 3600).",
+        }];
+}
+
 message MonitoringConfig {
     string bind_address = 1 [(sem_type) = {
             description: "Address to bind monitoring endpoint. This should usually only be 127.0.0.1, otherwise be sure to properly secure it."
@@ -1658,6 +1713,10 @@ message Config {
 
     MonitoringConfig Monitoring = 25 [(sem_type) = {
             description: "Where to bind prometheus monitoring endpoint.",
+        }];
+
+    MCPConfig MCP = 44 [(sem_type) = {
+            description: "Serve MCP to AI agents over mutual TLS. Off unless bind_port is set.",
         }];
 
     ApiClientConfig api_config = 26 [(sem_type) = {
