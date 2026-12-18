@@ -9,7 +9,7 @@ import (
 )
 
 func GetRepository(scope vfilter.Scope) (services.Repository, error) {
-	any_obj, pres := scope.Resolve(constants.SCOPE_REPOSITORY)
+	any_obj, pres := scope.GetContext(constants.SCOPE_REPOSITORY)
 	if !pres {
 		return nil, errors.New("Repository not found in scope!!")
 	}

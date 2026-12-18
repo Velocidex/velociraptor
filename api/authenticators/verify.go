@@ -50,6 +50,13 @@ func authenticateUserHandle(
 
 			username := claims.Username
 
+			// These are not real users ever.
+			if utils.IsGatewayUser(config_obj, username) ||
+				utils.IsSuperuser(config_obj, username) {
+				reject_cb(w, r, err, claims.Username)
+				return
+			}
+
 			// Now check if the user is allowed to log in.
 			users := services.GetUserManager()
 			user_record, err := users.GetUser(r.Context(), username, username)

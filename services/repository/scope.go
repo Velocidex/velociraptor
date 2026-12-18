@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Velocidex/ordereddict"
+	"google.golang.org/protobuf/proto"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/config"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
@@ -65,7 +66,7 @@ func _build(self services.ScopeBuilder, from_scratch bool) vfilter.Scope {
 		vql_subsystem.CacheSet(scope, constants.SCOPE_SERVER_CONFIG, self.Config)
 
 		if self.Config.Client != nil {
-			env.Set(constants.SCOPE_CONFIG, self.Config.Client)
+			env.Set(constants.SCOPE_CONFIG, proto.Clone(self.Config.Client))
 		} else {
 			// Running on the server, use our own version here.
 			env.Set(constants.SCOPE_CONFIG, &config_proto.ClientConfig{
@@ -77,15 +78,15 @@ func _build(self services.ScopeBuilder, from_scratch bool) vfilter.Scope {
 	// Builder can contain only the client config if it is running on
 	// the client.
 	if self.ClientConfig != nil {
-		env.Set(constants.SCOPE_CONFIG, self.ClientConfig)
+		env.Set(constants.SCOPE_CONFIG, proto.Clone(self.ClientConfig))
 	}
 
 	if self.ACLManager != nil {
-		env.Set(vql_subsystem.ACL_MANAGER_VAR, self.ACLManager)
+		scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, self.ACLManager)
 	}
 
 	if self.Uploader != nil {
-		env.Set(constants.SCOPE_UPLOADER, self.Uploader)
+		scope.SetContext(constants.SCOPE_UPLOADER, self.Uploader)
 	}
 
 	// Use our own sorter
@@ -101,8 +102,8 @@ func _build(self services.ScopeBuilder, from_scratch bool) vfilter.Scope {
 	// consult the repository should always get it from this variable
 	// so it can be substituted with an isolate repository for
 	// clients.
-	env.Set("Artifact", artifact_plugin).
-		Set(constants.SCOPE_REPOSITORY, self.Repository)
+	env.Set("Artifact", artifact_plugin)
+	scope.SetContext(constants.SCOPE_REPOSITORY, self.Repository)
 
 	scope.AppendVars(env).AddProtocolImpl(
 		_ArtifactRepositoryPluginAssociativeProtocol{})
@@ -141,7 +142,7 @@ func _build(self services.ScopeBuilder, from_scratch bool) vfilter.Scope {
 				scope.Log("Applying remapping: %v", err)
 			}
 
-			env.Set(vql_subsystem.ACL_MANAGER_VAR, new_acl_manager)
+			scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, new_acl_manager)
 		}
 	}
 

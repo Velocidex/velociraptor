@@ -57,8 +57,6 @@ func (self *OverlayAccessorTestSuite) TestOverlay() {
 
 	scope := vql_subsystem.MakeScope().
 		AppendVars(ordereddict.NewDict().
-			Set(vql_subsystem.ACL_MANAGER_VAR,
-				acl_managers.NullACLManager{}).
 			Set(constants.OVERLAY_ACCESSOR_DELEGATES,
 				ordereddict.NewDict().
 					Set("accessor", "file").
@@ -66,6 +64,7 @@ func (self *OverlayAccessorTestSuite) TestOverlay() {
 						self.tmpdir + "/foo1",
 						self.tmpdir + "/foo2",
 					})))
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	accessor, err := accessors.GetAccessor("overlay", scope)
