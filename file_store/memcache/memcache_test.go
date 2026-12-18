@@ -2,6 +2,7 @@ package memcache
 
 import (
 	"context"
+	"fmt"
 	"io/ioutil"
 	"strings"
 	"sync"
@@ -324,6 +325,67 @@ func (self *MemcacheTestSuite) TestDelayedWrites() {
 
 	total, _ = snapshot.GetInt64("filestore_latency__write_open_MemoryFileStore_Generic_inf")
 	assert.Equal(self.T(), int64(1), total)
+}
+
+func (self *MemcacheTestSuite) TestMoveFlushesAndInvalidatesCachedWriters() {
+	file_store := NewTestMemcacheFilestore(self.config_obj)
+	defer file_store.Close()
+
+	id := utils.GetId()
+	src := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("src_%d", id))
+	dest := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("dest_%d", id))
+
+	// Write existing dest and leave its closed writer cached in MemcacheFileStore.
+	dest_fd, err := file_store.WriteFileWithCompletion(dest, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	_, err = dest_fd.Write([]byte("OLD"))
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), dest_fd.Close())
+
+	// Stage new content in src (unflushed async writer) and Move onto dest.
+	src_fd, err := file_store.WriteFileWithCompletion(src, utils.BackgroundWriter)
+	assert.NoError(self.T(), err)
+	_, err = src_fd.Write([]byte("NEW-DATA"))
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), src_fd.Close())
+
+	assert.NoError(self.T(), file_store.Move(src, dest))
+
+	reader, err := file_store.ReadFile(dest)
+	assert.NoError(self.T(), err)
+	got, err := ioutil.ReadAll(reader)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), reader.Close())
+	assert.Equal(self.T(), "NEW-DATA", string(got))
+
+	// Appending after Move must use the new backing file rather than stale cached state.
+	dest_fd2, err := file_store.WriteFileWithCompletion(dest, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	_, err = dest_fd2.Write([]byte("+MORE"))
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), dest_fd2.Close())
+
+	reader, err = file_store.ReadFile(dest)
+	assert.NoError(self.T(), err)
+	got, err = ioutil.ReadAll(reader)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), reader.Close())
+	assert.Equal(self.T(), "NEW-DATA+MORE", string(got))
+}
+
+func (self *MemcacheTestSuite) TestTruncateOnlyCreatesEmptyBackingFile() {
+	file_store := NewTestMemcacheFilestore(self.config_obj)
+	defer file_store.Close()
+
+	filename := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("empty_truncate_%d", utils.GetId()))
+	fd, err := file_store.WriteFileWithCompletion(filename, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), fd.Truncate())
+	assert.NoError(self.T(), fd.Close())
+
+	info, err := file_store.StatFile(filename)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(0), info.Size())
 }
 
 // Create a test filestore with memory backend

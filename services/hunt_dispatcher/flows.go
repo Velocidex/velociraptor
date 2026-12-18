@@ -75,9 +75,9 @@ func syncFlowTables(
 		}
 	}
 
-	rs_writer, err := result_sets.NewResultSetWriter(file_store_factory,
+	rs_writer, err := result_sets.NewAtomicResultSetWriter(file_store_factory,
 		hunt_path_manager.EnrichedClients(), json.DefaultEncOpts(),
-		utils.SyncCompleter, result_sets.TruncateMode)
+		utils.SyncCompleter)
 	if err != nil {
 		return stats, utils.NotFoundIsOK(err)
 	}
