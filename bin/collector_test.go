@@ -43,7 +43,10 @@ type CollectorTestSuite struct {
 	config_file string
 	config_obj  *config_proto.Config
 
-	OS_TYPE string
+	// The OS argument to Server.Utils.CreateCollector, and the tool
+	// it builds the collector from.
+	OS_TYPE   string
+	TOOL_NAME string
 }
 
 func (self *CollectorTestSuite) SetupSuite() {
@@ -107,10 +110,18 @@ func (self *CollectorTestSuite) findAndPrepareBinary() {
 
 	// Record the OS Type we are running on.
 	self.OS_TYPE = "Linux"
+	self.TOOL_NAME = "VelociraptorLinux"
 	if runtime.GOOS == "windows" {
 		self.OS_TYPE = "Windows"
+		self.TOOL_NAME = "VelociraptorWindows"
 	} else if runtime.GOOS == "darwin" {
-		self.OS_TYPE = "Darwin"
+		// CreateCollector has no "Darwin": macOS collectors are built
+		// from the generic collector.
+		self.OS_TYPE = "MacOS"
+		if runtime.GOARCH == "arm64" {
+			self.OS_TYPE = "MacOSArm"
+		}
+		self.TOOL_NAME = "VelociraptorCollector"
 	}
 }
 
@@ -188,7 +199,7 @@ func (self *CollectorTestSuite) uploadToolDefinitions() {
 
 	// Upload the real binary for the architecture we are running on.
 	cmd := exec.Command(self.binary, "--config", self.config_file,
-		"tools", "upload", "--name", "Velociraptor"+self.OS_TYPE,
+		"tools", "upload", "--name", self.TOOL_NAME,
 		"--tool_version", constants.VERSION,
 		self.binary)
 	out, err := cmd.CombinedOutput()
