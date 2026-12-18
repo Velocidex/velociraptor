@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha1"
 	"crypto/sha256"
+	"crypto/sha512"
 	"debug/macho"
 	"encoding/binary"
 	"errors"
@@ -34,8 +35,10 @@ const (
 	csSlotAlternateLast  = 0x1004
 	csSlotSignature      = 0x10000
 
-	csHashSHA1   = 1
-	csHashSHA256 = 2
+	csHashSHA1            = 1
+	csHashSHA256          = 2
+	csHashSHA256Truncated = 3 // the first 20 bytes
+	csHashSHA384          = 4
 
 	// The blob wrapper of an ad hoc signature holds nothing but its
 	// own 8 byte header.
@@ -43,8 +46,7 @@ const (
 )
 
 var errDeveloperIDSigned = errors.New(
-	"the binary is signed with a Developer ID, which repacking invalidates: " +
-		"sign the repacked binary again with codesign")
+	"the binary is signed with a Developer ID, which repacking invalidates")
 
 // ResignMachO updates the page hashes of an ad hoc signed Mach-O
 // binary, or of each slice of a universal binary, in place. It
@@ -179,8 +181,10 @@ func rehashCodeDirectory(data, cd []byte) error {
 
 	var new_hash func() hash.Hash
 	switch cd[cdHashType] {
-	case csHashSHA256:
+	case csHashSHA256, csHashSHA256Truncated:
 		new_hash = sha256.New
+	case csHashSHA384:
+		new_hash = sha512.New384
 	case csHashSHA1:
 		new_hash = sha1.New
 	default:
