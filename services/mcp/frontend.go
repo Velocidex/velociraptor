@@ -26,7 +26,9 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -212,7 +214,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 
 		user, status, err := opts.Identify(r)
 		if err != nil {
-			http.Error(rec, err.Error(), status)
+			refuse(rec, r, status, err.Error(), rejected)
 			return
 		}
 
@@ -225,11 +227,53 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 				opts.Server.AllowQueryWithCollect, ConfigSettings)
 			cancel()
 			if err != nil {
-				http.Error(rec, err.Error(), http.StatusForbidden)
+				refuse(rec, r, http.StatusForbidden, err.Error(), rejected)
 				return
 			}
 		}
 
 		userHandler(user).ServeHTTP(rec, r)
 	})
+}
+
+// refusalCode is the JSON-RPC error code of a refused request: one of
+// those JSON-RPC leaves to servers.
+const refusalCode = -32001
+
+// maxRefusedBody bounds how much of a refused request is read to find
+// its JSON-RPC id.
+const maxRefusedBody = 64 * 1024
+
+// refuse turns a request away. An MCP request
+// is answered with a JSON-RPC error that carries the reason: AI
+// clients take an HTTP 401 or 403 from an MCP server as a request to
+// sign in with OAuth, which this service doesn't offer. Claude Code
+// shows a 403 as "Needs authentication" and drops the reason, and
+// answers a 401 by trying to register as an OAuth client. Anything
+// else gets status itself.
+func refuse(w http.ResponseWriter, r *http.Request, status int, reason string,
+	rejected *rejectLog) {
+	var msg struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+	}
+	if r.Method == http.MethodPost {
+		body, _ := io.ReadAll(io.LimitReader(r.Body, maxRefusedBody))
+		if json.Unmarshal(body, &msg) == nil && msg.JSONRPC == "2.0" && len(msg.ID) > 0 &&
+			string(msg.ID) != "null" {
+			reply, _ := json.Marshal(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      msg.ID,
+				"error":   map[string]any{"code": refusalCode, "message": reason},
+			})
+			// Sent as 200, so the handler's own log of 401 and 403
+			// replies won't see it.
+			rejected.log(r, status)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(reply)
+			return
+		}
+	}
+	http.Error(w, reason, status)
 }

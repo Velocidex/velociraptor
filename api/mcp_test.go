@@ -160,7 +160,7 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	unpinned_pair := self.keyPair(unpinned)
 	status, _, body, err := self.post(&unpinned_pair, "", mcpInitialize)
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusUnauthorized, status, body)
+	self.refused(status, body, "not the one issued to its user")
 
 	// The server's own identities are refused, though they are not
 	// pinned.
@@ -171,7 +171,7 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 		pair := self.keyPair(bundle)
 		status, _, body, err := self.post(&pair, "", mcpInitialize)
 		require.NoError(t, err)
-		assert.Equal(t, http.StatusUnauthorized, status, name+": "+body)
+		self.refused(status, body, "one of the server's own identities")
 	}
 
 	// A user nobody made, with a certificate from the right CA.
@@ -180,13 +180,12 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	ghost := self.keyPair(ghost_bundle)
 	status, _, body, err = self.post(&ghost, "", mcpInitialize)
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusUnauthorized, status, body)
+	self.refused(status, body, "")
 
 	// An administrator without the MCP permission.
 	status, _, body, err = self.post(&carol, "", mcpInitialize)
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusForbidden, status, body)
-	assert.Contains(t, body, "does not have the MCP permission")
+	self.refused(status, body, "user carol does not have the MCP permission")
 
 	// alice with the MCP permission gets a session.
 	status, session, body, err := self.post(&alice, "", mcpInitialize)
@@ -220,7 +219,25 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 		&acl_proto.ApiClientACL{Roles: []string{"reader"}}))
 	status, _, body, err = self.post(&alice, session, mcpToolsList)
 	require.NoError(t, err)
+	self.refused(status, body, "user alice does not have the MCP permission")
+
+	// A notification has no id to answer, so it gets the HTTP status.
+	status, _, body, err = self.post(&alice, session,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	require.NoError(t, err)
 	assert.Equal(t, http.StatusForbidden, status, body)
+}
+
+// refused checks a refusal of an MCP request: a JSON-RPC error with
+// the reason, which AI clients show, where an HTTP 401 or 403 would
+// send them to sign in with OAuth.
+func (self *MCPServiceTest) refused(status int, body, reason string) {
+	t := self.T()
+	assert.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"error":{"code":-32001,"message":"`, body)
+	// The request's own id, echoed.
+	assert.Regexp(t, `"id":[12],`, body)
+	assert.Contains(t, body, reason)
 }
 
 func (self *MCPServiceTest) TestPortClash() {
