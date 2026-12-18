@@ -99,8 +99,8 @@ sources:
           SELECT hash(path=Content) as Hash,
               args.ToolFilename AS Name,
               "Downloaded" AS DownloadStatus,
-              copy(filename=Content, dest=ToolPath,
-                   permissions=if(condition=IsExecutable, then="x")) AS OSPath
+              secure_copy_file(filename=Content, dest=ToolPath,
+                   hash=args.ToolHash, executable=IsExecutable) AS OSPath
           FROM http_client(url=args.ToolURLs, tempfile_extension=".tmp")
           WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
                     Content, Hash.SHA256, args.ToolHash]))
@@ -117,8 +117,8 @@ sources:
           SELECT hash(path=Content) as Hash,
               args.ToolFilename AS Name,
               "Downloaded" AS DownloadStatus,
-              copy(filename=Content, dest=ToolPath,
-                   permissions=if(condition=IsExecutable, then="x")) AS OSPath
+              secure_copy_file(filename=Content, dest=ToolPath,
+                   hash=args.ToolHash, executable=IsExecutable) AS OSPath
           FROM http_client(url=args.ToolURL, tempfile_extension=".tmp")
           WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
                     Content, Hash.SHA256, args.ToolHash]))
@@ -138,6 +138,7 @@ sources:
         WHERE log(message=format(format="Local hash of %v: %v, expected %v", args=[
             OSPath, Hash.SHA256, args.ToolHash]))
         AND Hash.SHA256 = args.ToolHash
+        AND secure_verify_file(path=OSPath, hash=args.ToolHash)
 
       // Find the required_tool either in the local cache or
       // download it (and put it in the cache for next time). If we

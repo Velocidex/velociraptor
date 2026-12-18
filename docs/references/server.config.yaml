@@ -210,11 +210,14 @@ Client:
   level2_writeback_suffix: l2
 
   ## This is the directory Velociraptor will use for temporary
-  ## files. If not specified or not writable, Velociraptor will use
-  ## the $TMP or $TEMP env variable.
+  ## files and tool caches. Velociraptor creates a private
+  ## subdirectory below this location if it is not itself private
+  ## (e.g. a sticky world-writable /tmp), and rejects locations which
+  ## are writable by untrusted users. If not specified or not usable,
+  ## Velociraptor falls back to the system temp directory.
   tempdir_windows: $ProgramFiles\Velociraptor\Tools
-  tempdir_linux:   /tmp/
-  tempdir_darwin:  /tmp/
+  tempdir_linux:   /var/lib/velociraptor/tools
+  tempdir_darwin:  /Library/Application Support/Velociraptor/Tools
 
   ## Number of seconds to wait before polling. Typically Velociraptor
   ## connections are persistent but will force a re-connection every

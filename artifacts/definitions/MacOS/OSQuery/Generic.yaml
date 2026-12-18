@@ -29,11 +29,12 @@ parameters:
 
 sources:
   - query: |
-      LET binary <= SELECT OSPath
+      LET binary <= SELECT OSPath, Hash
       FROM Artifact.Generic.Utils.FetchBinary(ToolName="OSQueryDarwin")
 
       LET result = SELECT * FROM execve(
          argv=[binary[0].OSPath, "--json", Query],
+         expected_hash=binary[0].Hash.SHA256,
          length=1000000)
 
       SELECT * FROM foreach(row=result,
