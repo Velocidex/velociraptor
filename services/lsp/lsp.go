@@ -20,24 +20,87 @@ type LSPServer struct {
 	config_obj *config_proto.Config
 
 	// TODO Replace with LRU
-	mu        sync.Mutex
-	documents map[uri.URI]*Document
+	mu sync.Mutex
+
+	// documents maps an authenticated principal to the documents
+	// that principal has open. The same LSPServer is shared by every
+	// API user in the org, so the principal must be part of the key:
+	// otherwise any reader can list, read and overwrite the open
+	// buffers of other users (see GHSA-w86g-2xjh-7rvv). Documents are
+	// never shared between principals.
+	documents map[string]map[uri.URI]*Document
 }
 
-func (self *LSPServer) GetDoc(id uri.URI) (*Document, error) {
+// principalKey is the context key carrying the authenticated
+// principal from the API layer into the LSP handlers.
+type principalKey struct{}
+
+// WithPrincipal returns a context carrying the authenticated
+// principal for an LSP request. The API handler must call this with
+// the user it resolved so that document operations are scoped to
+// that user.
+func WithPrincipal(ctx context.Context, principal string) context.Context {
+	return context.WithValue(ctx, principalKey{}, principal)
+}
+
+// PrincipalFromContext returns the authenticated principal stored in
+// the context, or the empty string if none was set. Direct handler
+// calls in tests without a principal share the empty principal's
+// store.
+func PrincipalFromContext(ctx context.Context) string {
+	principal, _ := ctx.Value(principalKey{}).(string)
+	return principal
+}
+
+func (self *LSPServer) GetDoc(ctx context.Context, id uri.URI) (*Document, error) {
+	principal := PrincipalFromContext(ctx)
+
 	self.mu.Lock()
 	defer self.mu.Unlock()
-	doc, pres := self.documents[id]
+
+	docs, pres := self.documents[principal]
+	if !pres {
+		return nil, utils.NotFoundError
+	}
+
+	doc, pres := docs[id]
 	if !pres {
 		return nil, utils.NotFoundError
 	}
 	return doc, nil
 }
 
-func (self *LSPServer) setDoc(id uri.URI, doc *Document) {
+func (self *LSPServer) setDoc(ctx context.Context, id uri.URI, doc *Document) {
+	principal := PrincipalFromContext(ctx)
+
 	self.mu.Lock()
 	defer self.mu.Unlock()
-	self.documents[id] = doc
+
+	docs, pres := self.documents[principal]
+	if !pres {
+		docs = make(map[uri.URI]*Document)
+		self.documents[principal] = docs
+	}
+	docs[id] = doc
+}
+
+func (self *LSPServer) deleteDoc(ctx context.Context, id uri.URI) {
+	principal := PrincipalFromContext(ctx)
+
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
+	docs, pres := self.documents[principal]
+	if !pres {
+		return
+	}
+	delete(docs, id)
+
+	// Keep the outer map tidy so a closed session does not leave an
+	// empty entry behind.
+	if len(docs) == 0 {
+		delete(self.documents, principal)
+	}
 }
 
 func (self *LSPServer) returnRespose(resp any) (*api_proto.LSPResponse, error) {
@@ -54,7 +117,13 @@ func (self *LSPServer) returnRespose(resp any) (*api_proto.LSPResponse, error) {
 // Main dispatch for the lsp server.
 func (self *LSPServer) LSP(
 	ctx context.Context,
+	principal string,
 	in *api_proto.LSPRequest) (resp *api_proto.LSPResponse, err error) {
+
+	// Scope every document operation in this call to the
+	// authenticated principal. The API handler passes the user it
+	// resolved; handlers read it back through PrincipalFromContext.
+	ctx = WithPrincipal(ctx, principal)
 
 	// A panic in any feature handler must never take down the
 	// frontend - recover it and report the failure to the client as
@@ -363,6 +432,6 @@ func (self *LSPServer) LSP(
 func NewLSPServer(config_obj *config_proto.Config) services.LSPServer {
 	return &LSPServer{
 		config_obj: config_obj,
-		documents:  make(map[uri.URI]*Document),
+		documents:  make(map[string]map[uri.URI]*Document),
 	}
 }

@@ -16,7 +16,7 @@ func (self *LSPServer) PrepareRename(
 	params *protocol.PrepareRenameParams) (
 	protocol.PrepareRenameResult, error) {
 
-	doc, err := self.GetDoc(params.TextDocument.URI)
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (self *LSPServer) Rename(
 	ctx context.Context,
 	params *protocol.RenameParams) (*protocol.WorkspaceEdit, error) {
 
-	doc, err := self.GetDoc(params.TextDocument.URI)
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
 	if err != nil {
 		return nil, err
 	}

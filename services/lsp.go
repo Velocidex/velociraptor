@@ -17,6 +17,10 @@ func GetLSPServer(config_obj *config_proto.Config) (LSPServer, error) {
 }
 
 type LSPServer interface {
-	LSP(ctx context.Context,
+	// LSP dispatches a language server operation on behalf of the
+	// authenticated principal. The principal scopes the server side
+	// document store so one API user can not see or modify another
+	// user's open documents.
+	LSP(ctx context.Context, principal string,
 		in *api_proto.LSPRequest) (*api_proto.LSPResponse, error)
 }

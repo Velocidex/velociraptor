@@ -68,7 +68,7 @@ func (self *LSPTestSuite) TestValidateIsStateless() {
 	}
 	wg.Wait()
 
-	_, err := lsp_service.GetDoc("vql://validate")
+	_, err := lsp_service.GetDoc(self.Ctx, "vql://validate")
 	assert.Error(self.T(), err)
 }
 
@@ -84,7 +84,7 @@ func (self *LSPTestSuite) TestValidateOpDispatch() {
 		{"SELECT * FROM scope()", 0},
 		{"SELECT * FROM scopeXXX()", 1},
 	} {
-		resp, err := lsp_service.LSP(self.Ctx, &api_proto.LSPRequest{
+		resp, err := lsp_service.LSP(self.Ctx, "test", &api_proto.LSPRequest{
 			Operation: client.ValidateOp,
 			Json:      json.MustMarshalString(&lsp.ValidateParams{Text: tc.query}),
 		})
