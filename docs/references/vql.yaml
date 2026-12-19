@@ -1291,7 +1291,7 @@
   metadata:
     File: vql/parsers/event_logs/carve_evtx.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/event_logs._CarveEvtxPlugin.Info
-    Line: "199"
+    Line: "200"
     permissions: FILESYSTEM_READ,FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
@@ -1383,7 +1383,7 @@
   metadata:
     File: vql/filesystem/cat.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.CatPlugin.Info
-    Line: "131"
+    Line: "125"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -2276,7 +2276,7 @@
   metadata:
     File: vql/filesystem/copy.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.CopyFunction.Info
-    Line: "164"
+    Line: "163"
     permissions: FILESYSTEM_WRITE,FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -2553,7 +2553,7 @@
   metadata:
     File: vql/tools/packaging/package.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/packaging.CreatePackagePlugin.Info
-    Line: "368"
+    Line: "375"
     permissions: COLLECT_SERVER,FILESYSTEM_READ,FILESYSTEM_WRITE,SERVER_ADMIN
   platforms:
   - darwin_amd64_cgo
@@ -3016,7 +3016,7 @@
   metadata:
     File: vql/server/elastic.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server._ElasticPlugin.Info
-    Line: "466"
+    Line: "463"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo
@@ -3763,7 +3763,7 @@
   metadata:
     File: vql/filesystem/filesystem.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.init.2
-    Line: "462"
+    Line: "452"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -4561,7 +4561,7 @@
   metadata:
     File: vql/filesystem/filesystem.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.GlobPlugin.Info
-    Line: "158"
+    Line: "157"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -5067,7 +5067,7 @@
   metadata:
     File: vql/networking/http_client.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking._HttpPlugin.Info
-    Line: "650"
+    Line: "637"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo
@@ -5218,12 +5218,13 @@
     description: If specified target this OS
   - name: hostname_regex
     type: string
-    description: If specified only include clients with a hostname or FQDN that matches
-      this regex
+    description: If specified only include clients with a hostname or FQDN that
+      matches this regex
   - name: metadata
     type: ordereddict.Dict
     description: If specified only include clients with matching metadata. A dict
-      of metadata key to a regex for the value. The keys must be listed in Defaults.indexed_client_metadata.
+      of metadata key to a regex for the value. The keys must be listed in
+      Defaults.indexed_client_metadata.
   - name: org_id
     type: string
     description: If set the collection will be started in the specified orgs.
@@ -5233,7 +5234,7 @@
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.ScheduleHuntFunction.Info
     Line: "316"
-    permissions: START_HUNT
+    permissions: START_HUNT,ORG_ADMIN
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -5821,7 +5822,7 @@
   metadata:
     File: vql/tools/index/index.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/index.IndexPlugin.Info
-    Line: "244"
+    Line: "240"
     permissions: FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
@@ -5858,7 +5859,7 @@
   metadata:
     File: vql/tools/index/index.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/index.IndexSearchPlugin.Info
-    Line: "362"
+    Line: "358"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -6354,7 +6355,7 @@
   metadata:
     File: vql/tools/js.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.JSGet.Info
-    Line: "297"
+    Line: "262"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -6382,7 +6383,7 @@
   metadata:
     File: vql/tools/js.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.JSSet.Info
-    Line: "249"
+    Line: "214"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -6709,10 +6710,7 @@
   - windows_386_cgo
   - windows_amd64_cgo
 - name: leveldb
-  description: Parse records from a LevelDB store directory or single table/WAL file.
-    Emits Live, Deleted, Superseded, Orphaned, Indeterminate, or Unclassified records;
-    set active_only=TRUE (Live and Indeterminate) or filter with WHERE Status = Live
-    for active entries.
+  description: Parse records from a LevelDB store directory or single table/WAL file. Emits Live, Deleted, Superseded, Orphaned, Indeterminate, or Unclassified records; set active_only=TRUE (Live and Indeterminate) or filter with WHERE Status = Live for active entries.
   type: Plugin
   version: 2
   args:
@@ -6967,7 +6965,7 @@
   metadata:
     File: vql/functions/log.go
     Fn: www.velocidex.com/golang/velociraptor/vql/functions.LogFunction.Info
-    Line: "179"
+    Line: "178"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -7866,7 +7864,7 @@
   metadata:
     File: vql/networking/netcat.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking.NetcatPlugin.Info
-    Line: "151"
+    Line: "150"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo
@@ -7923,7 +7921,7 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/server/notebooks.CreateNotebookFunction.Info
     Line: "115"
     execution: master
-    permissions: NOTEBOOK_EDITOR
+    permissions: COLLECT_SERVER
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -7945,7 +7943,7 @@
   metadata:
     File: vql/server/notebooks/delete.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/notebooks.DeleteNotebookPlugin.Info
-    Line: "85"
+    Line: "82"
     execution: master
     permissions: SERVER_ADMIN
   platforms:
@@ -8043,7 +8041,7 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/server/notebooks.UpdateNotebookFunction.Info
     Line: "299"
     execution: master
-    permissions: NOTEBOOK_EDITOR
+    permissions: COLLECT_SERVER
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -8084,7 +8082,7 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/server/notebooks.UpdateNotebookCellFunction.Info
     Line: "180"
     execution: master
-    permissions: NOTEBOOK_EDITOR
+    permissions: COLLECT_SERVER
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -8300,7 +8298,7 @@
   metadata:
     File: vql/server/orgs/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/orgs.OrgCreateFunction.Info
-    Line: "94"
+    Line: "93"
     execution: master
     permissions: ORG_ADMIN
   platforms:
@@ -8565,7 +8563,7 @@
     description: The accessor to use
   - name: profile
     type: string
-    description: Profile to use (see [vfilter](https://github.com/Velocidex/vtypes)).
+    description: Profile to use (see [Profile Description](https://docs.velociraptor.app/docs/forensic/binary/#profile-description)).
   - name: struct
     type: string
     description: Name of the struct in the profile to instantiate.
@@ -8991,7 +8989,7 @@
   metadata:
     File: vql/parsers/syslog/scanner.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/syslog.ScannerPlugin.Info
-    Line: "43"
+    Line: "41"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -9474,7 +9472,7 @@
   metadata:
     File: vql/parsers/regexparser.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers._ParseFileWithRegex.Info
-    Line: "192"
+    Line: "186"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -9528,7 +9526,7 @@
   metadata:
     File: vql/parsers/regexparser.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers._ParseStringWithRegexFunction.Info
-    Line: "265"
+    Line: "258"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -9556,7 +9554,7 @@
   metadata:
     File: vql/parsers/unified_logs/parse_unified_logs.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/unified_logs.ParseUnifiedPlugin.Info
-    Line: "101"
+    Line: "97"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -9707,7 +9705,7 @@
   metadata:
     File: vql/parsers/yaml.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseYamlFunction.Info
-    Line: "154"
+    Line: "148"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -10833,7 +10831,7 @@
   metadata:
     File: vql/tools/query.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.QueryPlugin.Info
-    Line: "379"
+    Line: "334"
     permissions: IMPERSONATION,EXECVE,FILESYSTEM_WRITE,MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
@@ -11123,7 +11121,7 @@
   metadata:
     File: vql/filesystem/filesystem.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.ReadFileFunction.Info
-    Line: "351"
+    Line: "341"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -11163,7 +11161,7 @@
   metadata:
     File: vql/filesystem/filesystem.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.ReadFilePlugin.Info
-    Line: "282"
+    Line: "276"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -11354,7 +11352,7 @@
   metadata:
     File: vql/parsers/regexparser.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers._RegexReplace.Info
-    Line: "332"
+    Line: "325"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -11391,7 +11389,7 @@
   metadata:
     File: vql/parsers/regexparser.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers._RegexMap.Info
-    Line: "410"
+    Line: "403"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -11587,7 +11585,7 @@
   metadata:
     File: vql/tools/repack.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.RepackFunction.Info
-    Line: "602"
+    Line: "594"
     permissions: COLLECT_SERVER,FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
@@ -11629,7 +11627,7 @@
   metadata:
     File: vql/filesystem/rm.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem._RmFunction.Info
-    Line: "101"
+    Line: "103"
     permissions: FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
@@ -11757,7 +11755,7 @@
   metadata:
     File: vql/tools/packaging/package.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/packaging.CreatePackagePlugin.Info
-    Line: "368"
+    Line: "375"
     permissions: COLLECT_SERVER,FILESYSTEM_READ,FILESYSTEM_WRITE,SERVER_ADMIN
   platforms:
   - darwin_amd64_cgo
@@ -11878,9 +11876,9 @@
   - name: skip_verify
     type: bool
   metadata:
-    File: accessors/s3/s3_minio.go
+    File: accessors/s3/s3.go
     Fn: www.velocidex.com/golang/velociraptor/accessors/s3.RawS3SystemAccessor.Describe
-    Line: "62"
+    Line: "64"
     ScopeVar: S3_CREDENTIALS
     permissions: NETWORK
   platforms:
@@ -12468,7 +12466,7 @@
   metadata:
     File: vql/tools/shell/shell_service.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/shell.StartShellFunction.Info
-    Line: "387"
+    Line: "383"
     permissions: EXECVE
   platforms:
   - darwin_amd64_cgo
@@ -12919,7 +12917,7 @@
   metadata:
     File: vql/parsers/splitparser.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.SplitRecordParser.Info
-    Line: "229"
+    Line: "223"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -12999,7 +12997,7 @@
   metadata:
     File: vql/server/splunk.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server._SplunkPlugin.Info
-    Line: "429"
+    Line: "425"
     permissions: NETWORK
   platforms:
   - darwin_amd64_cgo
@@ -13212,7 +13210,7 @@
   metadata:
     File: vql/tools/starlark.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.StarlarkCompileFunction.Info
-    Line: "464"
+    Line: "460"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -13236,7 +13234,7 @@
   metadata:
     File: vql/filesystem/filesystem.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.StatFunction.Info
-    Line: "452"
+    Line: "442"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -13261,7 +13259,7 @@
   metadata:
     File: vql/filesystem/filesystem.go
     Fn: www.velocidex.com/golang/velociraptor/vql/filesystem.StatPlugin.Info
-    Line: "409"
+    Line: "399"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -14391,9 +14389,9 @@
     description: Alternatively use a secret from the secrets service. Secret must
       be of type 'AWS S3 Creds'
   metadata:
-    File: vql/tools/s3_upload_minio.go
+    File: vql/tools/s3_upload.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.S3UploadFunction.Info
-    Line: "241"
+    Line: "235"
     permissions: NETWORK,FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -15641,7 +15639,7 @@
   metadata:
     File: vql/parsers/json.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.WatchJsonlPlugin.Info
-    Line: "697"
+    Line: "696"
     event: "true"
     permissions: FILESYSTEM_READ
   platforms:
@@ -15739,7 +15737,7 @@
   metadata:
     File: vql/parsers/syslog/scanner.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/syslog.WatchSyslogPlugin.Info
-    Line: "344"
+    Line: "339"
     event: "true"
     permissions: FILESYSTEM_READ
   platforms:
@@ -16048,7 +16046,7 @@
   metadata:
     File: vql/parsers/json.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers.WriteJSONPlugin.Info
-    Line: "683"
+    Line: "682"
     permissions: FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
@@ -16431,7 +16429,7 @@
   metadata:
     File: vql/common/yarax.go
     Fn: www.velocidex.com/golang/velociraptor/vql/common.YaraXScanPlugin.Info
-    Line: "646"
+    Line: "636"
     permissions: FILESYSTEM_READ,EXECVE
   platforms:
   - linux_amd64_cgo
@@ -16509,4 +16507,3 @@
   - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
-
