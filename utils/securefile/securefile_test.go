@@ -26,7 +26,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -240,80 +239,6 @@ func TestSecureCopyRejectsInsecureSource(t *testing.T) {
 
 	if _, err := SecureCopy(src, dest, testHash(data), true); err == nil {
 		t.Fatal("SecureCopy() accepted a world writable source")
-	}
-}
-
-func TestMakeVerifiedCopy(t *testing.T) {
-	base := secureTestDir(t)
-
-	data := []byte("verified-exec")
-	src := filepath.Join(base, "mytool")
-	makeFile(t, src, data, 0o600)
-
-	copyPath, cleanup, err := MakeVerifiedCopy(base, src, testHash(data))
-	if err != nil {
-		t.Fatalf("MakeVerifiedCopy() = %v", err)
-	}
-	if filepath.Base(copyPath) != "mytool" {
-		t.Fatalf("copy basename = %v, want mytool", filepath.Base(copyPath))
-	}
-	if filepath.Dir(copyPath) == base {
-		t.Fatal("copy was placed directly in base dir instead of private dir")
-	}
-
-	got, err := os.ReadFile(copyPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != string(data) {
-		t.Fatalf("copy content = %q, want %q", got, data)
-	}
-
-	fi, err := os.Lstat(copyPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	st := fi.Sys().(*syscall.Stat_t)
-	if int(st.Uid) != os.Geteuid() {
-		t.Fatalf("copy owner = %d, want %d", st.Uid, os.Geteuid())
-	}
-
-	cleanup()
-	if _, err := os.Stat(filepath.Dir(copyPath)); !os.IsNotExist(err) {
-		t.Fatalf("cleanup did not remove private dir: %v", err)
-	}
-}
-
-func TestMakeVerifiedCopyRejectsMismatch(t *testing.T) {
-	base := secureTestDir(t)
-
-	src := filepath.Join(base, "tool")
-	makeFile(t, src, []byte("data"), 0o600)
-
-	_, cleanup, err := MakeVerifiedCopy(base, src, testHash([]byte("nope")))
-	if err == nil {
-		cleanup()
-		t.Fatal("MakeVerifiedCopy() accepted wrong hash")
-	}
-	entries, err := os.ReadDir(base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "velociraptor-verify-") {
-			t.Fatalf("leftover private dir %v", e.Name())
-		}
-	}
-}
-
-func TestMakeVerifiedCopyRejectsEmptyBase(t *testing.T) {
-	dir := secureTestDir(t)
-	src := filepath.Join(dir, "tool")
-	data := []byte("data")
-	makeFile(t, src, data, 0o600)
-
-	if _, _, err := MakeVerifiedCopy("", src, testHash(data)); err == nil {
-		t.Fatal("MakeVerifiedCopy() accepted an empty base dir")
 	}
 }
 

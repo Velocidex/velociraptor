@@ -96,15 +96,30 @@ sources:
              ])
              AND args.ToolHash,
         then={
-          SELECT hash(path=Content) as Hash,
-              args.ToolFilename AS Name,
-              "Downloaded" AS DownloadStatus,
-              secure_copy_file(filename=Content, dest=ToolPath,
-                   hash=args.ToolHash, executable=IsExecutable) AS OSPath
-          FROM http_client(url=args.ToolURLs, tempfile_extension=".tmp")
-          WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
-                    Content, Hash.SHA256, args.ToolHash]))
-                AND Hash.SHA256 = args.ToolHash
+          SELECT * FROM if(
+            condition=version(function="secure_copy_file") > 0,
+            then={
+              SELECT hash(path=Content) as Hash,
+                  args.ToolFilename AS Name,
+                  "Downloaded" AS DownloadStatus,
+                  secure_copy_file(filename=Content, dest=ToolPath,
+                       hash=args.ToolHash, executable=IsExecutable) AS OSPath
+              FROM http_client(url=args.ToolURLs, tempfile_extension=".tmp")
+              WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
+                        Content, Hash.SHA256, args.ToolHash]))
+                    AND Hash.SHA256 = args.ToolHash
+            },
+            else={
+              SELECT hash(path=Content) as Hash,
+                  args.ToolFilename AS Name,
+                  "Downloaded" AS DownloadStatus,
+                  copy(filename=Content, dest=ToolPath,
+                       permissions=if(condition=IsExecutable, then="x")) AS OSPath
+              FROM http_client(url=args.ToolURLs, tempfile_extension=".tmp")
+              WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
+                        Content, Hash.SHA256, args.ToolHash]))
+                    AND Hash.SHA256 = args.ToolHash
+            })
         })
 
       // Download the file from the binary URL and store in the local
@@ -114,15 +129,30 @@ sources:
                 " is at " + args.ToolURL + " and has hash of " + args.ToolHash)
              AND args.ToolHash AND args.ToolURL,
         then={
-          SELECT hash(path=Content) as Hash,
-              args.ToolFilename AS Name,
-              "Downloaded" AS DownloadStatus,
-              secure_copy_file(filename=Content, dest=ToolPath,
-                   hash=args.ToolHash, executable=IsExecutable) AS OSPath
-          FROM http_client(url=args.ToolURL, tempfile_extension=".tmp")
-          WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
-                    Content, Hash.SHA256, args.ToolHash]))
-                AND Hash.SHA256 = args.ToolHash
+          SELECT * FROM if(
+            condition=version(function="secure_copy_file") > 0,
+            then={
+              SELECT hash(path=Content) as Hash,
+                  args.ToolFilename AS Name,
+                  "Downloaded" AS DownloadStatus,
+                  secure_copy_file(filename=Content, dest=ToolPath,
+                       hash=args.ToolHash, executable=IsExecutable) AS OSPath
+              FROM http_client(url=args.ToolURL, tempfile_extension=".tmp")
+              WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
+                        Content, Hash.SHA256, args.ToolHash]))
+                    AND Hash.SHA256 = args.ToolHash
+            },
+            else={
+              SELECT hash(path=Content) as Hash,
+                  args.ToolFilename AS Name,
+                  "Downloaded" AS DownloadStatus,
+                  copy(filename=Content, dest=ToolPath,
+                       permissions=if(condition=IsExecutable, then="x")) AS OSPath
+              FROM http_client(url=args.ToolURL, tempfile_extension=".tmp")
+              WHERE log(message=format(format="downloaded hash of %v: %v, expected %v", args=[
+                        Content, Hash.SHA256, args.ToolHash]))
+                    AND Hash.SHA256 = args.ToolHash
+            })
         }, else={
            SELECT * FROM scope()
            WHERE NOT log(
@@ -132,13 +162,25 @@ sources:
 
       // Check if the existing file in the binary file cache matches
       // the hash.
-      LET existing = SELECT OSPath, hash(path=OSPath) AS Hash, Name,
+      LET existing = SELECT * FROM if(
+        condition=version(function="secure_verify_file") > 0,
+        then={
+          SELECT OSPath, hash(path=OSPath) AS Hash, Name,
                     "Cached" AS DownloadStatus
-        FROM stat(filename=ToolPath)
-        WHERE log(message=format(format="Local hash of %v: %v, expected %v", args=[
-            OSPath, Hash.SHA256, args.ToolHash]))
-        AND args.ToolHash
-        AND secure_verify_file(path=OSPath, hash=args.ToolHash, prune=TRUE)
+          FROM stat(filename=ToolPath)
+          WHERE log(message=format(format="Local hash of %v: %v, expected %v", args=[
+              OSPath, Hash.SHA256, args.ToolHash]))
+          AND args.ToolHash
+          AND secure_verify_file(path=OSPath, hash=args.ToolHash, prune=TRUE)
+        },
+        else={
+          SELECT OSPath, hash(path=OSPath) AS Hash, Name,
+                    "Cached" AS DownloadStatus
+          FROM stat(filename=ToolPath)
+          WHERE log(message=format(format="Local hash of %v: %v, expected %v", args=[
+              OSPath, Hash.SHA256, args.ToolHash]))
+          AND Hash.SHA256 = args.ToolHash
+        })
 
       // Find the required_tool either in the local cache or
       // download it (and put it in the cache for next time). If we

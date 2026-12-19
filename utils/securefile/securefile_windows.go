@@ -258,13 +258,3 @@ func EnsurePrivateDirPermissions(path string) error {
 			windows.PROTECTED_DACL_SECURITY_INFORMATION,
 		nil, nil, acl, nil)
 }
-
-// SealDir is a no-op on Windows; the private DACL already prevents
-// untrusted principals from modifying the sealed directory.
-func SealDir(path string) error {
-	return nil
-}
-
-func UnsealDir(path string) error {
-	return nil
-}

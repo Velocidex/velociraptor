@@ -3332,7 +3332,7 @@
     it does not invoke powershell which means that any execution
     artifacts are not trampled by this VQL.
   type: Plugin
-  version: 3
+  version: 2
   args:
   - name: argv
     type: string
@@ -3354,16 +3354,11 @@
   - name: secret
     type: string
     description: The name of a secret to use.
-  - name: expected_hash
-    type: string
-    description: If set, argv[0] must be a local file whose SHA256 matches this hash.
-      The file is copied into a private directory, the copy is verified and the verified
-      copy is executed instead.
   category: popular
   metadata:
     File: vql/tools/shell/execve.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools/shell.ExecvePlugin.Info
-    Line: "424"
+    Line: "395"
     permissions: EXECVE
   platforms:
   - darwin_amd64_cgo
@@ -12216,10 +12211,6 @@
     regular file or symlink. It never follows a symlink and never removes a
     directory or special file. A valid file is left untouched. This option is
     intended to clear stale cache entries before downloading them again.
-
-    Note that verification and later execution are separate operations. For
-    executable tools, pass the same hash as `expected_hash` to `execve` to
-    verify a private copy at execution time.
 
     Example:
 

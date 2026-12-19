@@ -152,14 +152,3 @@ func IsBaseDirSafeForSubdir(path string) bool {
 func EnsurePrivateDirPermissions(path string) error {
 	return os.Chmod(path, 0o700)
 }
-
-// SealDir removes write permission from path so that its entries can
-// not be added or removed while a verified copy is executing.
-func SealDir(path string) error {
-	return os.Chmod(path, 0o500)
-}
-
-// UnsealDir restores write permission so cleanup can remove the dir.
-func UnsealDir(path string) error {
-	return os.Chmod(path, 0o700)
-}

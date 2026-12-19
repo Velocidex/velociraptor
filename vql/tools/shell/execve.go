@@ -36,8 +36,6 @@ import (
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/utils/allocs"
-	"www.velocidex.com/golang/velociraptor/utils/securefile"
-	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/functions"
 	vfilter "www.velocidex.com/golang/vfilter"
@@ -45,13 +43,12 @@ import (
 )
 
 type ShellPluginArgs struct {
-	Argv         []string          `vfilter:"required,field=argv,doc=Argv to run the command with."`
-	Sep          string            `vfilter:"optional,field=sep,doc=The separator that will be used to split the stdout into rows."`
-	Length       int64             `vfilter:"optional,field=length,doc=Size of buffer to capture output per row."`
-	Env          *ordereddict.Dict `vfilter:"optional,field=env,doc=Environment variables to launch with."`
-	Cwd          string            `vfilter:"optional,field=cwd,doc=If specified we change to this working directory first."`
-	Secret       string            `vfilter:"optional,field=secret,doc=The name of a secret to use."`
-	ExpectedHash string            `vfilter:"optional,field=expected_hash,doc=If set, argv[0] must be a local file whose SHA256 matches this hash. The file is copied into a private directory, the copy is verified and the verified copy is executed instead."`
+	Argv   []string          `vfilter:"required,field=argv,doc=Argv to run the command with."`
+	Sep    string            `vfilter:"optional,field=sep,doc=The separator that will be used to split the stdout into rows."`
+	Length int64             `vfilter:"optional,field=length,doc=Size of buffer to capture output per row."`
+	Env    *ordereddict.Dict `vfilter:"optional,field=env,doc=Environment variables to launch with."`
+	Cwd    string            `vfilter:"optional,field=cwd,doc=If specified we change to this working directory first."`
+	Secret string            `vfilter:"optional,field=secret,doc=The name of a secret to use."`
 }
 
 type ShellResult struct {
@@ -150,31 +147,6 @@ func (self ExecvePlugin) Call(
 		if strings.ToLower(arg.Argv[0]) == "null" {
 			scope.Error("execve: Attempt to run NULL, rejected")
 			return
-		}
-
-		// If the caller supplied an expected hash, verify argv[0]
-		// while copying it to a sealed private directory and execute
-		// the verified copy. This closes the race between checking a
-		// cached tool's hash and executing it.
-		if arg.ExpectedHash != "" {
-			verified_path, cleanup, err := securefile.MakeVerifiedCopy(
-				tempfile.GetTempDir(), arg.Argv[0], arg.ExpectedHash)
-			if err != nil {
-				scope.Log("execve: refusing to execute %v: %v",
-					arg.Argv[0], err)
-				select {
-				case <-ctx.Done():
-				case output_chan <- &ShellResult{
-					ReturnCode: 1,
-					Stderr:     fmt.Sprintf("%v", err),
-				}:
-				}
-				return
-			}
-			defer cleanup()
-
-			arg.Argv = append([]string{}, arg.Argv...)
-			arg.Argv[0] = verified_path
 		}
 
 		// Kill subprocess when the scope is destroyed.
@@ -422,7 +394,7 @@ func (self ExecvePlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *v
 		Doc:      "Execute the commands given by argv.",
 		ArgType:  type_map.AddType(scope, &ShellPluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.EXECVE).Build(),
-		Version:  3,
+		Version:  2,
 	}
 }
 
