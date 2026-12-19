@@ -20,38 +20,31 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package securefile
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"os"
-	"path/filepath"
 	"testing"
 )
 
-func TestVerifyFileInUserTemp(t *testing.T) {
+func TestSecureDirInUserTemp(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "tool")
-	data := []byte("tool-binary-content")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
+	if !IsSecureDir(dir) {
+		t.Fatal("IsSecureDir() rejected the user temp directory")
 	}
-
-	h := sha256.Sum256(data)
-	if err := VerifyFile(path, hex.EncodeToString(h[:])); err != nil {
-		t.Fatalf("VerifyFile() in user temp directory = %v, want nil", err)
+	if !IsBaseDirSafeForSubdir(dir) {
+		t.Fatal("IsBaseDirSafeForSubdir() rejected the user temp directory")
+	}
+	if !IsDirWritable(dir) {
+		t.Fatal("IsDirWritable() rejected the user temp directory")
 	}
 }
 
-func TestSecureCopyWithUserTempSource(t *testing.T) {
-	base := t.TempDir()
-	src := filepath.Join(base, "download.tmp")
-	data := []byte("downloaded-tool")
-	if err := os.WriteFile(src, data, 0o600); err != nil {
-		t.Fatal(err)
+func TestEnsurePrivateDirPermissions(t *testing.T) {
+	dir := t.TempDir()
+	if err := EnsurePrivateDirPermissions(dir); err != nil {
+		t.Fatalf("EnsurePrivateDirPermissions() = %v", err)
 	}
-
-	h := sha256.Sum256(data)
-	dest := filepath.Join(base, "cache", "tool")
-	if _, err := SecureCopy(src, dest, hex.EncodeToString(h[:]), true); err != nil {
-		t.Fatalf("SecureCopy() from user temp directory = %v, want nil", err)
+	if !IsSecureDir(dir) {
+		t.Fatal("IsSecureDir() rejected a directory after restricting its DACL")
+	}
+	if !IsDirWritable(dir) {
+		t.Fatal("IsDirWritable() rejected a directory after restricting its DACL")
 	}
 }

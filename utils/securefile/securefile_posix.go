@@ -20,15 +20,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package securefile
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
 )
-
-func openNoFollow(path string) (*os.File, error) {
-	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
-}
 
 // isTrustedOwner reports whether uid is the current effective user or
 // root. Root can always modify files; our own user is by definition
@@ -70,31 +65,6 @@ func parentChainSafe(startDir string) bool {
 		}
 		cur = next
 	}
-}
-
-func verifyParentChain(path string) error {
-	if !parentChainSafe(filepath.Dir(path)) {
-		return fmt.Errorf("parent directory chain of %v is not secure", path)
-	}
-	return nil
-}
-
-func verifyOpenedFile(f *os.File, path string, fi os.FileInfo) error {
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok {
-		return fmt.Errorf("unable to inspect ownership of %v", path)
-	}
-	euid := os.Geteuid()
-	if int(st.Uid) != euid {
-		return fmt.Errorf("%v is owned by uid %d, expected %d",
-			path, st.Uid, euid)
-	}
-	if fi.Mode().Perm()&0o022 != 0 {
-		return fmt.Errorf(
-			"%v is writable by group or others (mode %v)",
-			path, fi.Mode().Perm())
-	}
-	return nil
 }
 
 // IsSecureDir verifies that path is a real directory (not a symlink),

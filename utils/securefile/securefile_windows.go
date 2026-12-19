@@ -20,34 +20,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package securefile
 
 import (
-	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-func openNoFollow(path string) (*os.File, error) {
-	p, err := syscall.UTF16PtrFromString(path)
-	if err != nil {
-		return nil, err
-	}
-	h, err := windows.CreateFile(
-		p,
-		windows.GENERIC_READ,
-		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
-		nil,
-		windows.OPEN_EXISTING,
-		windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_ATTRIBUTE_NORMAL,
-		0)
-	if err != nil {
-		return nil, err
-	}
-	return os.NewFile(uintptr(h), path), nil
-}
 
 func trustedSIDs() ([]*windows.SID, error) {
 	systemSID, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
@@ -164,40 +143,6 @@ func hasOnlyTrustedWriters(path string) bool {
 		}
 	}
 	return true
-}
-
-func verifyParentChain(path string) error {
-	dir := filepath.Dir(path)
-	for {
-		vol := filepath.VolumeName(dir)
-		root := vol + string(filepath.Separator)
-		if dir == root || dir == "" || dir == "." {
-			return nil
-		}
-		if isReparsePoint(dir) || !hasOnlyTrustedWriters(dir) {
-			return fmt.Errorf("parent directory %v of %v is not secure", dir, path)
-		}
-		next := filepath.Dir(dir)
-		if next == dir {
-			return nil
-		}
-		dir = next
-	}
-}
-
-func verifyOpenedFile(f *os.File, path string, fi os.FileInfo) error {
-	if data, ok := fi.Sys().(*syscall.Win32FileAttributeData); ok {
-		if data.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-			return fmt.Errorf("%v is a reparse point", path)
-		}
-	}
-	if isReparsePoint(path) {
-		return fmt.Errorf("%v is a reparse point", path)
-	}
-	if !hasOnlyTrustedWriters(path) {
-		return fmt.Errorf("%v is writable by an untrusted principal", path)
-	}
-	return nil
 }
 
 // IsSecureDir verifies that path is a real directory (not a reparse
