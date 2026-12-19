@@ -22,14 +22,14 @@ func (self *LSPServer) DidChange(
 			}
 
 			if document.AnalysisState.FailedToParse {
-				existing, err := self.GetDoc(params.TextDocument.URI)
+				existing, err := self.GetDoc(ctx, params.TextDocument.URI)
 				if err == nil {
 					existing.UpdateTextFromDocument(document)
 					document = existing
 				}
 			}
 
-			self.setDoc(params.TextDocument.URI, document)
+			self.setDoc(ctx, params.TextDocument.URI, document)
 			return document.Diagnostics(), nil
 		}
 	}

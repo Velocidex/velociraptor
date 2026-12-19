@@ -20,7 +20,7 @@ func (self *LSPServer) Symbols(
 	query := strings.ToLower(params.Query)
 
 	self.mu.Lock()
-	for uri, doc := range self.documents {
+	for uri, doc := range self.documents[PrincipalFromContext(ctx)] {
 		for _, def := range doc.AnalysisState.Definitions {
 			if query != "" &&
 				!strings.Contains(strings.ToLower(def.Name), query) {
