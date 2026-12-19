@@ -76,7 +76,7 @@ func (self *Loader) WithTempdir(tmpdir string) *Loader {
 				self.Log("Can not write in temp directory to <red>%v</red>", tmpdir)
 				return HardError{err}
 			}
-			self.Log("Setting temp directory to <green>%v", tmpdir)
+			self.Log("Setting temp directory to <green>%v", tempfile.GetTempDir())
 			return nil
 		}})
 	return self
