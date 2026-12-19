@@ -14,9 +14,7 @@ func (self *LSPServer) DidClose(
 	ctx context.Context,
 	params *protocol.DidCloseTextDocumentParams) ([]*protocol.Diagnostic, error) {
 
-	self.mu.Lock()
-	delete(self.documents, params.TextDocument.URI)
-	self.mu.Unlock()
+	self.deleteDoc(ctx, params.TextDocument.URI)
 
 	return []*protocol.Diagnostic{}, nil
 }

@@ -12,7 +12,7 @@ func (self *LSPServer) Hover(
 	ctx context.Context,
 	params *protocol.HoverParams) (*protocol.Hover, error) {
 
-	doc, err := self.GetDoc(params.TextDocument.URI)
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
 	if err != nil {
 		return nil, err
 	}
