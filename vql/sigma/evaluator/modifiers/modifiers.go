@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/vfilter/types"
 )
 
@@ -313,6 +314,47 @@ func coerceString(in interface{}) string {
 // ResolveFieldRef.
 const FieldRef = "fieldref"
 
+// Exists tests whether a field is present or absent in an event
+// regardless of its value (Sigma v2.0). See ResolveExists.
+const Exists = "exists"
+
+// ResolveExists validates the modifier list and expected value for
+// the Sigma v2.0 `exists` modifier. Per the Sigma specification,
+// `exists` can not be combined with any other modifier and requires
+// a single boolean value (`true` or `false`).
+func ResolveExists(modifiers []string, expected []any) (bool, error) {
+	if len(modifiers) != 1 || modifiers[0] != Exists {
+		return false, fmt.Errorf("modifier exists can not be combined with other modifiers")
+	}
+	if len(expected) != 1 {
+		return false, fmt.Errorf("modifier exists requires a single boolean value")
+	}
+	want, ok := expected[0].(bool)
+	if !ok {
+		return false, fmt.Errorf("modifier exists requires a boolean value, got %T", expected[0])
+	}
+	return want, nil
+}
+
+type existsModifier struct{}
+
+func (existsModifier) Modify(
+	ctx context.Context, scope types.Scope,
+	values []any, expected []any) ([]any, []any, error) {
+	want, err := ResolveExists([]string{Exists}, expected)
+	if err != nil {
+		return nil, expected, err
+	}
+	present := false
+	for _, v := range values {
+		if !utils.IsNil(v) {
+			present = true
+			break
+		}
+	}
+	return []any{present == want}, expected, nil
+}
+
 // The modifiers that can follow fieldref. The string comparisons
 // treat the values as literals, as they come from an event and not
 // from the rule.
@@ -392,6 +434,15 @@ func resolveValueModifier(name string, cased bool) (ValueModifier, bool) {
 }
 
 func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
+	for _, m := range modifiers {
+		if m == Exists {
+			if len(modifiers) != 1 {
+				return nil, fmt.Errorf("modifier exists can not be combined with other modifiers")
+			}
+			return []ValueModifier{existsModifier{}}, nil
+		}
+	}
+
 	// windash and cased change how the comparator matches, so they
 	// apply regardless of where they appear in the modifier list.
 	use_windash := false
