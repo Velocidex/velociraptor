@@ -14,7 +14,7 @@ func isDirSecureAndWritable(path string) bool {
 		return false
 	}
 
-	if stat.Mode().Perm() != 0700 {
+	if stat.Mode().Perm() != DIR_PERMISSIONS {
 		return false
 	}
 
@@ -32,6 +32,6 @@ func isDirSecureAndWritable(path string) bool {
 	return isDirWritable(path)
 }
 
-func ensureDirPermissions(_ string) error {
-	return nil
+func EnsureDirPermissions(path string) error {
+	return os.Chmod(path, DIR_PERMISSIONS)
 }

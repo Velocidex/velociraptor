@@ -22,7 +22,7 @@ func isDirSecureAndWritable(path string) bool {
 // EnsurePrivateDirPermissions replaces the DACL with a protected DACL
 // granting full control (inheritable) only to SYSTEM, Administrators
 // and the current user.
-func ensureDirPermissions(path string) error {
+func EnsureDirPermissions(path string) error {
 	trusted, err := trustedSIDs()
 	if err != nil {
 		return err

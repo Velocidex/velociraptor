@@ -39,6 +39,11 @@ var (
 
 const (
 	VELO_TMP_PATTERN = "velo_tmp_%d"
+
+	// Locked down directory permissions - only for the current
+	// user. NOTE: these permissions only work on Non-Windows
+	// platforms.
+	DIR_PERMISSIONS = 0700
 )
 
 func GetTempDir() string {
@@ -223,7 +228,7 @@ func tryEnsurePrivateDir(path string) (string, bool) {
 	}
 
 	// We created the directory so we are allowed to change its permissions.
-	err = ensureDirPermissions(path)
+	err = EnsureDirPermissions(path)
 	if err != nil {
 		return "", false
 	}
