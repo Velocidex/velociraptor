@@ -1212,12 +1212,16 @@ type ApiClientConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CaCertificate string                 `protobuf:"bytes,1,opt,name=ca_certificate,json=caCertificate,proto3" json:"ca_certificate,omitempty"`
 	ClientCert    string                 `protobuf:"bytes,2,opt,name=client_cert,json=clientCert,proto3" json:"client_cert,omitempty"`
-	// The fingerprint calculated from client_cert above
+	// The fingerprint calculated from client_cert above. This field
+	// is just a helpful reminder in the api config file - we dont
+	// really use it.
 	ClientCertFingerprint string `protobuf:"bytes,8,opt,name=client_cert_fingerprint,json=clientCertFingerprint,proto3" json:"client_cert_fingerprint,omitempty"`
 	ClientPrivateKey      string `protobuf:"bytes,3,opt,name=client_private_key,json=clientPrivateKey,proto3" json:"client_private_key,omitempty"`
 	ApiConnectionString   string `protobuf:"bytes,4,opt,name=api_connection_string,json=apiConnectionString,proto3" json:"api_connection_string,omitempty"`
-	Name                  string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
-	PinnedServerName      string `protobuf:"bytes,6,opt,name=pinned_server_name,json=pinnedServerName,proto3" json:"pinned_server_name,omitempty"`
+	// The name in the certificate. This field is just a helpful
+	// reminder in the api config file - we dont really use it.
+	Name             string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	PinnedServerName string `protobuf:"bytes,6,opt,name=pinned_server_name,json=pinnedServerName,proto3" json:"pinned_server_name,omitempty"`
 	// This is 4mb by default but you can increase it if you like.
 	MaxGrpcRecvSize uint64 `protobuf:"varint,7,opt,name=max_grpc_recv_size,json=maxGrpcRecvSize,proto3" json:"max_grpc_recv_size,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -4097,6 +4101,9 @@ type Defaults struct {
 	// passed internally. For debugging it is useful to have a written
 	// record though. Enabling this will also write them to disk.
 	WriteInternalEvents bool `protobuf:"varint,53,opt,name=write_internal_events,json=writeInternalEvents,proto3" json:"write_internal_events,omitempty"`
+	// The temporary directory to set. This overrides the
+	// Client.tempdir_* settings and can also apply to the server.
+	Tempdir string `protobuf:"bytes,61,opt,name=tempdir,proto3" json:"tempdir,omitempty"`
 	// DEPRECATED: The below are deprecated and will be moved by the
 	// upgrade code.
 	AllowedPlugins                        []string `protobuf:"bytes,10,rep,name=allowed_plugins,json=allowedPlugins,proto3" json:"allowed_plugins,omitempty"`
@@ -4427,6 +4434,13 @@ func (x *Defaults) GetWriteInternalEvents() bool {
 		return x.WriteInternalEvents
 	}
 	return false
+}
+
+func (x *Defaults) GetTempdir() string {
+	if x != nil {
+		return x.Tempdir
+	}
+	return ""
 }
 
 func (x *Defaults) GetAllowedPlugins() []string {
@@ -5743,7 +5757,7 @@ const file_config_proto_rawDesc = "" +
 	"\x11scheduler_service\x18\x1d \x01(\bR\x10schedulerService\x12%\n" +
 	"\x0ebackup_service\x18\x1e \x01(\bR\rbackupService\x12+\n" +
 	"\x11http_communicator\x18\x1b \x01(\bR\x10httpCommunicator\x12,\n" +
-	"\x12client_event_table\x18\x1c \x01(\bR\x10clientEventTable\"\xa4\x15\n" +
+	"\x12client_event_table\x18\x1c \x01(\bR\x10clientEventTable\"\xbe\x15\n" +
 	"\bDefaults\x12*\n" +
 	"\x11hunt_expiry_hours\x18\x01 \x01(\x03R\x0fhuntExpiryHours\x12=\n" +
 	"\x1bhunt_dispatcher_refresh_sec\x18+ \x01(\x03R\x18huntDispatcherRefreshSec\x12?\n" +
@@ -5785,7 +5799,8 @@ const file_config_proto_rawDesc = "" +
 	"\x17indexed_client_metadata\x183 \x03(\tR\x15indexedClientMetadata\x12C\n" +
 	"\x1edisable_active_inflight_checks\x184 \x01(\bR\x1bdisableActiveInflightChecks\x12.\n" +
 	"\x13inflight_check_time\x18; \x01(\x03R\x11inflightCheckTime\x122\n" +
-	"\x15write_internal_events\x185 \x01(\bR\x13writeInternalEvents\x12'\n" +
+	"\x15write_internal_events\x185 \x01(\bR\x13writeInternalEvents\x12\x18\n" +
+	"\atempdir\x18= \x01(\tR\atempdir\x12'\n" +
 	"\x0fallowed_plugins\x18\n" +
 	" \x03(\tR\x0eallowedPlugins\x12+\n" +
 	"\x11allowed_functions\x18\v \x03(\tR\x10allowedFunctions\x12+\n" +
