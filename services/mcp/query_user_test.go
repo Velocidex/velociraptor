@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -56,7 +57,7 @@ func TestOnlyTheAPIRolePasses(t *testing.T) {
 			assert.Empty(t, beyondAPIRole(p), name)
 			api := newFake()
 			api.permissions = p
-			_, err := CheckQueryUser(context.Background(), api, false)
+			_, err := CheckQueryUser(context.Background(), fakeBackendFor(api), false)
 			assert.NoError(t, err, name)
 			continue
 		}
@@ -64,14 +65,17 @@ func TestOnlyTheAPIRolePasses(t *testing.T) {
 
 		api := newFake()
 		api.permissions = p
-		_, err := CheckQueryUser(context.Background(), api, false)
+		_, err := CheckQueryUser(context.Background(), fakeBackendFor(api), false)
 		assert.ErrorContains(t, err, "(any_query, read_results): "+name+".")
 		checked++
 	}
 	assert.GreaterOrEqual(t, checked, 21)
 
-	assert.Equal(t, []string{"collect_client", "something_new"}, namesBeyondAPIRole(
-		[]string{"READ_RESULTS", "ANY_QUERY", "MCP", "COLLECT_CLIENT", "SOMETHING_NEW"}))
+	// A permission this build doesn't know, from a newer server.
+	assert.Equal(t, []string{"collect_client", "something_new"}, policyBeyondAPIRole(
+		ordereddict.NewDict().Set("read_results", true).Set("any_query", true).
+			Set("mcp", true).Set("collect_client", true).Set("artifact_writer", false).
+			Set("roles", []any{"x"}).Set("something_new", true)))
 }
 
 // At start: a query user with more than the api role is refused, or warned about
@@ -81,29 +85,29 @@ func TestCheckQueryUser(t *testing.T) {
 	ctx := context.Background()
 	api := newFake()
 
-	warning, err := CheckQueryUser(ctx, api, false)
+	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Empty(t, warning)
 
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, CollectClient: true, StartHunt: true}
-	_, err = CheckQueryUser(ctx, api, false)
+	_, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "--enable query: API user mcp-test has more than the api role "+
 		"(any_query, read_results): collect_client, start_hunt.")
 	assert.ErrorContains(t, err, "its own API user that has only the api role (config api_client --role api)")
 	assert.ErrorContains(t, err, "--allow_query_with_collect")
 
-	warning, err = CheckQueryUser(ctx, api, true)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), true)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "warning: --enable query: API user mcp-test has more than the api role")
 	assert.Contains(t, warning, "(allowed by --allow_query_with_collect)")
 
 	// query(runas=...) runs as a user that may collect.
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, Impersonation: true}
-	_, err = CheckQueryUser(ctx, api, false)
+	_, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "read_results): impersonation.")
 
 	api.down = true
-	warning, err = CheckQueryUser(ctx, api, false)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Empty(t, warning)
 }
@@ -123,7 +127,7 @@ func TestCheckQueryUserLooksAtEveryOrg(t *testing.T) {
 		"O3": status.Error(codes.NotFound, "Not Found"),
 	}
 
-	_, err := CheckQueryUser(ctx, api, false)
+	_, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "(any_query, read_results): collect_client, start_hunt in org Second (O1).")
 	assert.NotContains(t, err.Error(), "Closed")
 	assert.NotContains(t, err.Error(), "root", "the user's own org comes from its traits")
@@ -237,7 +241,7 @@ func TestCheckQueryUserWarnsWhenTheCheckFails(t *testing.T) {
 	ctx := context.Background()
 	api := newFake()
 	api.noPermissions = true
-	warning, err := CheckQueryUser(ctx, api, false)
+	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "warning: --enable query: could not check what the API user may do")
 	assert.Contains(t, warning, "the server did not say what this API user may do")
@@ -245,16 +249,16 @@ func TestCheckQueryUserWarnsWhenTheCheckFails(t *testing.T) {
 	api = newFake()
 	api.orgs = []*api_proto.OrgRecord{{Id: "O2", Name: "Gone"}}
 	api.orgErr = map[string]error{"O2": status.Error(codes.Unavailable, "Org not found")}
-	warning, err = CheckQueryUser(ctx, api, false)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "in org Gone (O2): Org not found")
 
-	warning, err = CheckQueryUser(ctx, api, true)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), true)
 	require.NoError(t, err)
 	assert.Empty(t, warning, "with the flag, run_vql doesn't check, so there is nothing to warn about")
 
 	api.down = true
-	warning, err = CheckQueryUser(ctx, api, false)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Empty(t, warning, "an unreachable server is checked later")
 }
@@ -282,6 +286,6 @@ func TestQueryUserOrgErrors(t *testing.T) {
 	assert.NotContains(t, toolText(t, res), "can't reach")
 
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true, CollectClient: true}
-	_, err = CheckQueryUser(ctx, api, false)
+	_, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "(any_query, read_results): collect_client.")
 }

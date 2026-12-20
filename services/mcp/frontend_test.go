@@ -2,73 +2,20 @@ package mcp
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/protobuf/types/known/emptypb"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
-	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
-	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
-	"www.velocidex.com/golang/velociraptor/constants"
-	"www.velocidex.com/golang/velociraptor/utils"
 )
 
-// recordConn records the users and orgs each call carries.
-type recordConn struct {
-	users, orgs [][]string
-}
-
-func (self *recordConn) Invoke(ctx context.Context, method string,
-	args, reply any, opts ...grpc.CallOption) error {
-	md, _ := metadata.FromOutgoingContext(ctx)
-	self.users = append(self.users, md.Get(constants.GRPC_MD_USER))
-	self.orgs = append(self.orgs, md.Get(constants.GRPC_MD_ORG_ID))
-	return nil
-}
-
-func (self *recordConn) NewStream(ctx context.Context, desc *grpc.StreamDesc,
-	method string, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-	md, _ := metadata.FromOutgoingContext(ctx)
-	self.users = append(self.users, md.Get(constants.GRPC_MD_USER))
-	self.orgs = append(self.orgs, md.Get(constants.GRPC_MD_ORG_ID))
-	return nil, errors.New("recorded")
-}
-
-// Every call carries the user, replacing one the context already
-// has, and other metadata is kept.
-func TestAsUserStampsEveryCall(t *testing.T) {
-	conn := &recordConn{}
-	api := AsUser(conn, "alice", "")
-
-	_, _ = api.GetUserUITraits(context.Background(), &emptypb.Empty{})
-
-	ctx := metadata.AppendToOutgoingContext(context.Background(),
-		constants.GRPC_MD_USER, "mallory", constants.GRPC_MD_ORG_ID, "OEVIL",
-		"other", "kept")
-	_, _ = api.GetArtifacts(ctx, &api_proto.GetArtifactsRequest{})
-	md, _ := metadata.FromOutgoingContext(ctx)
-	assert.Equal(t, []string{"mallory"}, md.Get(constants.GRPC_MD_USER),
-		"the caller's context is not changed")
-
-	_, _ = api.Query(context.Background(), &actions_proto.VQLCollectorArgs{})
-
-	// Quoted, as the GUI's gateway sends it; the API server unquotes.
-	require.Len(t, conn.users, 3)
-	for i, users := range conn.users {
-		assert.Equal(t, []string{utils.Quote("alice")}, users)
-		assert.Equal(t, "alice", utils.UnQuote(users[0]))
-		// The root org is named, never left to the context.
-		assert.Equal(t, []string{"root"}, conn.orgs[i])
-	}
-
-	other := &recordConn{}
-	_, _ = AsUser(other, "bob", "O123").GetUserUITraits(ctx, &emptypb.Empty{})
-	assert.Equal(t, [][]string{{"O123"}}, other.orgs)
+// Every call runs as the connection's user, in its org unless the
+// call names another.
+func TestLocalBackendKeepsTheUser(t *testing.T) {
+	backend := LocalBackend("alice", "O123")
+	assert.Equal(t, localVQL{org_id: "O123", principal: "alice"}, backend(""))
+	assert.Equal(t, localVQL{org_id: "O456", principal: "alice"}, backend("O456"))
 }
 
 func TestOrgFromPath(t *testing.T) {
@@ -120,7 +67,7 @@ func TestParseTiersAndOptions(t *testing.T) {
 func TestQueryUserRefusalNamesConfig(t *testing.T) {
 	api := newFake()
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, CollectClient: true}
-	_, err := CheckQueryUserFor(context.Background(), api, false, ConfigSettings)
+	_, err := CheckQueryUserFor(context.Background(), fakeBackendFor(api), false, ConfigSettings)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "MCP.enable query: API user mcp-test has more than the api role")
 	assert.Contains(t, err.Error(), "Give users of the query tier only the api role")

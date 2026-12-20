@@ -26,19 +26,24 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Velocidex/ordereddict"
+	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"www.velocidex.com/golang/velociraptor/acls"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
-	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/executor/throttler"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	acl_managers "www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/types"
-
-	acl_managers "www.velocidex.com/golang/velociraptor/vql/acl_managers"
 )
 
 // The tools reach the server through VQL: each call names one VQL
@@ -62,18 +67,47 @@ type VQLCaller interface {
 
 	// Function returns what the function returns.
 	Function(ctx context.Context, name string, args *ordereddict.Dict) (any, error)
+
+	// Query runs VQL written by the model (run_vql), with env, and
+	// returns its rows up to max_rows and everything it logged. Like
+	// the API's Query endpoint, it needs the user to have ANY_QUERY.
+	// It fails only if the query couldn't run: what the query logged
+	// is for the caller to judge.
+	Query(ctx context.Context, query string, env *ordereddict.Dict,
+		limits QueryLimits) ([]*ordereddict.Dict, []string, error)
 }
+
+// QueryLimits bound a Query.
+type QueryLimits struct {
+	MaxRows  int
+	Timeout  time.Duration
+	CPULimit float32
+}
+
+// maxQueryLogLines is how many lines a Query keeps.
+const maxQueryLogLines = 1000
+
+// Backend gives the VQL caller for an org: "" is the org the
+// connection is in.
+type Backend func(org string) VQLCaller
 
 // vqlName is what a plugin or function name may be: it goes into the
 // query text, so nothing else may.
 var vqlName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
+// decodedArgs turns the JSON in Args back into the arguments. It reads
+// the JSON as YAML, which JSON is: parse_json would turn any string
+// that looks like a timestamp into a time, and collect_client() then
+// drops a parameter given as one. YAML keeps a quoted string a string,
+// and keeps 64-bit integers exact.
+const decodedArgs = `parse_yaml(filename=Args, accessor="data")`
+
 func pluginQuery(name string) string {
-	return fmt.Sprintf("SELECT * FROM %s(`**`=parse_json(data=Args))", name)
+	return fmt.Sprintf("SELECT * FROM %s(`**`=%s)", name, decodedArgs)
 }
 
 func functionQuery(name string) string {
-	return fmt.Sprintf("SELECT %s(`**`=parse_json(data=Args)) AS Result FROM scope()", name)
+	return fmt.Sprintf("SELECT %s(`**`=%s) AS Result FROM scope()", name, decodedArgs)
 }
 
 func encodeArgs(name string, args *ordereddict.Dict) (string, error) {
@@ -102,6 +136,17 @@ type callLogs struct {
 	mu    sync.Mutex
 	name  string
 	lines []string
+	// How many lines to keep: maxLogLines when 0. A Query keeps more,
+	// for run_vql to sort into refusals, errors and the rest.
+	max int
+	// Lines past max that were not kept.
+	dropped int
+}
+
+// keptPastTheCap is a line kept even past the cap: a refusal, an
+// error or a timeout says the rows are not the whole answer.
+func keptPastTheCap(line string) bool {
+	return isPermissionDenied(line) || isQueryError(line) || isQueryTimeout(line)
 }
 
 func (self *callLogs) add(line string) {
@@ -111,10 +156,22 @@ func (self *callLogs) add(line string) {
 	}
 	self.mu.Lock()
 	defer self.mu.Unlock()
-	if len(self.lines) < maxLogLines {
+	max := self.max
+	if max == 0 {
+		max = maxLogLines
+	}
+	switch {
+	case len(self.lines) < max,
+		// Up to as many again for the lines that matter most.
+		len(self.lines) < 2*max && keptPastTheCap(line):
 		self.lines = append(self.lines, clip(line, maxLogBytes))
+	default:
+		self.dropped++
 	}
 }
+
+// droppedLines is the line all() ends with when lines were dropped.
+var droppedLines = regexp.MustCompile(`^\((\d+) more log lines not shown\)$`)
 
 // err is the call's error: a refusal always, and any error line when
 // the call gave nothing back.
@@ -131,10 +188,50 @@ func (self *callLogs) err(empty bool) error {
 	}
 	for _, line := range self.lines {
 		if isQueryError(line) || strings.HasPrefix(line, self.name+":") {
-			return errors.New(line)
+			return &LoggedError{Line: line}
 		}
 	}
 	return nil
+}
+
+// LoggedError is a plugin or function that gave nothing back and
+// logged why, such as an unknown name: the call ran, unlike a call
+// the server refused or never got.
+type LoggedError struct {
+	Line string
+}
+
+func (self *LoggedError) Error() string {
+	return self.Line
+}
+
+// The plugin or function logged this error: the call ran.
+func isLogged(err error) bool {
+	var logged *LoggedError
+	return errors.As(err, &logged)
+}
+
+// relayError adds what to do to the Query endpoint's refusal of a
+// user without ANY_QUERY: the relay sends every tool's VQL there.
+func relayError(err error) error {
+	if status.Code(err) == codes.PermissionDenied &&
+		strings.Contains(status.Convert(err).Message(), "ANY_QUERY") {
+		return status.Errorf(codes.PermissionDenied,
+			"%s. velociraptor mcp runs every tool as a query through the API, "+
+				"so its API user needs ANY_QUERY, which the api role grants",
+			status.Convert(err).Message())
+	}
+	return err
+}
+
+func (self *callLogs) all() []string {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	result := append([]string{}, self.lines...)
+	if self.dropped > 0 {
+		result = append(result, fmt.Sprintf("(%d more log lines not shown)", self.dropped))
+	}
+	return result
 }
 
 // Printf makes callLogs a VQL logger for localVQL.
@@ -144,16 +241,27 @@ func (self *callLogs) Printf(scope types.Scope, format string, v ...interface{})
 
 // ------------------------------------------------------ In process
 
-// localVQL runs calls in this process as principal, in the org whose
-// config is config_obj. The ACL manager checks every plugin and
-// function as that user, as for a notebook or a server artifact.
+// localVQL runs calls in this process as principal, in org_id. The
+// ACL manager checks every plugin and function as that user, in that
+// org, as for a notebook or a server artifact.
 type localVQL struct {
-	config_obj *config_proto.Config
-	principal  string
+	org_id    string
+	principal string
 }
 
-func NewLocalVQL(config_obj *config_proto.Config, principal string) VQLCaller {
-	return localVQL{config_obj: config_obj, principal: principal}
+func NewLocalVQL(org_id string, principal string) VQLCaller {
+	return localVQL{org_id: org_id, principal: principal}
+}
+
+// LocalBackend runs calls as principal in this process, in org_id
+// unless a call names another org.
+func LocalBackend(principal, org_id string) Backend {
+	return func(org string) VQLCaller {
+		if org == "" {
+			org = org_id
+		}
+		return NewLocalVQL(org, principal)
+	}
 }
 
 func (self localVQL) run(ctx context.Context, name, query string,
@@ -162,22 +270,53 @@ func (self localVQL) run(ctx context.Context, name, query string,
 	if err != nil {
 		return nil, nil, err
 	}
-	manager, err := services.GetRepositoryManager(self.config_obj)
-	if err != nil {
-		return nil, nil, err
-	}
 	logs := &callLogs{name: name}
+	rows, err := self.eval(ctx, query,
+		ordereddict.NewDict().Set("Args", encoded), logs, max_rows, 0)
+	return rows, logs, err
+}
+
+// eval runs query as the user in the org, and decodes its rows
+// through JSON, as the relay does, so both backends give the same
+// values.
+func (self localVQL) eval(ctx context.Context, query string,
+	env *ordereddict.Dict, logs *callLogs, max_rows int,
+	cpu_limit float64) ([]*ordereddict.Dict, error) {
+	org_manager, err := services.GetOrgManager()
+	if err != nil {
+		return nil, err
+	}
+	config_obj, err := org_manager.GetOrgConfig(self.org_id)
+	if err != nil {
+		return nil, err
+	}
+	manager, err := services.GetRepositoryManager(config_obj)
+	if err != nil {
+		return nil, err
+	}
 	scope := manager.BuildScope(services.ScopeBuilder{
-		Config:     self.config_obj,
-		ACLManager: acl_managers.NewServerACLManager(self.config_obj, self.principal),
+		Config:     config_obj,
+		ACLManager: acl_managers.NewServerACLManager(config_obj, self.principal),
 		Logger:     logs,
-		Env:        ordereddict.NewDict().Set("Args", encoded),
+		Env:        env,
 	})
 	defer scope.Close()
 
+	// The CPU limit, as the API's Query endpoint applies it.
+	if cpu_limit > 0 {
+		t, closer := throttler.NewThrottler(ctx, scope, config_obj,
+			0, cpu_limit, 0)
+		scope.SetThrottler(t)
+		err = scope.AddDestructor(closer)
+		if err != nil {
+			closer()
+			return nil, err
+		}
+	}
+
 	vqls, err := vfilter.MultiParse(query)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -190,19 +329,62 @@ func (self localVQL) run(ctx context.Context, name, query string,
 			// the same values.
 			data, err := json.MarshalWithOptions(row, vql_subsystem.EncOptsFromScope(scope))
 			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", name, err)
+				return nil, err
 			}
 			decoded, err := utils.ParseJsonToDicts(data)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", name, err)
+				return nil, err
 			}
 			rows = append(rows, decoded...)
 			if max_rows > 0 && len(rows) >= max_rows {
-				return rows[:max_rows], logs, nil
+				return rows[:max_rows], nil
 			}
 		}
 	}
-	return rows, logs, nil
+	return rows, nil
+}
+
+func (self localVQL) Query(ctx context.Context, query string,
+	env *ordereddict.Dict, limits QueryLimits) ([]*ordereddict.Dict, []string, error) {
+	// The check the API's Query endpoint makes (api.Query): any VQL
+	// needs ANY_QUERY, on top of what each plugin checks.
+	org_manager, err := services.GetOrgManager()
+	if err != nil {
+		return nil, nil, err
+	}
+	config_obj, err := org_manager.GetOrgConfig(self.org_id)
+	if err != nil {
+		return nil, nil, err
+	}
+	ok, err := services.CheckAccess(config_obj, self.principal, acls.API_QUERY)
+	if err != nil || !ok {
+		return nil, nil, status.Errorf(codes.PermissionDenied,
+			"Permission denied: User %v requires permission %v to run queries",
+			self.principal, acls.API_QUERY)
+	}
+
+	// The API's Query endpoint logs every query it runs, with the
+	// user and org: so does this.
+	logging.GetLogger(config_obj, &logging.APICmponent).WithFields(logrus.Fields{
+		"query": query,
+		"org":   self.org_id,
+		"user":  self.principal,
+	}).Info("MCP run_vql query")
+
+	if limits.Timeout > 0 {
+		var cancel func()
+		ctx, cancel = context.WithTimeout(ctx, limits.Timeout)
+		defer cancel()
+	}
+	if env == nil {
+		env = ordereddict.NewDict()
+	}
+	logs := &callLogs{max: maxQueryLogLines}
+	rows, err := self.eval(ctx, query, env, logs, limits.MaxRows, float64(limits.CPULimit))
+	if err == nil && ctx.Err() == context.DeadlineExceeded {
+		logs.add(fmt.Sprintf("Query timed out after %v", limits.Timeout))
+	}
+	return rows, logs.all(), err
 }
 
 func (self localVQL) Plugin(ctx context.Context, name string,
@@ -268,12 +450,14 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 		MaxWait: 1,
 		Timeout: self.timeout,
 	}
+	// MaxRow is the server's batch size: a batch of exactly the rows
+	// wanted is sent as soon as they are there.
 	if max_rows > 0 {
-		request.MaxRow = uint64(max_rows) + 1
+		request.MaxRow = uint64(max_rows)
 	}
 	stream, err := self.get_api().Query(ctx, request)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, relayError(err)
 	}
 
 	logs := &callLogs{name: name}
@@ -284,7 +468,7 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 			break
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, relayError(err)
 		}
 		logs.add(resp.GetLog())
 
@@ -305,6 +489,84 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 		}
 	}
 	return rows, logs, nil
+}
+
+// RelayBackend sends calls to the API's Query endpoint, in org_id
+// unless a call names another org.
+func RelayBackend(get_api func() api_proto.APIClient, org_id string,
+	timeout uint64) Backend {
+	return func(org string) VQLCaller {
+		if org == "" {
+			org = org_id
+		}
+		return NewRelayVQL(get_api, org, timeout)
+	}
+}
+
+func (self relayVQL) Query(ctx context.Context, query string,
+	env *ordereddict.Dict, limits QueryLimits) ([]*ordereddict.Dict, []string, error) {
+	var vql_env []*actions_proto.VQLEnv
+	if env != nil {
+		for _, k := range env.Keys() {
+			v, _ := env.Get(k)
+			vql_env = append(vql_env, &actions_proto.VQLEnv{Key: k, Value: utils.ToString(v)})
+		}
+	}
+
+	// Stop the query on the server as soon as we have enough rows.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	request := &actions_proto.VQLCollectorArgs{
+		OrgId:    self.org_id,
+		Query:    []*actions_proto.VQLRequest{{Name: "mcp", VQL: query}},
+		Env:      vql_env,
+		MaxWait:  1,
+		Timeout:  uint64(limits.Timeout.Seconds()),
+		CpuLimit: limits.CPULimit,
+	}
+	if limits.MaxRows > 0 {
+		request.MaxRow = uint64(limits.MaxRows)
+	}
+	stream, err := self.get_api().Query(ctx, request)
+	if err != nil {
+		return nil, nil, relayError(err)
+	}
+
+	logs := &callLogs{max: maxQueryLogLines}
+	rows := []*ordereddict.Dict{}
+	for {
+		resp, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			if limits.MaxRows > 0 && len(rows) >= limits.MaxRows {
+				// We cancelled it ourselves.
+				break
+			}
+			return nil, nil, relayError(err)
+		}
+		logs.add(resp.GetLog())
+		data := resp.GetResponse()
+		if data == "" {
+			data = resp.GetJSONLResponse()
+		}
+		if data == "" {
+			continue
+		}
+		decoded, err := utils.ParseJsonToDicts([]byte(data))
+		if err != nil {
+			return nil, nil, err
+		}
+		rows = append(rows, decoded...)
+		if limits.MaxRows > 0 && len(rows) >= limits.MaxRows {
+			// The server sends each log line as it is logged but rows
+			// in batches, so the lines for these rows are already in.
+			return rows, logs.all(), nil
+		}
+	}
+	return rows, logs.all(), nil
 }
 
 func (self relayVQL) Plugin(ctx context.Context, name string,

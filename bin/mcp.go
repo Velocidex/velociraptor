@@ -26,6 +26,7 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/grpc_client"
 	logging "www.velocidex.com/golang/velociraptor/logging"
@@ -221,7 +222,8 @@ func doMCP() error {
 	user_warning := ""
 	if tiers[mcp_proxy.TierQuery] {
 		check_ctx, check_cancel := context.WithTimeout(ctx, 10*time.Second)
-		user_warning, err = mcp_proxy.CheckQueryUser(check_ctx, api_client,
+		user_warning, err = mcp_proxy.CheckQueryUser(check_ctx,
+			mcp_proxy.RelayBackend(func() api_proto.APIClient { return api_client }, "", 10),
 			*mcp_allow_query_with_collect)
 		check_cancel()
 		if err != nil {

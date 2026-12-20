@@ -20,19 +20,16 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Velocidex/ordereddict"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
-	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
-	lsp_client "www.velocidex.com/golang/velociraptor/services/lsp/client"
 )
 
 // ------------------------------------------------------------ Inputs
@@ -111,65 +108,35 @@ func (self *Server) addQueryTools(server *sdk.Server) {
 
 // ---------------------------------------------------- Implementations
 
-// The diagnostic fields the LSP endpoint returns that we use.
-type lspDiagnostic struct {
-	Range struct {
-		Start struct {
-			Line      int `json:"line"`
-			Character int `json:"character"`
-		} `json:"start"`
-	} `json:"range"`
-	Severity int    `json:"severity"`
-	Message  string `json:"message"`
-}
-
-func severityName(s int) string {
-	switch s {
-	case 2:
-		return "warning"
-	case 3:
-		return "info"
-	case 4:
-		return "hint"
-	}
-	// 1, or unset: the verifier reports errors.
-	return "error"
-}
-
-// checkVQL validates a query through the LSP endpoint's stateless
-// ValidateOp. ok is false if any diagnostic is an error.
+// checkVQL validates a query with vql_check(), which runs the same
+// checks as the GUI's editor. ok is false if any diagnostic is an
+// error.
 func (self *Server) checkVQL(ctx context.Context, query string) (
 	diagnostics []VQLDiagnostic, ok bool, err error) {
-
-	request, err := json.Marshal(map[string]string{"text": query})
+	result, err := self.vql().Function(ctx, "vql_check", args().Set("query", query))
 	if err != nil {
 		return nil, false, err
 	}
-
-	resp, err := self.api().LSP(ctx, &api_proto.LSPRequest{
-		Operation: lsp_client.ValidateOp,
-		Json:      string(request),
-	})
-	if err != nil {
-		return nil, false, err
+	var found []struct {
+		Line     int    `json:"Line"`
+		Column   int    `json:"Column"`
+		Severity string `json:"Severity"`
+		Message  string `json:"Message"`
 	}
-
-	var found []lspDiagnostic
-	if err := json.Unmarshal([]byte(resp.GetJson()), &found); err != nil {
+	if err := decodeJSON(result, &found); err != nil {
 		return nil, false, fmt.Errorf("reading the validation result: %w", err)
 	}
 
 	ok = true
 	diagnostics = []VQLDiagnostic{}
 	for _, d := range found {
-		severity := severityName(d.Severity)
-		if severity == "error" {
+		if d.Severity == "error" {
 			ok = false
 		}
 		diagnostics = append(diagnostics, VQLDiagnostic{
-			Line:     d.Range.Start.Line + 1,
-			Column:   d.Range.Start.Character + 1,
-			Severity: severity,
+			Line:     d.Line,
+			Column:   d.Column,
+			Severity: d.Severity,
 			Message:  d.Message,
 		})
 	}
@@ -255,40 +222,29 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 			strings.Join(problems, "\n"))
 	}
 
+	env := ordereddict.NewDict()
 	names := make([]string, 0, len(in.Env))
 	for name := range in.Env {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	var env []*actions_proto.VQLEnv
 	for _, name := range names {
-		env = append(env, &actions_proto.VQLEnv{Key: name, Value: in.Env[name]})
+		env.Set(name, in.Env[name])
 	}
 
-	// Stop the query on the server as soon as we have enough rows.
-	// That loses no refusal or error behind the rows returned: the
-	// server sends each log line as it is logged, but holds rows back
-	// in batches (api/query.go, vfilter.GetResponseChannel), so the
-	// line for a row arrives before the batch that holds the row.
-	// Lines after the cap belong to rows that are not returned.
-	query_ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	// Ask for one row more than a page: it says the query returns
+	// more. Shorter than the tool call's own deadline, so the query
+	// is stopped first and the rows so far still come back.
 	timeout := queryTimeout(self.opts.CallTimeout)
-
-	stream, err := self.api().Query(query_ctx, &actions_proto.VQLCollectorArgs{
-		Query: []*actions_proto.VQLRequest{{Name: "mcp", VQL: in.Query}},
-		Env:   env,
-		// Flush promptly and avoid buffering unbounded rows on the server.
-		MaxRow:  self.opts.MaxPageRows + 1,
-		MaxWait: 1,
-		// Shorter than the tool call's own deadline, so the server
-		// stops the query first.
-		Timeout:  timeout,
-		CpuLimit: self.opts.CollectCPULimit,
+	rows, lines, err := self.vql().Query(ctx, in.Query, env, QueryLimits{
+		MaxRows:  int(self.opts.MaxPageRows) + 1,
+		Timeout:  time.Duration(timeout) * time.Second,
+		CPULimit: self.opts.CollectCPULimit,
 	})
 	if err != nil {
 		return RunVQLOut{}, err
 	}
+	rows, more := pageOf(rows, int(self.opts.MaxPageRows))
 
 	out := RunVQLOut{
 		Results: ResultsOut{Artifact: "VQL", Columns: []string{}, Rows: []map[string]any{}},
@@ -296,72 +252,36 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 			self.opts.MaxPageRows, timeout, self.opts.CollectCPULimit),
 	}
 	out.Warnings = append(out.Warnings, diagnostics...)
+	out.Results.Columns, out.Results.Rows = rowMaps(rows)
 
-	seen_columns := map[string]bool{}
 	dropped_logs := 0
-	more := false
 	timed_out := false
-
-	for {
-		resp, err := stream.Recv()
-		if errors.Is(err, io.EOF) {
-			break
+	for _, line := range lines {
+		if isQueryTimeout(line) {
+			timed_out = true
 		}
-		if err != nil {
-			if more {
-				// We cancelled it ourselves.
-				break
-			}
-			return RunVQLOut{}, err
-		}
-
-		if line := strings.TrimSpace(resp.GetLog()); line != "" && !isQueryNoise(line) {
-			if isQueryTimeout(line) {
-				timed_out = true
-			}
-			// Refusals and errors are kept apart from the other logs,
-			// and not repeated there: repeats cost reply bytes, and
-			// could fill the logs' line cap and push out the rest.
-			switch {
-			case isPermissionDenied(line):
-				if len(out.Denied) < maxLogLines {
-					out.Denied = append(out.Denied, clip(line, maxLogBytes))
-				}
-			case isQueryError(line):
-				if len(out.Errors) < maxLogLines {
-					out.Errors = append(out.Errors, clip(line, maxLogBytes))
-				}
-			case len(out.Logs) < maxLogLines:
-				out.Logs = append(out.Logs, clip(line, maxLogBytes))
-			default:
-				dropped_logs++
-			}
-		}
-
-		if resp.GetResponse() == "" || more {
+		// The call layer's count of lines it did not keep.
+		if m := droppedLines.FindStringSubmatch(line); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			dropped_logs += n
 			continue
 		}
-
-		// UseNumber keeps 64-bit integers exact; float64 rounds values above 2^53.
-		var rows []map[string]any
-		dec := json.NewDecoder(strings.NewReader(resp.GetResponse()))
-		dec.UseNumber()
-		if err := dec.Decode(&rows); err != nil {
-			return RunVQLOut{}, fmt.Errorf("reading the query's rows: %w", err)
-		}
-		for _, c := range resp.GetColumns() {
-			if !seen_columns[c] {
-				seen_columns[c] = true
-				out.Results.Columns = append(out.Results.Columns, c)
+		// Refusals and errors are kept apart from the other logs,
+		// and not repeated there: repeats cost reply bytes, and
+		// could fill the logs' line cap and push out the rest.
+		switch {
+		case isPermissionDenied(line):
+			if len(out.Denied) < maxLogLines {
+				out.Denied = append(out.Denied, line)
 			}
-		}
-		for _, row := range rows {
-			if uint64(len(out.Results.Rows)) >= self.opts.MaxPageRows {
-				more = true
-				cancel()
-				break
+		case isQueryError(line):
+			if len(out.Errors) < maxLogLines {
+				out.Errors = append(out.Errors, line)
 			}
-			out.Results.Rows = append(out.Results.Rows, row)
+		case len(out.Logs) < maxLogLines:
+			out.Logs = append(out.Logs, line)
+		default:
+			dropped_logs++
 		}
 	}
 
@@ -373,11 +293,11 @@ func (self *Server) runVQL(ctx context.Context, in RunVQLIn) (RunVQLOut, error) 
 	// total_rows is what the reply holds, counted after shapePage has
 	// cut it to fit, and the note says how many the query produced.
 	produced := len(out.Results.Rows)
-	if err := self.shapePage(&out.Results, in.Columns); err != nil {
+	if err := self.shapePage(&out.Results, in.Columns, false); err != nil {
 		return RunVQLOut{}, err
 	}
 	shown := len(out.Results.Rows)
-	out.Results.TotalRows = int64(shown)
+	out.Results.TotalRows = known(shown)
 	out.Results.NextStartRow = 0
 	if more {
 		out.Results.Truncated = true

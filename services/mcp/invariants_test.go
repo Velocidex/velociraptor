@@ -21,7 +21,7 @@ import (
 type page struct {
 	tool      string
 	shown     int
-	total     int64
+	total     *int64 // known only on the last page
 	start     uint64
 	next      uint64
 	truncated bool
@@ -32,13 +32,17 @@ func checkPage(t *testing.T, p page) {
 	t.Helper()
 	where := fmt.Sprintf("%s start_row %d: %+v", p.tool, p.start, p)
 
-	// next_start_row is set exactly when rows are left after this page.
-	if p.total > 0 {
-		left := int64(p.start)+int64(p.shown) < p.total
+	// next_start_row is set exactly when rows are left after this
+	// page: when the total is known, by it; when it isn't, the list
+	// goes on past this page.
+	if p.total != nil {
+		left := int64(p.start)+int64(p.shown) < *p.total
 		assert.Equal(t, left, p.next != 0, "next_start_row while rows are left: "+where)
 		if p.shown > 0 {
-			assert.LessOrEqual(t, int64(p.start)+int64(p.shown), p.total, "more rows than the total: "+where)
+			assert.LessOrEqual(t, int64(p.start)+int64(p.shown), *p.total, "more rows than the total: "+where)
 		}
+	} else if p.shown > 0 {
+		assert.NotZero(t, p.next, "a page with no total goes on: "+where)
 	}
 	if p.next != 0 {
 		assert.Equal(t, p.start+uint64(p.shown), p.next, "next_start_row follows this page: "+where)
@@ -73,22 +77,19 @@ func TestPagingRulesHoldForEveryPagedTool(t *testing.T) {
 	for _, start := range []uint64{0, 7, 99, 150} {
 		out, err := s.findClients(ctx, FindClientsIn{Limit: 50, StartRow: start})
 		require.NoError(t, err)
-		checkPage(t, page{tool: "find_clients", shown: len(out.Clients), total: int64(out.Total),
+		checkPage(t, page{tool: "find_clients", shown: len(out.Clients), total: out.Total,
 			start: start, next: out.NextStartRow, note: out.Note,
 			truncated: strings.Contains(out.Note, "reply size limit")})
 	}
 
-	// list_collections: the real API reports a total of 0 past the end.
-	for _, start := range []uint64{0, 2, 9} {
-		flowsTable = &api_proto.GetTableResponse{
-			Columns: []string{"FlowId", "State", "_Flow"}, TotalRows: 5}
-		if start >= 5 {
-			flowsTable.TotalRows = 0
-		}
-		for i := start; i < 5 && i < start+2; i++ {
-			flowsTable.Rows = append(flowsTable.Rows,
-				flowRow(fmt.Sprintf("F.%d", i), "FINISHED", ""))
-		}
+	// list_collections: five collections, two to a page.
+	flowsTable = &api_proto.GetTableResponse{
+		Columns: []string{"FlowId", "State", "_Flow"}}
+	for i := 0; i < 5; i++ {
+		flowsTable.Rows = append(flowsTable.Rows,
+			flowRow(fmt.Sprintf("F.%d", i), "FINISHED", ""))
+	}
+	for _, start := range []uint64{0, 2, 4, 9} {
 		out, err := newTestServer(newFake()).listCollections(ctx,
 			ListCollectionsIn{ClientID: mac, Limit: 2, StartRow: start})
 		require.NoError(t, err)
@@ -110,7 +111,7 @@ func TestPagingRulesHoldForEveryPagedTool(t *testing.T) {
 		for _, start := range []uint64{0, 20, 40} {
 			out, err := hs.listHunts(ctx, ListHuntsIn{StartRow: start})
 			require.NoError(t, err)
-			checkPage(t, page{tool: "list_hunts", shown: len(out.Hunts), total: out.Total,
+			checkPage(t, page{tool: "list_hunts", shown: len(out.Hunts), total: known(int(out.Total)),
 				start: start, next: out.NextStartRow, note: out.Note,
 				truncated: strings.Contains(out.Note, "reply size limit")})
 		}
@@ -118,18 +119,18 @@ func TestPagingRulesHoldForEveryPagedTool(t *testing.T) {
 
 	// get_results: a page cut to fit, and a start_row past the end.
 	rs := newTestServer(newFake())
-	rs.fakeTable(table(500, 50, 1000, "Name"))
+	rs.fakeTable(table(0, 500, 1000, "Name"))
 	out, err := rs.getResults(ctx, ResultsIn{ClientID: mac, FlowID: "F.DONE",
 		Artifact: "Generic.Client.Info/BasicInformation"})
 	require.NoError(t, err)
 	checkPage(t, resultsPage("get_results", out))
-	rs.fakeTable(table(500, 0, 10, "Name"))
+	rs.fakeTable(table(0, 500, 10, "Name"))
 	out, err = rs.getResults(ctx, ResultsIn{ClientID: mac, FlowID: "F.DONE",
 		Artifact: "Generic.Client.Info/BasicInformation", StartRow: 600})
 	require.NoError(t, err)
 	checkPage(t, resultsPage("get_results", out))
 
-	// get_hunt_flows: the real API reports a total of 0 past the end.
+	// get_hunt_flows: past the end.
 	hf := newHuntFake()
 	hf.flows = &api_proto.GetTableResponse{}
 	out, err = newHuntServer(hf).getHuntFlows(ctx, HuntFlowsIn{HuntID: "H.RUNNING", StartRow: 5})
@@ -145,9 +146,9 @@ func TestPagingRulesHoldForEveryPagedTool(t *testing.T) {
 		require.NoError(t, err)
 		checkPage(t, resultsPage("get_hunt_results", out))
 	}
-	// And a hunt at the API's 100-row cap, whose note joins the page's.
-	hr.results = table(0, huntResultsCap, 10, "Hostname")
-	for _, start := range []uint64{0, 90, 150} {
+	// And past the 100 rows the API returned.
+	hr.results = table(0, 250, 10, "Hostname")
+	for _, start := range []uint64{0, 90, 240, 300} {
 		out, err := newHuntServer(hr).getHuntResults(ctx, HuntResultsIn{HuntID: "H.RUNNING",
 			Artifact: "Generic.Client.Info/BasicInformation", StartRow: start, Rows: 20})
 		require.NoError(t, err)
@@ -157,7 +158,7 @@ func TestPagingRulesHoldForEveryPagedTool(t *testing.T) {
 
 // fakeTable sets what GetTable returns for this server's fake.
 func (self *Server) fakeTable(resp *api_proto.GetTableResponse) {
-	self.api().(*fakeAPI).table = resp
+	self.backend("").(fakeBackend).api.(*fakeAPI).table = resp
 }
 
 // Every tool a reply or an error names must be one this connection
@@ -177,7 +178,7 @@ func TestRepliesOnlyNameToolsThisConnectionHas(t *testing.T) {
 		{TierRead: true, TierCollect: true, TierQuery: true},
 	} {
 		api := newHuntFake()
-		api.results = table(0, huntResultsCap, 10, "Hostname")
+		api.results = table(0, 250, 10, "Hostname")
 		session := connectWithTiers(t, api, tiers)
 		have := map[string]bool{}
 		res, err := session.ListTools(context.Background(), nil)
@@ -235,7 +236,7 @@ func allToolNames(t *testing.T) []string {
 func connectWithTiers(t *testing.T, api *fakeHunts, tiers map[string]bool) *sdk.ClientSession {
 	t.Helper()
 	ctx := context.Background()
-	server := newServer(func() api_proto.APIClient { return api }, Options{Tiers: tiers})
+	server := newServer(fakeBackendFor(api), fakePing(api), Options{Tiers: tiers})
 	server_transport, client_transport := sdk.NewInMemoryTransports()
 	_, err := server.Connect(ctx, server_transport, nil)
 	require.NoError(t, err)

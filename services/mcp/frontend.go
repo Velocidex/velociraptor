@@ -36,11 +36,7 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/metadata"
-	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
-	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
 )
 
@@ -92,44 +88,6 @@ func OptionsFromConfig(cfg *config_proto.MCPConfig, version string) (
 	return opts.withDefaults(), warning, nil
 }
 
-// userConn stamps one user and org on every call made through the
-// gateway connection, as the GUI's gateway does for the signed-in user.
-// It works below the API client, so no call can leave it out: one that
-// did would run as the gateway itself.
-type userConn struct {
-	conn grpc.ClientConnInterface
-	user string
-	org  string
-}
-
-func (self userConn) withUser(ctx context.Context) context.Context {
-	// Replace, never add to, whatever the context already carries:
-	// the server takes the first value.
-	md, _ := metadata.FromOutgoingContext(ctx)
-	md = md.Copy()
-	md.Set(constants.GRPC_MD_USER, utils.Quote(self.user))
-	md.Set(constants.GRPC_MD_ORG_ID, utils.NormalizedOrgId(self.org))
-	return metadata.NewOutgoingContext(ctx, md)
-}
-
-func (self userConn) Invoke(ctx context.Context, method string,
-	args, reply any, opts ...grpc.CallOption) error {
-	return self.conn.Invoke(self.withUser(ctx), method, args, reply, opts...)
-}
-
-func (self userConn) NewStream(ctx context.Context, desc *grpc.StreamDesc,
-	method string, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-	return self.conn.NewStream(self.withUser(ctx), desc, method, opts...)
-}
-
-// AsUser is an API client whose every call runs as user, in org ("" or
-// "root" for the root org). gateway must be a connection made with the
-// gateway's identity (GRPC_GW): the API server takes the user and org
-// from the call only from the gateway.
-func AsUser(gateway grpc.ClientConnInterface, user, org string) api_proto.APIClient {
-	return api_proto.NewAPIClient(userConn{conn: gateway, user: user, org: org})
-}
-
 // Identify says which Velociraptor user made a request, and whether
 // that user may use the MCP service in org. A refusal comes with the
 // HTTP status to send and a reason the caller may see.
@@ -170,8 +128,8 @@ type FrontendOptions struct {
 	// Works out the user of each request.
 	Identify Identify
 
-	// The gateway connection that calls run through.
-	Gateway grpc.ClientConnInterface
+	// Runs each user's VQL, in an org: LocalBackend in the frontend.
+	Backend func(user, org string) Backend
 
 	// Idle sessions are closed after this long.
 	SessionTimeout time.Duration
@@ -205,13 +163,12 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 		if !ok {
 			server_opts := opts.Server
 			server_opts.Logger = logger.With("api_user", user, "org", org)
-			api := AsUser(opts.Gateway, user, org)
+			backend := opts.Backend(user, org)
 			h = sdk.NewStreamableHTTPHandler(
 				// Called for each new session: a fresh server, so
 				// the query tier's check of the user starts over.
 				func(*http.Request) *sdk.Server {
-					return newServer(func() api_proto.APIClient { return api },
-						server_opts)
+					return newServer(backend, nil, server_opts)
 				},
 				&sdk.StreamableHTTPOptions{
 					SessionTimeout: opts.SessionTimeout,
@@ -257,7 +214,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 		if r.Method == http.MethodPost && r.Header.Get("Mcp-Session-Id") == "" &&
 			opts.Server.Tiers[TierQuery] {
 			check_ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-			_, err := CheckQueryUserFor(check_ctx, AsUser(opts.Gateway, user, org),
+			_, err := CheckQueryUserFor(check_ctx, opts.Backend(user, org),
 				opts.Server.AllowQueryWithCollect, ConfigSettings)
 			cancel()
 			if err != nil {

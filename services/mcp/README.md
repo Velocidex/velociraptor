@@ -125,15 +125,11 @@ to the user later is seen then.
 `--allow_query_with_collect` allows both anyway; `velociraptor mcp` then
 prints a warning on every start and records it in the `--log` file.
 
-`get_hunt_results` returns a hunt's first 100 rows from all clients,
-which is all the API gives. For more, page through `get_hunt_flows`
-and read each client's rows with `get_results`; with the query tier
-enabled, the model is pointed at `run_vql` and `hunt_results()`
-instead.
-
-`find_clients`, `list_collections` and `list_hunts` page with
-`start_row`: each reply gives the total and, while there is more,
-`next_start_row`.
+`find_clients`, `list_collections`, `list_hunts`, `get_results`,
+`get_hunt_flows` and `get_hunt_results` page with `start_row`. While
+there is more, a reply gives `next_start_row`; the total comes on the
+last page, since most of the VQL plugins behind these tools don't
+count ahead.
 
 Collections and hunts a model starts are limited by `--collect_max_rows`,
 `--collect_max_upload`, `--collect_timeout` and `--collect_cpu_limit`.
@@ -145,11 +141,15 @@ model's context.
 ### 1. Create an API user
 
 Give each person (or automated agent) their own API user, with only
-the permissions it needs. On the server:
+the permissions it needs. `velociraptor mcp` runs every tool as VQL
+through the API's query endpoint, as pyvelociraptor does, so the user
+needs the `api` role (`any_query` and `read_results`). Each VQL plugin
+and function still checks its own permission, so without the grants
+below the user can read but not collect. On the server:
 
 ```bash
 velociraptor --config server.config.yaml config api_client \
-    --name mcp-alice --role reader mcp-alice.api.yaml
+    --name mcp-alice --role api mcp-alice.api.yaml
 
 # Only to allow collections and paused hunts:
 velociraptor --config server.config.yaml acl grant mcp-alice \
@@ -159,17 +159,21 @@ velociraptor --config server.config.yaml acl grant mcp-alice \
 velociraptor --config server.config.yaml acl grant mcp-alice \
     '{"start_hunt": true}' --merge
 
-# For the query tier, a separate API user with the api role:
+# For the query tier, when the user above has grants: a separate API
+# user with only the api role:
 velociraptor --config server.config.yaml config api_client \
     --name mcp-alice-query --role api mcp-alice-query.api.yaml
 ```
 
-`acl show mcp-alice` should list `read_results`, plus `collect_client`
-for the collect and hunt tiers and `start_hunt` to start hunts, and
-nothing else. The query tier's user should list only `read_results`
-and `any_query`, the `api` role. Do not use the `investigator`
-or `administrator` roles: they allow far more, such as running
-arbitrary VQL and changing server settings.
+`acl show mcp-alice` should list `any_query` and `read_results`, plus
+`collect_client` for the collect and hunt tiers and `start_hunt` to
+start hunts, and nothing else. The query tier's user should list only
+`any_query` and `read_results`, the `api` role. Do not use the
+`investigator` or `administrator` roles: they allow far more.
+`investigator` can start hunts, label clients and edit notebooks;
+`administrator` can also change artifacts and server settings. A user
+without `any_query`, such as one with only the `reader` role, gets
+an error from every tool.
 
 The `.api.yaml` file holds a private key. Treat it like a password:
 mode 0600, never in git, chat or shared drives.
@@ -190,9 +194,9 @@ answer its own confirmations.
 
 | Setup | API users | MCP entries |
 |---|---|---|
-| One person, watching each call | one with `reader` plus the grants above; a second with `api` for the query tier | one per API user |
+| One person, watching each call | one with `api` plus the grants above; a second with only `api` for the query tier | one per API user |
 | The same, with subagents to keep large results out of the conversation | the same | the same, shared |
-| Agents with different trust, or nobody watching each call | one per role, for example `reader` for triage, `api` for analysis, `reader` plus `collect_client` for a responder | one per API user; give each subagent only its own entries |
+| Agents with different trust, or nobody watching each call | one per role, for example `api` for triage and analysis, `api` plus `collect_client` for a responder | one per API user; give each subagent only its own entries |
 
 Tiers are fixed by `--enable` in the client's config, never by a tool
 argument, so an agent can't choose its own. When agents share an API
@@ -355,11 +359,12 @@ separate `velociraptor mcp` process. Agents connect with a client
 certificate from the Velociraptor CA, the same kind the gRPC API
 uses, and each certificate names a Velociraptor user:
 
-* **Calls run as the agent's own user.** Every tool call is made
-  through the server's gateway as the user the certificate names, so
-  the server applies that user's permissions and writes its audit
-  records under that user's name. There is no API key file outside
-  the server.
+* **Calls run as the agent's own user.** Every tool call runs as VQL
+  in the server as the user the certificate names, so each VQL plugin
+  and function checks that user's permissions and writes its audit
+  records under that user's name, as in a notebook. `run_vql` also
+  needs `any_query`, as the API's query endpoint does. There is no API
+  key file outside the server.
 * **The user needs the `mcp` permission** in the org it calls. No
   built-in role includes it, `administrator` included: grant it on
   purpose. It is checked on every request, so taking it away cuts off
@@ -394,8 +399,7 @@ by that name. `GUI.allowed_cidr`, if set, applies to the service too,
 by the connection's own address; a forwarded-for header is never
 trusted, since no proxy can sit in front of mutual TLS. The server's
 log shows `Launched MCP service on https://...`. With several
-frontends, only the master serves MCP: tool calls go to the gRPC API,
-which runs there.
+frontends, only the master serves MCP.
 
 ### 2. Issue a certificate to each agent
 

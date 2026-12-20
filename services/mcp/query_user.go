@@ -25,11 +25,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Velocidex/ordereddict"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
-	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	vjson "www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/utils"
 )
 
@@ -38,9 +38,9 @@ import (
 // tier that collects, but it can't see the API user's permissions:
 // two processes can share one API user, and a query-only process can
 // use a user that can collect. So the query tier also asks the server
-// what its user may do: GetUserUITraits, which the GUI calls for every
-// user, gives the caller's own permissions with its roles applied, and
-// GetUserRoles gives them in each other org the user belongs to.
+// what its user may do: user() gives the caller's own permissions with
+// its roles applied, in its org and, asked there, in each other org
+// orgs() lists, which are those it can read results in.
 //
 // The rule is the built-in api role: any_query and read_results, and
 // nothing else. VQL can reach almost every permission, directly or not:
@@ -58,18 +58,23 @@ var queryUserAllowed = map[string]bool{
 	"any_query": true, "read_results": true, "mcp": true}
 
 // beyondAPIRole names every permission p grants that the api role
-// does not, in the order ApiClientACL declares them. It goes through
-// the message's fields, so it also sees ones added after this was
-// written. Roles are left out: the server has already applied them to
-// the other fields.
+// does not, in the order ApiClientACL declares them.
 func beyondAPIRole(p *acl_proto.ApiClientACL) []string {
+	return policyBeyondAPIRole(vjson.ConvertProtoToOrderedDict(p))
+}
+
+// policyBeyondAPIRole names every permission a policy, as user()
+// gives it, grants that the api role does not, in the order the policy
+// lists them. It goes by the policy's own keys, not the fields this
+// build of ApiClientACL knows, so it also sees a permission added to
+// a newer server. Roles are left out: the server has already applied
+// them to the rest.
+func policyBeyondAPIRole(policy *ordereddict.Dict) []string {
 	extra := []string{}
-	m := p.ProtoReflect()
-	fields := m.Descriptor().Fields()
-	for i := 0; i < fields.Len(); i++ {
-		f := fields.Get(i)
-		name := string(f.Name())
-		if name == "roles" || queryUserAllowed[name] || !m.Has(f) {
+	for _, name := range policy.Keys() {
+		value, _ := policy.Get(name)
+		name = strings.ToLower(name)
+		if name == "roles" || queryUserAllowed[name] || !granted(value) {
 			continue
 		}
 		extra = append(extra, name)
@@ -77,74 +82,87 @@ func beyondAPIRole(p *acl_proto.ApiClientACL) []string {
 	return extra
 }
 
-// namesBeyondAPIRole is beyondAPIRole for a list of permission names,
-// as GetUserRoles gives them (acls.DescribePermissions), in lower case.
-func namesBeyondAPIRole(names []string) []string {
-	extra := []string{}
-	for _, name := range names {
-		name = strings.ToLower(name)
-		if !queryUserAllowed[name] {
-			extra = append(extra, name)
-		}
+// granted is true for the value of a permission that grants it: true, or
+// a non-empty list or string.
+func granted(value any) bool {
+	switch t := value.(type) {
+	case nil:
+		return false
+	case bool:
+		return t
+	case string:
+		return t != ""
+	case []any:
+		return len(t) > 0
+	case []string:
+		return len(t) > 0
 	}
-	return extra
+	return true
 }
 
 // errNoPermissions is the server answering without the user's
 // permissions: it drops the error when it can't work them out
-// (api.GetUserUITraits). The check can't pass on that.
+// (vql/server/users). The check can't pass on that.
 var errNoPermissions = errors.New("the server did not say what this API user may do, " +
 	"so run_vql can't check that it has only the api role")
 
 // askQueryUser asks the server what the API user may do, in its own
-// org and in every other org it belongs to: query(org_id=...) moves a
-// query to any org where the user can read results, and there the
-// user's permissions in that org apply. It returns what is wrong with
-// running the query tier as this user, or "" if nothing is. An org
-// that won't say (PermissionDenied) is one the user can't move a query
-// to either, so it is left out; any other failure is an error.
-func askQueryUser(ctx context.Context, api api_proto.APIClient, names Settings) (string, error) {
-	user, err := api.GetUserUITraits(ctx, &emptypb.Empty{})
+// org and in every other org it can read results in: query(org_id=...)
+// moves a query to any such org, and there the user's permissions in
+// that org apply. It returns what is wrong with running the query
+// tier as this user, or "" if nothing is. An org that won't say (a
+// refusal) or is gone is left out; any other failure is an error.
+func askQueryUser(ctx context.Context, backend Backend, names Settings) (string, error) {
+	result, err := backend("").Function(ctx, "whoami", args())
 	if err != nil {
 		return "", err
 	}
-	p := user.GetInterfaceTraits().GetPermissions()
-	if p == nil {
-		return "", errNoPermissions
+	username, _ := result.(string)
+	if username == "" {
+		return "", fmt.Errorf("whoami() did not name the API user")
+	}
+
+	current, p, err := userPolicy(ctx, backend(""), username)
+	if err != nil {
+		return "", err
 	}
 	found := []string{}
-	if extra := beyondAPIRole(p); len(extra) > 0 {
+	if extra := policyBeyondAPIRole(p); len(extra) > 0 {
 		found = append(found, strings.Join(extra, ", "))
+	}
+
+	rows, err := backend("").Plugin(ctx, "orgs", args(), 0)
+	if err != nil {
+		return "", err
 	}
 
 	// An org that can't be asked is an error, unless the user already
 	// has more than the api role somewhere: that is reason enough.
 	var ask_err error
-	current := user.GetInterfaceTraits().GetOrg()
-	for _, org := range user.GetOrgs() {
-		if utils.CompareOrgIds(org.GetId(), current) {
+	for _, row := range rows {
+		org_id, _ := row.GetString("OrgId")
+		org_name, _ := row.GetString("Name")
+		if org_id == "" || utils.CompareOrgIds(org_id, current) {
 			continue
 		}
-		roles, err := api.GetUserRoles(ctx, &api_proto.UserRequest{
-			Name: user.GetUsername(), Org: org.GetId()})
-		switch status.Code(err) {
-		case codes.OK:
-		case codes.PermissionDenied, codes.NotFound:
+		p, err := orgUserPolicy(ctx, backend(""), org_id, username)
+		switch {
+		case errors.Is(err, errCannotMoveThere), status.Code(err) == codes.NotFound:
+			// query() can't move there, or the org is gone.
 			continue
-		default:
+		case err != nil:
 			// Name the org, and keep the code: wrap tells an
 			// unreachable server from the server's own error by it.
 			if ask_err == nil {
 				ask_err = status.Errorf(status.Code(err),
 					"checking what API user %s may do in org %s (%s): %s",
-					user.GetUsername(), org.GetName(), org.GetId(),
-					status.Convert(err).Message())
+					username, org_name, org_id, status.Convert(err).Message())
 			}
 			continue
 		}
-		if extra := namesBeyondAPIRole(roles.GetEffectivePermissions()); len(extra) > 0 {
+		if extra := policyBeyondAPIRole(p); len(extra) > 0 {
 			found = append(found, fmt.Sprintf("%s in org %s (%s)",
-				strings.Join(extra, ", "), org.GetName(), org.GetId()))
+				strings.Join(extra, ", "), org_name, org_id))
 		}
 	}
 	if len(found) == 0 {
@@ -155,7 +173,72 @@ func askQueryUser(ctx context.Context, api api_proto.APIClient, names Settings) 
 		"use those too, for example to collect from clients or start hunts (collect_client(), "+
 		"hunt(), query(runas=...), query(org_id=...)) without the confirmations, OS check and "+
 		"limits of the collect, hunt and server tools",
-		names.EnableQuery, user.GetUsername(), strings.Join(found, "; ")), nil
+		names.EnableQuery, username, strings.Join(found, "; ")), nil
+}
+
+// userPolicy is a user's effective permissions, with its roles
+// applied, in the caller's org, and that org's ID.
+func userPolicy(ctx context.Context, caller VQLCaller, username string) (
+	string, *ordereddict.Dict, error) {
+	result, err := caller.Function(ctx, "user", args().Set("user", username))
+	if err != nil {
+		return "", nil, err
+	}
+	details, ok := result.(*ordereddict.Dict)
+	if !ok {
+		return "", nil, fmt.Errorf("user() returned %T", result)
+	}
+	org_id, _ := details.GetString("org_id")
+	value, _ := details.Get("effective_policy")
+	policy, ok := value.(*ordereddict.Dict)
+	if !ok {
+		return "", nil, errNoPermissions
+	}
+	return org_id, policy, nil
+}
+
+// orgUserQuery asks for the user's permissions in another org the way
+// a model's query would get there: query(org_id=...) from the
+// connection's own org, which needs only READ_RESULTS in that org.
+// Asking the other org directly would need ANY_QUERY there too, and a
+// refusal of that would hide an org the model can still reach.
+const orgUserQuery = "SELECT Result FROM query(org_id=OrgId, env=dict(Name=Name), " +
+	"query={SELECT user(user=Name) AS Result FROM scope()})"
+
+// errCannotMoveThere is query() refusing to move into the org.
+var errCannotMoveThere = errors.New("query() can't move into this org")
+
+// orgUserPolicy is the user's effective permissions in another org.
+func orgUserPolicy(ctx context.Context, caller VQLCaller, org_id, username string) (
+	*ordereddict.Dict, error) {
+	rows, logs, err := caller.Query(ctx, orgUserQuery, ordereddict.NewDict().
+		Set("OrgId", org_id).Set("Name", username), QueryLimits{MaxRows: 1})
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		for _, line := range logs {
+			// query()'s own refusal (vql/tools/query.go).
+			if strings.Contains(line, "does not have access to org") {
+				return nil, errCannotMoveThere
+			}
+		}
+		if len(logs) > 0 {
+			return nil, errors.New(logs[0])
+		}
+		return nil, errors.New("query() gave no answer")
+	}
+	value, _ := rows[0].Get("Result")
+	details, ok := value.(*ordereddict.Dict)
+	if !ok {
+		return nil, errNoPermissions
+	}
+	value, _ = details.Get("effective_policy")
+	policy, ok := value.(*ordereddict.Dict)
+	if !ok {
+		return nil, errNoPermissions
+	}
+	return policy, nil
 }
 
 // queryUserAdvice is what to do about a query user with more than the
@@ -172,16 +255,16 @@ func queryUserAdvice(names Settings) string {
 // and run_vql asks before its first query. If the server answers but
 // the check fails, it warns: run_vql will refuse until the check
 // passes, and the operator should know why before then.
-func CheckQueryUser(ctx context.Context, api api_proto.APIClient, allow bool) (
+func CheckQueryUser(ctx context.Context, backend Backend, allow bool) (
 	warning string, err error) {
-	return CheckQueryUserFor(ctx, api, allow, CLISettings)
+	return CheckQueryUserFor(ctx, backend, allow, CLISettings)
 }
 
 // CheckQueryUserFor is CheckQueryUser, naming the settings as names
 // does.
-func CheckQueryUserFor(ctx context.Context, api api_proto.APIClient, allow bool,
+func CheckQueryUserFor(ctx context.Context, backend Backend, allow bool,
 	names Settings) (warning string, err error) {
-	problem, err := askQueryUser(ctx, api, names)
+	problem, err := askQueryUser(ctx, backend, names)
 	switch {
 	case err != nil && (allow || ctx.Err() != nil || isTransportError(err)):
 		return "", nil
@@ -214,7 +297,7 @@ func (self *Server) checkQueryUser(ctx context.Context) error {
 		return self.query_user.err
 	}
 	names := self.opts.Settings
-	problem, err := askQueryUser(ctx, self.api(), names)
+	problem, err := askQueryUser(ctx, self.backend, names)
 	if errors.Is(err, errNoPermissions) {
 		return fmt.Errorf("run_vql is refused: %w%s", err, queryUserAdvice(names))
 	}

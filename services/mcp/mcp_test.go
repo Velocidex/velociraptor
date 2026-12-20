@@ -81,6 +81,13 @@ func (self *fakeAPI) GetUserRoles(ctx context.Context, in *api_proto.UserRequest
 func (self *fakeAPI) GetUserUITraits(ctx context.Context, in *emptypb.Empty,
 	opts ...grpc.CallOption) (*api_proto.ApiUser, error) {
 	self.traitsCalls++
+	return self.peekTraits()
+}
+
+// peekTraits is GetUserUITraits without counting it as a new ask: the
+// fake backend answers whoami() from GetUserUITraits, and orgs() and
+// user() in the same check from this.
+func (self *fakeAPI) peekTraits() (*api_proto.ApiUser, error) {
 	if self.down {
 		return nil, downErr
 	}
@@ -235,8 +242,8 @@ func newFake() *fakeAPI {
 
 func newTestServer(api *fakeAPI) *Server {
 	return &Server{
-		get_api: func() api_proto.APIClient { return api },
-		opts:    Options{}.withDefaults(),
+		backend: fakeBackendFor(api), ping: fakePing(api),
+		opts: Options{}.withDefaults(),
 	}
 }
 
@@ -368,13 +375,13 @@ func TestRunningWithoutInflightTracking(t *testing.T) {
 	assert.Contains(t, res.Note, "The collection is still running")
 	assert.NotContains(t, res.Note, "queued")
 
-	// The list_collections fallback rows carry Last Active and Rows.
+	// list_collections tells them apart the same way.
 	flowsTable = &api_proto.GetTableResponse{
-		Columns:   []string{"FlowId", "State", "Last Active", "Rows"},
-		TotalRows: 2,
+		Columns: []string{"FlowId", "State", "_Flow"},
 		Rows: []*api_proto.Row{
-			{Json: `["F.5","RUNNING",1796852189000000,42]`},
-			{Json: `["F.6","RUNNING",0,0]`},
+			{Json: `["F.5","RUNNING",{"session_id":"F.5","state":"RUNNING",` +
+				`"active_time":1796852189000000,"total_collected_rows":42}]`},
+			{Json: `["F.6","RUNNING",{"session_id":"F.6","state":"RUNNING"}]`},
 		},
 	}
 	list, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac})
@@ -429,7 +436,7 @@ func TestCancelRunning(t *testing.T) {
 func TestCancelUnknownFlow(t *testing.T) {
 	s := newTestServer(newFake())
 	_, err := s.cancelCollection(context.Background(), CollectionIn{ClientID: mac, FlowID: "F.NOPE"})
-	require.ErrorContains(t, err, "not found")
+	require.ErrorContains(t, err, "no collection F.NOPE")
 }
 
 // ------------------------------------------------------------ Results
@@ -696,33 +703,6 @@ func TestListCollectionsSaysQueued(t *testing.T) {
 	assert.Equal(t, "finished", out.Collections[2].State)
 	assert.Contains(t, out.Note, "2 collections are queued")
 	assert.Contains(t, out.Note, "last seen 42 minutes ago")
-
-	// The fallback without _Flow names it the same way.
-	flowsTable = &api_proto.GetTableResponse{
-		Columns:   []string{"FlowId", "State"},
-		TotalRows: 1,
-		Rows:      []*api_proto.Row{{Json: `["F.4","RUNNING"]`}},
-	}
-	out, err = s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
-	require.NoError(t, err)
-	assert.Equal(t, "queued", out.Collections[0].State)
-	assert.Contains(t, out.Note, "1 collection is queued")
-}
-
-func TestListCollectionsFallbackWithoutFlow(t *testing.T) {
-	flowsTable = &api_proto.GetTableResponse{
-		Columns:   []string{"FlowId", "State", "Creator", "Created"},
-		TotalRows: 1,
-		Rows:      []*api_proto.Row{{Json: `["F.2","IN_PROGRESS","admin",1796852189439239]`}},
-	}
-	s := newTestServer(newFake())
-	out, err := s.listCollections(context.Background(), ListCollectionsIn{ClientID: mac})
-	require.NoError(t, err)
-	c := out.Collections[0]
-	if c.FlowID != "F.2" || c.State != "running" || c.Creator != "admin" ||
-		!strings.HasPrefix(c.Created, "2026-12-09T") {
-		t.Fatalf("got %+v", c)
-	}
 }
 
 func TestEveryListStaysUnderTheCap(t *testing.T) {
@@ -766,7 +746,7 @@ func TestFindClientsPages(t *testing.T) {
 
 	out, err := s.findClients(ctx, FindClientsIn{Limit: 5})
 	require.NoError(t, err)
-	assert.Equal(t, uint64(100), out.Total)
+	assert.Nil(t, out.Total, "known on the last page")
 	require.Len(t, out.Clients, 5)
 	assert.Equal(t, uint64(5), out.NextStartRow)
 
@@ -779,6 +759,7 @@ func TestFindClientsPages(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, out.Clients, 10)
 	assert.Zero(t, out.NextStartRow)
+	assert.Equal(t, known(100), out.Total)
 	assert.Empty(t, out.Note)
 
 	out, err = s.findClients(ctx, FindClientsIn{StartRow: 150})
@@ -802,7 +783,7 @@ func (self extraClientAPI) ListClients(ctx context.Context, in *api_proto.Search
 
 func TestFindClientsKeepsToTheLimit(t *testing.T) {
 	api := extraClientAPI{newFake()}
-	s := &Server{get_api: func() api_proto.APIClient { return api }, opts: Options{}.withDefaults()}
+	s := &Server{backend: fakeBackendFor(api), ping: fakePing(api), opts: Options{}.withDefaults()}
 	out, err := s.findClients(context.Background(), FindClientsIn{Limit: 5})
 	require.NoError(t, err)
 	assert.Len(t, out.Clients, 5)
@@ -810,40 +791,30 @@ func TestFindClientsKeepsToTheLimit(t *testing.T) {
 }
 
 func TestListCollectionsPages(t *testing.T) {
-	page := func(start, n int) *api_proto.GetTableResponse {
-		resp := &api_proto.GetTableResponse{Columns: []string{"FlowId", "State", "_Flow"}, TotalRows: 30}
-		for i := start; i < start+n; i++ {
-			resp.Rows = append(resp.Rows, flowRow(fmt.Sprintf("F.%d", i), "FINISHED", ""))
-		}
-		return resp
+	flowsTable = &api_proto.GetTableResponse{Columns: []string{"FlowId", "State", "_Flow"}}
+	for i := 0; i < 30; i++ {
+		flowsTable.Rows = append(flowsTable.Rows, flowRow(fmt.Sprintf("F.%d", i), "FINISHED", ""))
 	}
 	s := newTestServer(newFake())
 	ctx := context.Background()
 
-	flowsTable = page(0, 20)
 	out, err := s.listCollections(ctx, ListCollectionsIn{ClientID: mac})
 	require.NoError(t, err)
-	assert.Equal(t, int64(30), out.Total)
+	assert.Nil(t, out.Total, "known on the last page")
 	assert.Len(t, out.Collections, 20)
 	assert.Equal(t, uint64(20), out.NextStartRow)
 
-	flowsTable = page(20, 10)
 	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 20})
 	require.NoError(t, err)
 	assert.Len(t, out.Collections, 10)
+	assert.Equal(t, "F.20", out.Collections[0].FlowID)
 	assert.Zero(t, out.NextStartRow)
+	assert.Equal(t, known(30), out.Total)
 
-	flowsTable = page(0, 0)
 	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 40})
 	require.NoError(t, err)
 	assert.Empty(t, out.Collections)
-	assert.Contains(t, out.Note, "start_row 40 is past the last collection: there are 30")
-
-	// The real server reports no total past the end.
-	flowsTable = &api_proto.GetTableResponse{}
-	out, err = s.listCollections(ctx, ListCollectionsIn{ClientID: mac, StartRow: 500})
-	require.NoError(t, err)
-	assert.Equal(t, "start_row 500 is past the last collection.", out.Note)
+	assert.Equal(t, "start_row 40 is past the last collection.", out.Note)
 }
 
 func TestGetArtifactClipsHugeFields(t *testing.T) {
@@ -904,7 +875,7 @@ func connectWith(t *testing.T, api *fakeAPI, opts Options,
 	client_opts *sdk.ClientOptions) *sdk.ClientSession {
 	t.Helper()
 	ctx := context.Background()
-	server := newServer(func() api_proto.APIClient { return api }, opts)
+	server := newServer(fakeBackendFor(api), fakePing(api), opts)
 	server_transport, client_transport := sdk.NewInMemoryTransports()
 	_, err := server.Connect(ctx, server_transport, nil)
 	require.NoError(t, err)
@@ -1255,51 +1226,6 @@ func TestListArtifactsSaysWhenMoreMatch(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out.Note, "of more than 100 artifacts")
 	assert.Contains(t, out.Note, "narrow the search")
-}
-
-// A result set with no index can't be paged and has no known size.
-// A result set with no index has no known size, but still pages: the
-// API returns up to 100 rows from start_row (api/tables.GetTable).
-func TestResultsWithoutAnIndex(t *testing.T) {
-	api := newFake()
-	s := newTestServer(api)
-	ctx := context.Background()
-	in := ResultsIn{ClientID: mac, FlowID: "F.DONE", Artifact: "Generic.Client.Info/BasicInformation"}
-
-	// A short page is the end.
-	api.table = table(-1, 3, 10, "Name")
-	out, err := s.getResults(ctx, in)
-	require.NoError(t, err)
-	assert.Len(t, out.Rows, 3)
-	assert.Zero(t, out.NextStartRow)
-	assert.Contains(t, out.Note, "no index")
-	assert.Contains(t, out.Note, "3 rows from row 0")
-	assert.NotContains(t, out.Note, "continue")
-
-	// A full page may not be.
-	api.table = table(-1, noIndexRows, 10, "Name")
-	in.StartRow = 200
-	out, err = s.getResults(ctx, in)
-	require.NoError(t, err)
-	assert.Len(t, out.Rows, noIndexRows)
-	assert.Equal(t, uint64(300), out.NextStartRow)
-	assert.Contains(t, out.Note, "100 rows from row 200")
-	assert.Contains(t, out.Note, "continue from next_start_row")
-
-	// A page cut to fit goes on after the rows shown.
-	api.table = table(-1, noIndexRows, 2000, "Name")
-	out, err = s.getResults(ctx, in)
-	require.NoError(t, err)
-	assert.Less(t, len(out.Rows), noIndexRows)
-	assert.Equal(t, uint64(200+len(out.Rows)), out.NextStartRow)
-	assert.Contains(t, out.Note, "Page cut to")
-
-	// Past the end.
-	api.table = table(-1, 0, 10, "Name")
-	out, err = s.getResults(ctx, in)
-	require.NoError(t, err)
-	assert.Zero(t, out.NextStartRow)
-	assert.Contains(t, out.Note, "start_row 200 is past its end")
 }
 
 // Rows from a collection that is still running are the rows so far.

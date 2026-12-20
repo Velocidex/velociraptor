@@ -1,0 +1,449 @@
+/*
+Velociraptor - Dig Deeper
+Copyright (C) 2019-2025 Rapid7 Inc.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+package mcp
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Velocidex/ordereddict"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
+	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
+	"www.velocidex.com/golang/velociraptor/file_store"
+	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
+	"www.velocidex.com/golang/velociraptor/paths/artifact_modes"
+	"www.velocidex.com/golang/velociraptor/paths/artifacts"
+	artifact_paths "www.velocidex.com/golang/velociraptor/paths/artifacts"
+	"www.velocidex.com/golang/velociraptor/result_sets"
+	_ "www.velocidex.com/golang/velociraptor/result_sets/simple"
+	_ "www.velocidex.com/golang/velociraptor/result_sets/timed"
+	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
+	_ "www.velocidex.com/golang/velociraptor/services/lsp"
+	"www.velocidex.com/golang/velociraptor/utils"
+	_ "www.velocidex.com/golang/velociraptor/vql_plugins"
+)
+
+// LocalToolsTest runs the tools against a real server through the
+// in-process backend: the VQL they send must be what the plugins and
+// functions take, and what comes back must read as the tools expect.
+type LocalToolsTest struct {
+	test_utils.TestSuite
+}
+
+func (self *LocalToolsTest) SetupTest() {
+	self.ConfigObj = self.LoadConfig()
+	self.ConfigObj.Services.HuntDispatcher = true
+	self.ConfigObj.Services.HuntManager = true
+	self.ConfigObj.Services.IndexServer = true
+	self.ConfigObj.Services.Label = true
+	self.ConfigObj.Services.ClientInfo = true
+	self.LoadArtifactsIntoConfig([]string{`
+name: Test.Client.Pslist
+description: Lists processes on the client.
+type: CLIENT
+parameters:
+- name: ProcessRegex
+  default: .
+sources:
+- query: SELECT * FROM scope()
+`, `
+name: Windows.Test.Only
+description: A Windows artifact.
+type: CLIENT
+sources:
+- query: SELECT * FROM scope()
+`, `
+name: Server.Audit.Logs
+type: SERVER_EVENT
+`})
+	self.TestSuite.SetupTest()
+
+	for user, role := range map[string]string{
+		"admin": "administrator", "reader": "reader", "api_user": "api"} {
+		require.NoError(self.T(), services.GrantRoles(self.ConfigObj, user, []string{role}))
+	}
+
+	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
+	require.NoError(self.T(), err)
+	for id, host := range map[string]string{"C.1": "alpha", "C.2": "beta", "C.3": "gamma"} {
+		require.NoError(self.T(), client_info_manager.Set(self.Ctx, &services.ClientInfo{
+			ClientInfo: &actions_proto.ClientInfo{
+				ClientId: id, Hostname: host, System: "linux",
+				Ping: uint64(utils.GetTime().Now().UnixNano() / 1000),
+			}}))
+	}
+	indexer, err := services.GetIndexer(self.ConfigObj)
+	require.NoError(self.T(), err)
+	require.NoError(self.T(), indexer.RebuildIndex(self.Ctx, self.ConfigObj))
+}
+
+func (self *LocalToolsTest) server(user string) *Server {
+	return &Server{
+		backend: LocalBackend(user, "root"),
+		opts: Options{
+			StartHuntWithoutConfirmation: true,
+		}.withDefaults(),
+	}
+}
+
+// writeRows gives a collection a result set of n rows.
+func (self *LocalToolsTest) writeRows(client_id, flow_id, artifact string, n int) {
+	path_manager := artifact_paths.NewArtifactPathManagerWithMode(self.ConfigObj,
+		client_id, flow_id, artifact, artifact_modes.MODE_CLIENT)
+	writer, err := result_sets.NewResultSetWriter(file_store.GetFileStore(self.ConfigObj),
+		path_manager.Path(), nil, utils.SyncCompleter, result_sets.TruncateMode)
+	require.NoError(self.T(), err)
+	for i := 0; i < n; i++ {
+		writer.Write(ordereddict.NewDict().Set("Row", i).Set("Name", "proc"))
+	}
+	writer.Close()
+}
+
+func (self *LocalToolsTest) TestReadTools() {
+	t := self.T()
+	ctx := self.Ctx
+	s := self.server("admin")
+
+	found, err := s.findClients(ctx, FindClientsIn{Limit: 2})
+	require.NoError(t, err)
+	assert.Len(t, found.Clients, 2)
+	assert.Equal(t, uint64(2), found.NextStartRow)
+	assert.Nil(t, found.Total)
+
+	found, err = s.findClients(ctx, FindClientsIn{Limit: 2, StartRow: 2})
+	require.NoError(t, err)
+	assert.Len(t, found.Clients, 1)
+	assert.Equal(t, uint64(0), found.NextStartRow)
+	require.NotNil(t, found.Total)
+	assert.Equal(t, int64(3), *found.Total)
+
+	found, err = s.findClients(ctx, FindClientsIn{Query: "host:beta"})
+	require.NoError(t, err)
+	require.Len(t, found.Clients, 1)
+	assert.Equal(t, "C.2", found.Clients[0].ClientID)
+
+	client, err := s.getClient(ctx, ClientIn{ClientID: "C.1"})
+	require.NoError(t, err)
+	assert.Equal(t, "alpha", client.Hostname)
+	assert.Equal(t, "linux", client.OS)
+
+	_, err = s.getClient(ctx, ClientIn{ClientID: "C.404"})
+	assert.ErrorContains(t, err, "no client C.404")
+
+	artifacts, err := s.listArtifacts(ctx, ListArtifactsIn{Search: "Test.Client"})
+	require.NoError(t, err)
+	require.Len(t, artifacts.Artifacts, 1)
+	assert.Equal(t, "Test.Client.Pslist", artifacts.Artifacts[0].Name)
+	assert.Equal(t, "Lists processes on the client.", artifacts.Artifacts[0].Description)
+
+	artifact, err := s.getArtifact(ctx, ArtifactIn{Name: "Test.Client.Pslist"})
+	require.NoError(t, err)
+	require.Len(t, artifact.Parameters, 1)
+	assert.Equal(t, "ProcessRegex", artifact.Parameters[0].Name)
+
+	_, err = s.getArtifact(ctx, ArtifactIn{Name: "No.Such.Artifact"})
+	assert.ErrorContains(t, err, `no artifact named "No.Such.Artifact"`)
+}
+
+func (self *LocalToolsTest) TestCollectAndResults() {
+	t := self.T()
+	ctx := self.Ctx
+	s := self.server("admin")
+
+	collected, err := s.collectArtifact(ctx, CollectIn{ClientID: "C.1",
+		Artifact: "Test.Client.Pslist", Parameters: map[string]string{"ProcessRegex": "x"}})
+	require.NoError(t, err)
+	flow_id := collected.Collection.FlowID
+	require.NotEmpty(t, flow_id)
+	assert.Equal(t, "queued", collected.Collection.State)
+
+	// The request carries the parameters and the operator's limits.
+	f, err := s.fetchFlow(ctx, "C.1", flow_id)
+	require.NoError(t, err)
+	request := f.GetRequest()
+	assert.Equal(t, []string{"Test.Client.Pslist"}, request.GetArtifacts())
+	assert.Equal(t, "admin", request.GetCreator())
+	assert.Equal(t, s.opts.CollectMaxRows, request.GetMaxRows())
+	assert.Equal(t, s.opts.CollectMaxUploadBytes, request.GetMaxUploadBytes())
+	assert.Equal(t, s.opts.CollectTimeout, request.GetTimeout())
+	assert.Equal(t, s.opts.CollectCPULimit, request.GetCpuLimit())
+	env := request.GetSpecs()[0].GetParameters().GetEnv()
+	require.Len(t, env, 1)
+	assert.Equal(t, "ProcessRegex", env[0].Key)
+	assert.Equal(t, "x", env[0].Value)
+
+	// A value that looks like a timestamp stays the string it was:
+	// parse_json would make it a time, which the collector drops.
+	stamped, err := s.collectArtifact(ctx, CollectIn{ClientID: "C.3",
+		Artifact:   "Test.Client.Pslist",
+		Parameters: map[string]string{"ProcessRegex": "2024-06-01T00:00:00Z"}})
+	require.NoError(t, err)
+	f, err = s.fetchFlow(ctx, "C.3", stamped.Collection.FlowID)
+	require.NoError(t, err)
+	env = f.GetRequest().GetSpecs()[0].GetParameters().GetEnv()
+	require.Len(t, env, 1)
+	assert.Equal(t, "2024-06-01T00:00:00Z", env[0].Value)
+
+	// The OS check stops a Windows artifact on a Linux client.
+	_, err = s.collectArtifact(ctx, CollectIn{ClientID: "C.1", Artifact: "Windows.Test.Only"})
+	assert.ErrorContains(t, err, "is for windows but client C.1 runs linux")
+
+	listed, err := s.listCollections(ctx, ListCollectionsIn{ClientID: "C.1"})
+	require.NoError(t, err)
+	require.Len(t, listed.Collections, 1)
+	assert.Equal(t, flow_id, listed.Collections[0].FlowID)
+	require.NotNil(t, listed.Total)
+	assert.Equal(t, int64(1), *listed.Total)
+
+	self.writeRows("C.1", flow_id, "Test.Client.Pslist", 5)
+	results, err := s.getResults(ctx, ResultsIn{ClientID: "C.1", FlowID: flow_id,
+		Artifact: "Test.Client.Pslist", Rows: 2})
+	require.NoError(t, err)
+	assert.Len(t, results.Rows, 2)
+	assert.Equal(t, []string{"Row", "Name"}, results.Columns)
+	assert.Equal(t, uint64(2), results.NextStartRow)
+	assert.Nil(t, results.TotalRows)
+
+	results, err = s.getResults(ctx, ResultsIn{ClientID: "C.1", FlowID: flow_id,
+		Artifact: "Test.Client.Pslist", Rows: 2, StartRow: 4})
+	require.NoError(t, err)
+	require.Len(t, results.Rows, 1)
+	assert.EqualValues(t, 4, results.Rows[0]["Row"])
+	assert.Equal(t, uint64(0), results.NextStartRow)
+	require.NotNil(t, results.TotalRows)
+	assert.Equal(t, int64(5), *results.TotalRows)
+
+	// Rows stay readable after their artifact is deleted or renamed:
+	// they are read by path, not through the artifact's definition.
+	self.writeRows("C.1", flow_id, "Deleted.Artifact", 5)
+	results, err = s.getResults(ctx, ResultsIn{ClientID: "C.1", FlowID: flow_id,
+		Artifact: "Deleted.Artifact", Rows: 2, StartRow: 2})
+	require.NoError(t, err)
+	require.Len(t, results.Rows, 2)
+	assert.EqualValues(t, 2, results.Rows[0]["Row"])
+
+	cancelled, err := s.cancelCollection(ctx, CollectionIn{ClientID: "C.1", FlowID: flow_id})
+	require.NoError(t, err)
+	assert.Equal(t, "error", cancelled.State)
+}
+
+func (self *LocalToolsTest) TestHuntTools() {
+	t := self.T()
+	ctx := self.Ctx
+	s := self.server("admin")
+
+	hunt_dispatcher.SetHuntIdForTests("H.1")
+	created, err := s.createHunt(ctx, CreateHuntIn{
+		Artifacts:   []string{"Test.Client.Pslist"},
+		Description: "find processes",
+		Labels:      []string{"nobody_has_this"},
+		ClientLimit: 7,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(0), created.EstimatedClients)
+	assert.Equal(t, "H.1", created.Hunt.HuntID)
+
+	h, err := s.fetchHunt(ctx, "H.1")
+	require.NoError(t, err)
+	assert.Equal(t, uint64(7), h.GetClientLimit())
+	assert.Equal(t, []string{huntTag}, h.GetTags())
+	assert.Equal(t, []string{"nobody_has_this"}, h.GetCondition().GetLabels().GetLabel())
+	assert.Equal(t, "find processes", h.GetHuntDescription())
+	assert.Equal(t, s.opts.CollectMaxRows, h.GetStartRequest().GetMaxRows())
+
+	// The label matches no client; with no condition, all three match.
+	estimate, err := s.estimate(ctx, h.GetCondition())
+	require.NoError(t, err)
+	assert.Equal(t, uint64(0), estimate)
+	h.Condition = nil
+	estimate, err = s.estimate(ctx, h.GetCondition())
+	require.NoError(t, err)
+	assert.Equal(t, uint64(3), estimate)
+
+	listed, err := s.listHunts(ctx, ListHuntsIn{})
+	require.NoError(t, err)
+	require.Len(t, listed.Hunts, 1)
+	assert.Equal(t, int64(1), listed.Total)
+
+	started, err := s.startHunt(ctx, HuntIn{HuntID: "H.1"})
+	require.NoError(t, err)
+	assert.Equal(t, "running", started.State)
+
+	stopped, err := s.stopHunt(ctx, HuntIn{HuntID: "H.1"})
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", stopped.State)
+
+	flows, err := s.getHuntFlows(ctx, HuntFlowsIn{HuntID: "H.1"})
+	require.NoError(t, err)
+	assert.Contains(t, flows.Note, "No clients have run this hunt yet")
+
+	results, err := s.getHuntResults(ctx, HuntResultsIn{HuntID: "H.1",
+		Artifact: "Test.Client.Pslist"})
+	require.NoError(t, err)
+	assert.Contains(t, results.Note, "No rows yet")
+
+	_, err = s.fetchHunt(ctx, "H.404")
+	assert.ErrorContains(t, err, "no hunt H.404")
+}
+
+func (self *LocalToolsTest) TestVQLTools() {
+	t := self.T()
+	ctx := self.Ctx
+
+	valid, err := self.server("api_user").validateVQL(ctx, ValidateVQLIn{
+		Query: "SELECT * FROM no_such_plugin()"})
+	require.NoError(t, err)
+	assert.False(t, valid.Valid)
+
+	// The api role may run queries.
+	s := self.server("api_user")
+	out, err := s.runVQL(ctx, RunVQLIn{Query: "SELECT 1 AS A, Foo FROM scope()",
+		Env: map[string]string{"Foo": "bar"}})
+	require.NoError(t, err)
+	require.Len(t, out.Results.Rows, 1)
+	assert.Equal(t, "bar", out.Results.Rows[0]["Foo"])
+	// The query runs under the CPU limit its reply states, as on the
+	// API's Query endpoint.
+	assert.Contains(t, strings.Join(out.Logs, "\n"),
+		fmt.Sprintf("Will throttle query to %.0f percent", s.opts.CollectCPULimit))
+
+	// A refused call is reported apart.
+	out, err = s.runVQL(ctx, RunVQLIn{
+		Query: "SELECT collect_client(client_id='C.1', artifacts='Test.Client.Pslist') FROM scope()"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, out.Denied)
+
+	// Nor may a user without ANY_QUERY, as on the API's Query
+	// endpoint: the reader role has less than the api role, so the
+	// query user check passes, but the query is refused.
+	_, err = self.server("reader").runVQL(ctx, RunVQLIn{Query: "SELECT 1 FROM scope()"})
+	assert.ErrorContains(t, err, "requires permission ANY_QUERY to run queries")
+
+	// A refusal after more log lines than run_vql keeps is still
+	// reported.
+	noisy, err := self.server("api_user").runVQL(ctx, RunVQLIn{Query: `
+LET _ <= SELECT log(message="noise %v", args=_value, dedup=-1) FROM range(end=1100)
+SELECT collect_client(client_id="C.1", artifacts="Test.Client.Pslist") AS Flow FROM scope()`})
+	require.NoError(t, err)
+	require.Len(t, noisy.Denied, 1)
+	assert.Contains(t, noisy.Denied[0], "COLLECT_CLIENT")
+	assert.Contains(t, noisy.Logs[len(noisy.Logs)-1], "more log lines not shown")
+
+	// A user with more than the api role may not.
+	_, err = self.server("admin").runVQL(ctx, RunVQLIn{Query: "SELECT 1 FROM scope()"})
+	assert.ErrorContains(t, err, "has more than the api role")
+}
+
+// The user's own permissions apply: a reader can read but not collect.
+func (self *LocalToolsTest) TestPermissions() {
+	t := self.T()
+	s := self.server("reader")
+	_, err := s.getClient(self.Ctx, ClientIn{ClientID: "C.1"})
+	require.NoError(t, err)
+
+	_, err = s.collectArtifact(self.Ctx, CollectIn{ClientID: "C.1",
+		Artifact: "Test.Client.Pslist"})
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, ErrVQLDenied), err.Error())
+
+	_, err = s.createHunt(self.Ctx, CreateHuntIn{
+		Artifacts: []string{"Test.Client.Pslist"}, Description: "x"})
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, ErrVQLDenied), err.Error())
+}
+
+func TestLocalTools(t *testing.T) {
+	suite.Run(t, &LocalToolsTest{})
+}
+
+// Collections, cancels and hunt changes made through the tools leave
+// the same audit records as the GUI's, under the caller's name.
+func (self *LocalToolsTest) TestAuditRecords() {
+	t := self.T()
+	ctx := self.Ctx
+	s := self.server("admin")
+
+	journal, err := services.GetJournal(self.ConfigObj)
+	require.NoError(t, err)
+	events, cancel := journal.Watch(ctx, artifacts.AUDIT_LOGS, "test")
+	defer cancel()
+
+	collected, err := s.collectArtifact(ctx, CollectIn{ClientID: "C.2",
+		Artifact: "Test.Client.Pslist"})
+	require.NoError(t, err)
+	_, err = s.cancelCollection(ctx, CollectionIn{ClientID: "C.2",
+		FlowID: collected.Collection.FlowID})
+	require.NoError(t, err)
+	created, err := s.createHunt(ctx, CreateHuntIn{
+		Artifacts: []string{"Test.Client.Pslist"}, Description: "audit"})
+	require.NoError(t, err)
+	_, err = s.startHunt(ctx, HuntIn{HuntID: created.Hunt.HuntID})
+	require.NoError(t, err)
+
+	want := map[string]bool{"ScheduleFlow": true, "CancelFlow": true,
+		"CreateHunt": true, "ModifyHunt": true}
+	deadline := time.After(10 * time.Second)
+	for len(want) > 0 {
+		select {
+		case row := <-events:
+			operation, _ := row.GetString("operation")
+			principal, _ := row.GetString("principal")
+			if want[operation] {
+				assert.Equal(t, "admin", principal, operation)
+				delete(want, operation)
+			}
+		case <-deadline:
+			t.Fatalf("no audit record for %v", want)
+		}
+	}
+}
+
+// The query user check moves into each other org as query(org_id=...)
+// would, and finds what the user may do there.
+func (self *LocalToolsTest) TestQueryUserInAnotherOrg() {
+	t := self.T()
+	org_manager, err := services.GetOrgManager()
+	require.NoError(t, err)
+	_, err = org_manager.CreateNewOrg("SideOrg", "OSIDE", services.RandomNonce)
+	require.NoError(t, err)
+	side_config, err := org_manager.GetOrgConfig("OSIDE")
+	require.NoError(t, err)
+
+	// READ_RESULTS lets a query move there; COLLECT_CLIENT is more
+	// than the api role allows. No ANY_QUERY there.
+	require.NoError(t, services.SetPolicy(side_config, "api_user",
+		&acl_proto.ApiClientACL{ReadResults: true, CollectClient: true}))
+
+	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "collect_client in org SideOrg (OSIDE)")
+
+	// Without READ_RESULTS there, no query can move there.
+	require.NoError(t, services.SetPolicy(side_config, "api_user",
+		&acl_proto.ApiClientACL{CollectClient: true}))
+	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings)
+	assert.NoError(t, err)
+}

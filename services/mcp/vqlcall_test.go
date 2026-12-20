@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 
@@ -11,12 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/services"
-
 	_ "www.velocidex.com/golang/velociraptor/vql/parsers"
 	_ "www.velocidex.com/golang/velociraptor/vql/server"
 	_ "www.velocidex.com/golang/velociraptor/vql/server/clients"
@@ -31,7 +33,7 @@ type LocalVQLTest struct {
 
 func (self *LocalVQLTest) as(user string, policy *acl_proto.ApiClientACL) VQLCaller {
 	require.NoError(self.T(), services.SetPolicy(self.ConfigObj, user, policy))
-	return NewLocalVQL(self.ConfigObj, user)
+	return NewLocalVQL("root", user)
 }
 
 // A plugin's rows come back as dicts, run as the user.
@@ -104,7 +106,7 @@ func TestLocalVQL(t *testing.T) {
 
 // Only a name goes into the query text, so only names pass.
 func TestVQLNameChecked(t *testing.T) {
-	caller := NewLocalVQL(nil, "x")
+	caller := NewLocalVQL("root", "x")
 	for _, name := range []string{"", "Clients", "clients()", "clients(x=1) ", "info() --"} {
 		_, err := caller.Plugin(context.Background(), name, nil, 0)
 		assert.ErrorContains(t, err, "not a VQL plugin or function name", name)
@@ -156,7 +158,7 @@ func TestRelayRequest(t *testing.T) {
 	assert.Len(t, rows, 2)
 
 	assert.Equal(t, "O123", api.request.OrgId)
-	assert.Equal(t, "SELECT * FROM clients(`**`=parse_json(data=Args))",
+	assert.Equal(t, "SELECT * FROM clients(`**`=parse_yaml(filename=Args, accessor=\"data\"))",
 		api.request.Query[0].VQL)
 	require.Len(t, api.request.Env, 1)
 	assert.Equal(t, "Args", api.request.Env[0].Key)
@@ -170,7 +172,7 @@ func TestRelayFunction(t *testing.T) {
 	result, err := relayTo(api, "").Function(context.Background(), "collect_client",
 		ordereddict.NewDict().Set("client_id", "C.1"))
 	require.NoError(t, err)
-	assert.Equal(t, "SELECT collect_client(`**`=parse_json(data=Args)) AS Result FROM scope()",
+	assert.Equal(t, "SELECT collect_client(`**`=parse_yaml(filename=Args, accessor=\"data\")) AS Result FROM scope()",
 		api.request.Query[0].VQL)
 	flow, ok := result.(*ordereddict.Dict)
 	require.True(t, ok)
@@ -201,4 +203,34 @@ func TestRelayLogs(t *testing.T) {
 	rows, err := relayTo(worked, "").Plugin(context.Background(), "clients", nil, 0)
 	require.NoError(t, err)
 	assert.Len(t, rows, 1)
+}
+
+// The relay sends every tool through the Query endpoint, which
+// refuses a user without ANY_QUERY: the error says what to grant.
+func TestRelayErrorSaysToGrantTheAPIRole(t *testing.T) {
+	refused := status.Error(codes.PermissionDenied,
+		"Permission denied: User mcp-reader requires permission ANY_QUERY to run queries")
+	err := relayError(refused)
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+	assert.Contains(t, err.Error(), "requires permission ANY_QUERY")
+	assert.Contains(t, err.Error(), "which the api role grants")
+
+	// Other errors pass through as they are.
+	other := status.Error(codes.PermissionDenied, "No peer")
+	assert.Equal(t, other, relayError(other))
+	assert.NoError(t, relayError(nil))
+}
+
+// Past the cap, refusals, errors and timeouts are still kept, and the
+// rest are counted.
+func TestCallLogsKeepWhatMattersPastTheCap(t *testing.T) {
+	logs := &callLogs{name: "query", max: 3}
+	for i := 0; i < 5; i++ {
+		logs.add(fmt.Sprintf("noise %d", i))
+	}
+	denied := "collect_client: PermissionDenied: User x is not allowed to launch flows COLLECT_CLIENT."
+	logs.add(denied)
+	logs.add("Query timed out after 1s")
+	assert.Equal(t, []string{"noise 0", "noise 1", "noise 2", denied,
+		"Query timed out after 1s", "(2 more log lines not shown)"}, logs.all())
 }

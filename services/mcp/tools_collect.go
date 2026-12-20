@@ -26,9 +26,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Velocidex/ordereddict"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
-	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 )
@@ -118,16 +117,15 @@ func (self *Server) collectArtifact(ctx context.Context, in CollectIn) (
 		}
 	}
 
-	request := self.collectorArgs(in.Artifact, in.Parameters)
-	request.ClientId = in.ClientID
-	resp, err := self.api().CollectArtifact(ctx, request)
+	flow_id, err := self.collect(ctx, in.ClientID,
+		self.collectArgs(in.Artifact, in.Parameters))
 	if err != nil {
 		return CollectOut{}, err
 	}
 
 	// A new collection is queued until the client picks it up.
 	out := CollectOut{Limits: self.limits()}
-	out.Collection = self.follow(ctx, in.ClientID, resp.GetFlowId(),
+	out.Collection = self.follow(ctx, in.ClientID, flow_id,
 		in.Artifact, "queued", in.WaitSeconds)
 	switch state := out.Collection.State; state {
 	case "queued":
@@ -231,46 +229,60 @@ func (self *Server) checkClientArtifact(artifact *artifacts_proto.Artifact) erro
 		name, kind)
 }
 
-// collectorArgs is the request for one artifact with its parameters,
+// collectArgs is the request for one artifact with its parameters,
 // carrying the operator's limits.
-func (self *Server) collectorArgs(artifact string,
-	parameters map[string]string) *flows_proto.ArtifactCollectorArgs {
-	return self.collectorArgsFor([]string{artifact},
+func (self *Server) collectArgs(artifact string,
+	parameters map[string]string) *ordereddict.Dict {
+	return self.collectArgsFor([]string{artifact},
 		map[string]map[string]string{artifact: parameters})
 }
 
-// collectorArgsFor is the request for several artifacts, each with
-// its own parameters, carrying the operator's limits. Used for
-// collections and hunts.
-func (self *Server) collectorArgsFor(artifacts []string,
-	parameters map[string]map[string]string) *flows_proto.ArtifactCollectorArgs {
-	specs := []*flows_proto.ArtifactSpec{}
+// collectArgsFor is the request for several artifacts, each with its
+// own parameters, carrying the operator's limits: the arguments
+// collect_client() and hunt() share.
+func (self *Server) collectArgsFor(artifacts []string,
+	parameters map[string]map[string]string) *ordereddict.Dict {
+	spec := ordereddict.NewDict()
 	for _, artifact := range artifacts {
-		var env []*actions_proto.VQLEnv
 		names := make([]string, 0, len(parameters[artifact]))
 		for name := range parameters[artifact] {
 			names = append(names, name)
 		}
 		sort.Strings(names)
+		params := ordereddict.NewDict()
 		for _, name := range names {
-			env = append(env, &actions_proto.VQLEnv{
-				Key: name, Value: parameters[artifact][name]})
+			params.Set(name, parameters[artifact][name])
 		}
-		specs = append(specs, &flows_proto.ArtifactSpec{
-			Artifact:   artifact,
-			Parameters: &flows_proto.ArtifactParameters{Env: env},
-		})
+		spec.Set(artifact, params)
 	}
 
 	opts := self.opts
-	return &flows_proto.ArtifactCollectorArgs{
-		Artifacts:      artifacts,
-		Specs:          specs,
-		MaxRows:        opts.CollectMaxRows,
-		MaxUploadBytes: opts.CollectMaxUploadBytes,
-		Timeout:        opts.CollectTimeout,
-		CpuLimit:       opts.CollectCPULimit,
+	return args().
+		Set("artifacts", artifacts).
+		Set("spec", spec).
+		Set("max_rows", opts.CollectMaxRows).
+		Set("max_bytes", opts.CollectMaxUploadBytes).
+		Set("timeout", opts.CollectTimeout).
+		Set("cpu_limit", opts.CollectCPULimit)
+}
+
+// collect starts a collection with collect_client() and returns its
+// flow ID.
+func (self *Server) collect(ctx context.Context, client_id string,
+	request *ordereddict.Dict) (string, error) {
+	result, err := self.vql().Function(ctx, "collect_client",
+		request.Set("client_id", client_id))
+	if err != nil {
+		return "", err
 	}
+	resp := &flows_proto.ArtifactCollectorResponse{}
+	if err := decodeProto(result, resp); err != nil {
+		return "", fmt.Errorf("collect_client: %w", err)
+	}
+	if resp.GetFlowId() == "" {
+		return "", fmt.Errorf("collect_client returned no flow ID")
+	}
+	return resp.GetFlowId(), nil
 }
 
 // limits describes the operator's limits for the model.
@@ -295,9 +307,9 @@ func osPrefix(system string) string {
 
 func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 	CollectionOut, error) {
-	// CancelFlow on a finished collection marks it as an error, which
+	// cancel_flow() on a finished collection marks it as an error, which
 	// would rewrite a good result, so check the state first. A
-	// collection that finishes between this check and CancelFlow is
+	// collection that finishes between this check and the cancel is
 	// still marked as an error: the launcher doesn't check the state
 	// itself (launcher.CancelFlow), so only the server can close that
 	// gap.
@@ -310,10 +322,9 @@ func (self *Server) cancelCollection(ctx context.Context, in CollectionIn) (
 			"collection %s is already %s; there is nothing to cancel",
 			in.FlowID, state)
 	}
-	_, err = self.api().CancelFlow(ctx, &api_proto.ApiFlowRequest{
-		ClientId: in.ClientID,
-		FlowId:   in.FlowID,
-	})
+	_, err = self.vql().Function(ctx, "cancel_flow", args().
+		Set("client_id", in.ClientID).
+		Set("flow_id", in.FlowID))
 	if err != nil {
 		return CollectionOut{}, err
 	}

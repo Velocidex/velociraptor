@@ -23,8 +23,9 @@ package api
 // certificate issued by the Velociraptor CA (config api_client),
 // which names a Velociraptor user and is pinned to that user, as on
 // the gRPC API. That user needs the MCP permission. Tool calls then
-// run as that user through the gateway connection, so the user's own
-// permissions apply to everything an agent does.
+// run as VQL in this process as that user, checked by the same ACLs
+// as a notebook, so the user's own permissions apply to everything an
+// agent does.
 
 import (
 	"context"
@@ -45,7 +46,6 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/crypto"
-	"www.velocidex.com/golang/velociraptor/grpc_client"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	mcp_service "www.velocidex.com/golang/velociraptor/services/mcp"
@@ -111,14 +111,6 @@ func StartMCPService(
 		return err
 	}
 
-	// Calls run as each user through the gateway's identity, the way
-	// the GUI's do.
-	gateway, err := grpc_client.NewDirectConnectionClient().NewClientConn(
-		ctx, config_obj, grpc_client.GRPC_GW)
-	if err != nil {
-		return fmt.Errorf("MCP service: connecting to the API as the gateway: %w", err)
-	}
-
 	session_timeout := time.Hour
 	if cfg.SessionTimeout > 0 {
 		session_timeout = time.Duration(cfg.SessionTimeout) * time.Second
@@ -126,9 +118,11 @@ func StartMCPService(
 
 	handler := mcpIpFilter(config_obj, mcp_service.NewFrontendHandler(
 		mcp_service.FrontendOptions{
-			Server:         opts,
-			Identify:       mcpIdentify(config_obj, ca_pool),
-			Gateway:        gateway,
+			Server:   opts,
+			Identify: mcpIdentify(config_obj, ca_pool),
+			// Each user's VQL runs in this process, as that user,
+			// checked by the same ACLs as a notebook.
+			Backend:        mcp_service.LocalBackend,
 			SessionTimeout: session_timeout,
 			Logger: slog.New(slog.NewTextHandler(
 				&mcpLogWriter{logger: logger}, nil)).With("service", "mcp"),
@@ -137,7 +131,6 @@ func StartMCPService(
 	bind_addr := net.JoinHostPort(cfg.BindAddress, fmt.Sprintf("%d", cfg.BindPort))
 	listener, err := tls.Listen("tcp", bind_addr, tls_config)
 	if err != nil {
-		_ = gateway.Close()
 		return fmt.Errorf("MCP service: %w", err)
 	}
 
@@ -175,7 +168,6 @@ func StartMCPService(
 		if err := server.Shutdown(timeout_ctx); err != nil {
 			_ = server.Close()
 		}
-		_ = gateway.Close()
 	}()
 
 	// No angle brackets: the logger takes them for color markup.

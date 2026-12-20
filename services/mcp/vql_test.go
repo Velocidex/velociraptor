@@ -90,7 +90,7 @@ func connectVQL(t *testing.T, api *fakeVQL, opts Options) *sdk.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	opts.Tiers = map[string]bool{TierRead: true, TierQuery: true}
-	server := newServer(func() api_proto.APIClient { return api }, opts)
+	server := newServer(fakeBackendFor(api), fakePing(api), opts)
 	server_transport, client_transport := sdk.NewInMemoryTransports()
 	_, err := server.Connect(ctx, server_transport, nil)
 	require.NoError(t, err)
@@ -104,8 +104,8 @@ func connectVQL(t *testing.T, api *fakeVQL, opts Options) *sdk.ClientSession {
 
 func newVQLServer(api *fakeVQL, opts Options) *Server {
 	return &Server{
-		get_api: func() api_proto.APIClient { return api },
-		opts:    opts.withDefaults(),
+		backend: fakeBackendFor(api), ping: fakePing(api),
+		opts: opts.withDefaults(),
 	}
 }
 
@@ -194,7 +194,7 @@ func TestRunVQLReturnsRowsAndLogs(t *testing.T) {
 
 	assert.Equal(t, []string{"N"}, out.Results.Columns)
 	assert.Len(t, out.Results.Rows, 3)
-	assert.Equal(t, int64(3), out.Results.TotalRows)
+	assert.Equal(t, known(3), out.Results.TotalRows)
 	assert.False(t, out.Results.Truncated)
 	assert.Zero(t, out.Results.NextStartRow, "nothing to page through")
 	assert.Equal(t, []string{"glob: permission denied"}, out.Logs, "noise is dropped")
@@ -428,7 +428,7 @@ func TestRunVQLCountsWhatFits(t *testing.T) {
 	require.NoError(t, err)
 	shown := len(out.Results.Rows)
 	require.Less(t, shown, 120)
-	assert.Equal(t, int64(shown), out.Results.TotalRows)
+	assert.Equal(t, known(shown), out.Results.TotalRows)
 	assert.Zero(t, out.Results.NextStartRow)
 	assert.True(t, out.Results.Truncated)
 	assert.Contains(t, out.Results.Note, fmt.Sprintf("The query returned 120 rows; only %d fit", shown))
@@ -443,7 +443,7 @@ func TestRunVQLStoppedAndCut(t *testing.T) {
 	out, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM big()"})
 	require.NoError(t, err)
 	shown := len(out.Results.Rows)
-	assert.Equal(t, int64(shown), out.Results.TotalRows)
+	assert.Equal(t, known(shown), out.Results.TotalRows)
 	assert.True(t, out.Results.Truncated)
 	assert.Contains(t, out.Results.Note, fmt.Sprintf(
 		"Stopped after the first %d rows: the query returns more, and only %d of those fit",

@@ -27,7 +27,6 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 )
 
 const testToken = "0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -56,7 +55,7 @@ func serveTestHTTP(t *testing.T, api *fakeAPI, opts Options) (string, *lockedBuf
 	t.Helper()
 	log := &lockedBuffer{}
 	opts.Logger = slog.New(slog.NewJSONHandler(log, nil))
-	server := newServer(func() api_proto.APIClient { return api }, opts)
+	server := newServer(fakeBackendFor(api), fakePing(api), opts)
 	ts := httptest.NewServer(newHTTPHandler(server, []byte(testToken),
 		time.Minute, nil, opts.Logger))
 	t.Cleanup(ts.Close)
@@ -291,8 +290,7 @@ func TestHTTPAllowedOrigin(t *testing.T) {
 	const app = "https://app.example.com"
 	log := &lockedBuffer{}
 	logger := slog.New(slog.NewJSONHandler(log, nil))
-	server := newServer(func() api_proto.APIClient { return newFake() },
-		Options{Logger: logger})
+	server := newServer(fakeBackendFor(newFake()), fakePing(newFake()), Options{Logger: logger})
 	ts := httptest.NewServer(newHTTPHandler(server, []byte(testToken),
 		time.Minute, map[string]bool{app: true}, logger))
 	t.Cleanup(ts.Close)
@@ -500,7 +498,7 @@ func TestServeHTTPS(t *testing.T) {
 	port := listener.Addr().(*net.TCPAddr).Port
 
 	ctx, cancel := context.WithCancel(context.Background())
-	server := newServer(func() api_proto.APIClient { return newFake() }, Options{})
+	server := newServer(fakeBackendFor(newFake()), fakePing(newFake()), Options{})
 	done := make(chan error, 1)
 	go func() {
 		done <- serveHTTP(ctx, listener, newHTTPHandler(server, []byte(testToken),
