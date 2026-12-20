@@ -19,6 +19,7 @@ package hunts
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -163,51 +164,11 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 	}
 
 	// All the conditions the caller gave must match the client.
-	condition := &api_proto.HuntCondition{
-		HostnameRegex: arg.HostnameRegex,
-	}
-
-	if len(arg.IncludeLabels) > 0 {
-		condition.Labels = &api_proto.HuntLabelCondition{
-			Label: arg.IncludeLabels,
-		}
-	}
-
-	if len(arg.ExcludeLabels) > 0 {
-		condition.ExcludedLabels = &api_proto.HuntLabelCondition{
-			Label: arg.ExcludeLabels,
-		}
-	}
-
-	switch arg.OS {
-	case "":
-		// Not specified
-	case "linux":
-		condition.Os = &api_proto.HuntOsCondition{
-			Os: api_proto.HuntOsCondition_LINUX,
-		}
-	case "windows":
-		condition.Os = &api_proto.HuntOsCondition{
-			Os: api_proto.HuntOsCondition_WINDOWS,
-		}
-	case "darwin":
-		condition.Os = &api_proto.HuntOsCondition{
-			Os: api_proto.HuntOsCondition_OSX,
-		}
-
-	default:
-		scope.Log("hunt: OS condition invalid %v (should be linux, windows, darwin)", arg.OS)
+	condition, err := huntCondition(arg.IncludeLabels, arg.ExcludeLabels,
+		arg.OS, arg.HostnameRegex, arg.Metadata)
+	if err != nil {
+		scope.Log("hunt: %v", err)
 		return vfilter.Null{}
-	}
-
-	if arg.Metadata != nil {
-		for _, item := range arg.Metadata.Items() {
-			condition.Metadata = append(condition.Metadata,
-				&api_proto.HuntMetadataCondition{
-					Key:   item.Key,
-					Regex: utils.ToString(item.Value),
-				})
-		}
 	}
 
 	// Leave the condition unset for a hunt that runs everywhere.
@@ -483,4 +444,56 @@ func (self AddToHuntFunction) Info(scope vfilter.Scope,
 func init() {
 	vql_subsystem.RegisterFunction(&ScheduleHuntFunction{})
 	vql_subsystem.RegisterFunction(&AddToHuntFunction{})
+}
+
+// huntCondition is the condition hunt() and hunt_estimate() build from
+// their targeting arguments: a client must match all of them.
+func huntCondition(include_labels, exclude_labels []string,
+	os, hostname_regex string, metadata *ordereddict.Dict) (
+	*api_proto.HuntCondition, error) {
+	condition := &api_proto.HuntCondition{
+		HostnameRegex: hostname_regex,
+	}
+
+	if len(include_labels) > 0 {
+		condition.Labels = &api_proto.HuntLabelCondition{
+			Label: include_labels,
+		}
+	}
+
+	if len(exclude_labels) > 0 {
+		condition.ExcludedLabels = &api_proto.HuntLabelCondition{
+			Label: exclude_labels,
+		}
+	}
+
+	switch os {
+	case "":
+		// Not specified
+	case "linux":
+		condition.Os = &api_proto.HuntOsCondition{
+			Os: api_proto.HuntOsCondition_LINUX,
+		}
+	case "windows":
+		condition.Os = &api_proto.HuntOsCondition{
+			Os: api_proto.HuntOsCondition_WINDOWS,
+		}
+	case "darwin":
+		condition.Os = &api_proto.HuntOsCondition{
+			Os: api_proto.HuntOsCondition_OSX,
+		}
+	default:
+		return nil, fmt.Errorf("OS condition invalid %v (should be linux, windows, darwin)", os)
+	}
+
+	if metadata != nil {
+		for _, item := range metadata.Items() {
+			condition.Metadata = append(condition.Metadata,
+				&api_proto.HuntMetadataCondition{
+					Key:   item.Key,
+					Regex: utils.ToString(item.Value),
+				})
+		}
+	}
+	return condition, nil
 }

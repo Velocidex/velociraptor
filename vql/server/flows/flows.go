@@ -20,6 +20,18 @@ type FlowsPluginArgs struct {
 	Summary  bool   `vfilter:"optional,field=summary,doc=If specified we fetch just the basic summary of the flow. This is a bit faster."`
 }
 
+// FlowsListArgs are flows()'s arguments: FlowsPluginArgs, and paging
+// through a client's flows.
+type FlowsListArgs struct {
+	ClientId string `vfilter:"required,field=client_id"`
+	FlowId   string `vfilter:"optional,field=flow_id"`
+	Summary  bool   `vfilter:"optional,field=summary,doc=If specified we fetch just the basic summary of the flow. This is a bit faster."`
+
+	StartRow    int64 `vfilter:"optional,field=start_row,doc=Skip this many flows"`
+	Count       int64 `vfilter:"optional,field=count,doc=Return at most this many flows"`
+	NewestFirst bool  `vfilter:"optional,field=newest_first,doc=List the newest flows first, as the GUI does"`
+}
+
 type FlowsPlugin struct{}
 
 func (self FlowsPlugin) Call(
@@ -38,7 +50,7 @@ func (self FlowsPlugin) Call(
 			return
 		}
 
-		arg := &FlowsPluginArgs{}
+		arg := &FlowsListArgs{}
 		err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 		if err != nil {
 			scope.Log("flows: %v", err)
@@ -94,11 +106,27 @@ func (self FlowsPlugin) Call(
 			return
 		}
 
+		// Read the flow index a page at a time, starting at
+		// start_row, until count flows have been sent.
 		length := int64(1000)
-		offset := int64(0)
+		offset := arg.StartRow
+		remaining := arg.Count
+
+		options := result_sets.ResultSetOptions{}
+		if arg.NewestFirst {
+			// Flow IDs encode the time, so they sort by age. The GUI's
+			// flow list sorts the same way (api.GetClientFlows).
+			options.SortColumn = "FlowId"
+			options.SortAsc = true
+		}
 
 		for {
-			options := result_sets.ResultSetOptions{}
+			if arg.Count > 0 {
+				if remaining <= 0 {
+					return
+				}
+				length = min(length, remaining)
+			}
 			result, err := launcher.GetFlows(ctx, config_obj,
 				arg.ClientId, options,
 				services.GetFlowOptions{
@@ -124,6 +152,7 @@ func (self FlowsPlugin) Call(
 			}
 
 			offset += int64(len(result.Items))
+			remaining -= int64(len(result.Items))
 		}
 	}()
 
@@ -134,7 +163,7 @@ func (self FlowsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vf
 	return &vfilter.PluginInfo{
 		Name:    "flows",
 		Doc:     "Retrieve the flows launched on each client.",
-		ArgType: type_map.AddType(scope, &FlowsPluginArgs{}),
+		ArgType: type_map.AddType(scope, &FlowsListArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
 			Permissions(acls.READ_RESULTS).Build(),

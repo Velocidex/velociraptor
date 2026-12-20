@@ -3919,11 +3919,20 @@
     type: bool
     description: If specified we fetch just the basic summary of the flow. This is
       a bit faster.
+  - name: start_row
+    type: int64
+    description: Skip this many flows
+  - name: count
+    type: int64
+    description: Return at most this many flows
+  - name: newest_first
+    type: bool
+    description: List the newest flows first, as the GUI does
   category: server
   metadata:
     File: vql/server/flows/flows.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.FlowsPlugin.Info
-    Line: "140"
+    Line: "169"
     execution: master
     permissions: READ_RESULTS
   platforms:
@@ -5326,6 +5335,46 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.DeleteHuntPlugin.Info
     Line: "178"
     permissions: SERVER_ADMIN
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
+- name: hunt_estimate
+  description: Count the clients a hunt with these conditions would schedule on.
+  type: Function
+  args:
+  - name: include_labels
+    type: string
+    description: If specified only include these labels
+    repeated: true
+  - name: exclude_labels
+    type: string
+    description: If specified exclude these labels
+    repeated: true
+  - name: os
+    type: string
+    description: If specified target this OS
+  - name: hostname_regex
+    type: string
+    description: If specified only include clients with a hostname or FQDN that matches
+      this regex
+  - name: metadata
+    type: ordereddict.Dict
+    description: If specified only include clients whose metadata matches each key's
+      regex
+  - name: last_active
+    type: uint64
+    description: If specified only count clients seen within this many seconds
+  metadata:
+    File: vql/server/hunts/estimate.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.HuntEstimateFunction.Info
+    Line: "91"
+    execution: master
+    permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -15213,6 +15262,28 @@
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
+- name: vql_check
+  description: 'Check VQL without running it: syntax, unknown plugins, functions and
+    artifacts, and their arguments.'
+  type: Function
+  args:
+  - name: query
+    type: string
+    description: The VQL to check
+    required: true
+  metadata:
+    File: services/lsp/vql_check.go
+    Fn: www.velocidex.com/golang/velociraptor/services/lsp.VQLCheckFunction.Info
+    Line: "113"
+    permissions: READ_RESULTS
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_auditd
