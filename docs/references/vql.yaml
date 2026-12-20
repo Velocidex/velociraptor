@@ -14834,9 +14834,27 @@
   - windows_amd64_cgo
 - name: user_options
   description: |
-    Update and read the user GUI options
+    Read and update the GUI options for a user.
+
+    The `user` argument is required whether reading or updating. Call
+    the function with only `user` to read the options without changing
+    them.
+
+    Any user can read any other user's options, including their
+    `default_password` (the download password). The download password
+    is a shared secret, not a private credential: it is used to protect
+    exported zip files from antivirus quarantine, and is visible to all
+    users so that colleagues can open each other's exports. Updating
+    another user's options requires the `SERVER_ADMIN` permission.
 
     ### Example
+
+    Read a user's options without changing them:
+
+    ```vql
+    SELECT user_options(user="alice")
+    FROM scope()
+    ```
 
     The following will set the user language to French, dark
     theme and add a sidebar link named Foobar. The default password
@@ -14858,7 +14876,7 @@
   args:
   - name: user
     type: string
-    description: The user to create or update.
+    description: The user whose GUI options to read or update.
     required: true
   - name: theme
     type: string
@@ -14878,7 +14896,8 @@
       columns: type, text, url, icon_url, new_tab, encode, parameter, method, disabled.'
   - name: default_password
     type: string
-    description: Set the user's default password for Zip Exports.
+    description: Set the user's default password for Zip Exports. This is a shared secret,
+      not a private credential, and can be read by other users.
   category: server
   metadata:
     File: vql/server/users/options.go
