@@ -3901,11 +3901,17 @@
     type: string
     description: The client id to extract
     required: true
+  - name: start_row
+    type: int64
+    description: Start reading the result set from this row
+  - name: count
+    type: int64
+    description: Maximum number of rows to return (default all)
   category: server
   metadata:
     File: vql/server/flows/results.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.FlowResultsPlugin.Info
-    Line: "589"
+    Line: "608"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
