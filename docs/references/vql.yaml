@@ -5556,7 +5556,7 @@
     type: string
     description: Update hunt description
   - name: expires
-    type: time.Time
+    type: Any
     description: Update hunt expiry
   - name: add_labels
     type: string
@@ -5570,7 +5570,7 @@
   metadata:
     File: vql/server/hunts/stop.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.UpdateHuntFunction.Info
-    Line: "147"
+    Line: "160"
     permissions: START_HUNT
   platforms:
   - darwin_amd64_cgo

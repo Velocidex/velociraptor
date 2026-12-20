@@ -35,6 +35,7 @@ type TestSuite struct {
 func (self *TestSuite) SetupTest() {
 	self.ConfigObj = self.LoadConfig()
 	self.ConfigObj.Services.HuntDispatcher = true
+	self.ConfigObj.Services.HuntManager = true
 	self.ConfigObj.Defaults.IndexedClientMetadata = []string{
 		"department", "site"}
 
