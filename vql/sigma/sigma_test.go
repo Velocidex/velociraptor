@@ -943,6 +943,120 @@ detection:
 			},
 			log_regex: "modifier re can not be combined with cased",
 		},
+		{
+			description: "exists modifier checks field presence and absence",
+			rule: `
+title: Exists Modifier
+logsource:
+  product: windows
+  service: application
+
+detection:
+  has_cmd:
+    CommandLine|exists: true
+  no_parent:
+    ParentImage|exists: false
+  has_nested:
+    Meta.Tag|exists: true
+  condition: has_cmd and no_parent and has_nested
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				// Matches: CommandLine is present (even empty), ParentImage is absent, Meta.Tag is present.
+				ordereddict.NewDict().
+					Set("CommandLine", "").
+					Set("Meta", ordereddict.NewDict().Set("Tag", 0)).
+					Set("Row", 1),
+				// Matches: CommandLine is present, ParentImage is null (absent), Meta.Tag is false (present).
+				ordereddict.NewDict().
+					Set("CommandLine", "whoami").
+					Set("ParentImage", nil).
+					Set("Meta", ordereddict.NewDict().Set("Tag", false)).
+					Set("Row", 2),
+				// Fails: ParentImage exists (even empty string).
+				ordereddict.NewDict().
+					Set("CommandLine", "whoami").
+					Set("ParentImage", "").
+					Set("Meta", ordereddict.NewDict().Set("Tag", "x")).
+					Set("Row", 3),
+				// Fails: CommandLine is missing.
+				ordereddict.NewDict().
+					Set("Meta", ordereddict.NewDict().Set("Tag", "x")).
+					Set("Row", 4),
+				// Fails: Meta.Tag is missing.
+				ordereddict.NewDict().
+					Set("CommandLine", "whoami").
+					Set("Meta", ordereddict.NewDict()).
+					Set("Row", 5),
+			},
+		},
+		{
+			description: "exists modifier with field mapping",
+			rule: `
+title: Exists With Mapping
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    ParentImage|exists: false
+    CommandLine|exists: true
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict().
+				Set("ParentImage", "x=>x.EventData.ParentImage").
+				Set("CommandLine", "x=>x.EventData.CommandLine"),
+			rows: []*ordereddict.Dict{
+				// Matches: CommandLine present (empty), ParentImage missing.
+				ordereddict.NewDict().Set("EventData", ordereddict.NewDict().
+					Set("CommandLine", "")).Set("Row", 1),
+				// Fails: ParentImage present.
+				ordereddict.NewDict().Set("EventData", ordereddict.NewDict().
+					Set("CommandLine", "cmd.exe").
+					Set("ParentImage", "explorer.exe")).Set("Row", 2),
+				// Fails: CommandLine missing.
+				ordereddict.NewDict().Set("EventData", ordereddict.NewDict()).Set("Row", 3),
+			},
+		},
+		{
+			description: "exists with an unsupported modifier",
+			rule: `
+title: Exists Unsupported
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    Foo|exists|contains: true
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				ordereddict.NewDict().Set("Foo", "a"),
+			},
+			log_regex: "modifier exists can not be combined with other modifiers",
+		},
+		{
+			description: "exists with a non-boolean value",
+			rule: `
+title: Exists Non-Boolean
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    Foo|exists: "yes"
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				ordereddict.NewDict().Set("Foo", "a"),
+			},
+			log_regex: "modifier exists requires a boolean value",
+		},
 	}
 )
 
