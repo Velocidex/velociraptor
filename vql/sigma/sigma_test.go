@@ -944,6 +944,52 @@ detection:
 			log_regex: "modifier re can not be combined with cased",
 		},
 		{
+			description: "neq modifier matches fields that differ from every value",
+			rule: `
+title: Neq Modifier
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    User|neq:
+      - SYSTEM
+      - LOCAL SERVICE
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				// Equal to the first value.
+				ordereddict.NewDict().Set("User", "SYSTEM").Set("Row", 1),
+				// Differs from both values.
+				ordereddict.NewDict().Set("User", "alice").Set("Row", 2),
+				// Equal to the second value, case insensitively.
+				ordereddict.NewDict().Set("User", "local service").Set("Row", 3),
+				// The field is missing.
+				ordereddict.NewDict().Set("Row", 4),
+			},
+		},
+		{
+			description: "fieldref with neq modifier",
+			rule: `
+title: Fieldref Neq
+logsource:
+  product: windows
+  service: application
+
+detection:
+  selection:
+    Foo|fieldref|neq: Bar
+  condition: selection
+`,
+			fieldmappings: ordereddict.NewDict(),
+			rows: []*ordereddict.Dict{
+				ordereddict.NewDict().Set("Foo", "a").Set("Bar", "a").Set("Row", 1),
+				ordereddict.NewDict().Set("Foo", "a").Set("Bar", "b").Set("Row", 2),
+			},
+		},
+		{
 			description: "exists modifier checks field presence and absence",
 			rule: `
 title: Exists Modifier
