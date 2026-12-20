@@ -1,0 +1,45 @@
+Parameters:
+  RemappingTemplate: |
+    remappings:
+      - type: shadow
+        from:
+          accessor: data
+        on:
+          accessor: data
+
+      - type: mount
+        from:
+          accessor: zip
+          path_type: linux
+          prefix: |
+            {
+              "DelegateAccessor": "file",
+              "DelegatePath": %q,
+              "Path": "/"
+            }
+        on:
+          accessor: "ntfs"
+          prefix: "C:/Users/Admin/AppData/Local/Google/Chrome/User Data"
+          path_type: "windows"
+
+Queries:
+- LET X <= format(format=RemappingTemplate,
+       args=[srcDir + '/artifacts/testdata/files/Local Storage.zip'])
+- LET _ <= remap(config=X, clear=TRUE)
+
+- SELECT OSPath, Status, Type, Origin, Key, Value, Sequence, File, Offset
+  FROM Artifact.Generic.Applications.Chrome.LocalStorage(Accessor="ntfs")
+  ORDER BY Key
+
+- SELECT Status, Type, Origin, Key, Value, Sequence
+  FROM Artifact.Generic.Applications.Chrome.LocalStorage(
+    Accessor="ntfs",
+    OriginRegex="example\\.com$",
+    IncludeHistorical=TRUE)
+  ORDER BY Sequence
+
+- SELECT Origin, Key, Value
+  FROM Artifact.Generic.Applications.Chrome.LocalStorage(
+    Accessor="ntfs",
+    KeyRegex="^(price_|fold_case|user)")
+  ORDER BY Key
