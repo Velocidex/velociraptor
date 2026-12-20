@@ -319,11 +319,25 @@
   - name: sanitize
     type: bool
     description: If true we remove extra metadata.
+  - name: search
+    type: string
+    description: Only artifacts matching this search, as the GUI's artifact search
+      takes it
+  - name: type
+    type: string
+    description: Only artifacts of this type (client, server, client_event, server_event
+      or notebook)
+  - name: count
+    type: int64
+    description: Return at most this many artifacts
+  - name: brief
+    type: bool
+    description: Only give each artifact's name, type and description
   category: server
   metadata:
     File: vql/server/repository.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server.ArtifactsPlugin.Info
-    Line: "402"
+    Line: "428"
     execution: master
     permissions: READ_RESULTS
   platforms:
