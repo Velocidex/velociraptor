@@ -181,6 +181,12 @@ func (self UserManager) SetUserOptions(ctx context.Context,
 	return self.storage.SetUserOptions(ctx, username, options)
 }
 
+// GetUserOptions returns the GUI options for the given user.
+//
+// This deliberately has no ACL check: every user can read any other
+// user's options, including the download password. The download
+// password is a shared secret used to protect exported zip files from
+// antivirus quarantine, not a private credential.
 func (self UserManager) GetUserOptions(ctx context.Context, username string) (
 	*api_proto.SetGUIOptionsRequest, error) {
 	return self.storage.GetUserOptions(ctx, username)
