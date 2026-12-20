@@ -87,9 +87,9 @@ func TestVQLParsing(t *testing.T) {
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope().
 		AppendVars(ordereddict.NewDict().
-			Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}).
 			Set(constants.SCOPE_DEVICE_MANAGER, device_manager),
 		)
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 
 	result := ordereddict.NewDict()
 

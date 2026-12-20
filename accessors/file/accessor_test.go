@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	"www.velocidex.com/golang/velociraptor/config"
@@ -48,8 +47,8 @@ func (self *AccessorWindowsTestSuite) TestACL() {
 	assert.Error(self.T(), err)
 
 	// Try again with more permissions.
-	scope = vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope = vql_subsystem.MakeScope()
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 
 	accessor, err := accessors.GetAccessor("file", scope)
@@ -72,8 +71,8 @@ func (self *AccessorWindowsTestSuite) TestNoCase() {
 	fd.Write([]byte("Hello world"))
 	fd.Close()
 
-	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope := vql_subsystem.MakeScope()
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	accessor, err := accessors.GetAccessor("file_nocase", scope)
 	assert.NoError(self.T(), err)
@@ -136,8 +135,8 @@ func (self *AccessorWindowsTestSuite) TestSymlinks() {
 	err = os.Symlink(parent_link_path, dir_link_path)
 	assert.NoError(self.T(), err)
 
-	scope := vql_subsystem.MakeScope().AppendVars(ordereddict.NewDict().
-		Set(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{}))
+	scope := vql_subsystem.MakeScope()
+	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
 	accessor, err := accessors.GetAccessor("file", scope)
 	assert.NoError(self.T(), err)

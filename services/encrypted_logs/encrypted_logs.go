@@ -45,7 +45,7 @@ func StartEncryptedLog(
 
 	logger := logging.GetLogger(config_obj, &logging.ClientComponent)
 
-	// This is configured by executor.SetTempfile() already.
+	// This is configured by tempfile.SetTempfile() already.
 	tmpdir := os.Getenv("TMP")
 	if tmpdir == "" {
 		tmpdir = "."
