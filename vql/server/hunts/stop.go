@@ -31,14 +31,20 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.START_HUNT)
+	arg := &UpdateHuntFunctionArg{}
+	err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 	if err != nil {
 		scope.Log("hunt_update: %v", err)
 		return vfilter.Null{}
 	}
 
-	arg := &UpdateHuntFunctionArg{}
-	err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+	// As in the API's ModifyHunt: starting a hunt needs START_HUNT,
+	// and any other change COLLECT_CLIENT.
+	permission := acls.COLLECT_CLIENT
+	if arg.Start {
+		permission = acls.START_HUNT
+	}
+	err = vql_subsystem.CheckAccess(scope, permission)
 	if err != nil {
 		scope.Log("hunt_update: %v", err)
 		return vfilter.Null{}
@@ -60,6 +66,19 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 	if err != nil {
 		scope.Log("hunt_update: %v", err)
 		return vfilter.Null{}
+	}
+
+	// The same audit record as the API's ModifyHunt, written once
+	// the changes are made.
+	audit := func() {
+		err := services.LogAudit(ctx,
+			config_obj, vql_subsystem.GetPrincipal(scope), "ModifyHunt",
+			ordereddict.NewDict().
+				Set("hunt_id", arg.HuntId).
+				Set("details", vfilter.RowToDict(ctx, scope, arg)))
+		if err != nil {
+			scope.Log("hunt_update: audit: %v", err)
+		}
 	}
 
 	// The arg parser can't fill a time.Time field, so expires is taken
@@ -146,9 +165,11 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 			scope.Log("hunt_update: %v", err)
 			return vfilter.Null{}
 		}
+		audit()
 		return utils.FilterSlice(tags, "-")
 	}
 
+	audit()
 	return arg.HuntId
 }
 

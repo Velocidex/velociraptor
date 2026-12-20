@@ -217,11 +217,23 @@ func (self *CancelFlowFunction) Call(ctx context.Context,
 		scope.Log("cancel_flow: %v", err)
 		return vfilter.Null{}
 	}
+	principal := vql_subsystem.GetPrincipal(scope)
 	res, err := launcher.CancelFlow(ctx, config_obj,
-		arg.ClientId, arg.FlowId, "VQL query")
+		arg.ClientId, arg.FlowId, principal)
 	if err != nil {
 		scope.Log("cancel_flow: %v", err.Error())
 		return vfilter.Null{}
+	}
+
+	// The same audit record as the API's CancelFlow.
+	err = services.LogAudit(ctx,
+		config_obj, principal, "CancelFlow",
+		ordereddict.NewDict().
+			Set("client", arg.ClientId).
+			Set("flow_id", arg.FlowId).
+			Set("details", vfilter.RowToDict(ctx, scope, arg)))
+	if err != nil {
+		scope.Log("cancel_flow: audit: %v", err)
 	}
 
 	return json.ConvertProtoToOrderedDict(res)

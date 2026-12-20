@@ -77,14 +77,21 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.START_HUNT)
+	arg := &ScheduleHuntFunctionArg{}
+	err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 	if err != nil {
 		scope.Log("hunt: %v", err)
 		return vfilter.Null{}
 	}
 
-	arg := &ScheduleHuntFunctionArg{}
-	err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+	// As in the API's CreateHunt: a paused hunt needs only
+	// COLLECT_CLIENT, and starting one needs START_HUNT, so that
+	// some users can propose hunts and others start them.
+	permission := acls.START_HUNT
+	if arg.Pause {
+		permission = acls.COLLECT_CLIENT
+	}
+	err = vql_subsystem.CheckAccess(scope, permission)
 	if err != nil {
 		scope.Log("hunt: %v", err)
 		return vfilter.Null{}
@@ -208,7 +215,7 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		}
 
 		// Make sure the user is allowed to collect in that org
-		err = vql_subsystem.CheckAccessInOrg(scope, org_id, acls.START_HUNT)
+		err = vql_subsystem.CheckAccessInOrg(scope, org_id, permission)
 		if err != nil {
 			scope.Log("hunt: %v", err)
 			continue
