@@ -330,7 +330,7 @@ chmod 755 {{.VelociraptorBinaryPath}}
 		"PostInst": `
 # Create the default privileged tool cache directory.
 mkdir -p /var/lib/velociraptor/tools
-chmod 0755 /var/lib/velociraptor/tools
+chmod 0700 /var/lib/velociraptor/tools
 chown root:root /var/lib/velociraptor/tools
 
 # Lock down permissions on the config file.
