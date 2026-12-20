@@ -16,11 +16,8 @@ func (self *LSPServer) DocumentSymbol(
 
 	res := []protocol.DocumentSymbol{}
 
-	self.mu.Lock()
-	defer self.mu.Unlock()
-
-	doc, pres := self.documents[params.TextDocument.URI]
-	if !pres {
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
+	if err != nil {
 		// Unknown document - return an empty outline.
 		return protocol.DocumentSymbolSlice(res), nil
 	}

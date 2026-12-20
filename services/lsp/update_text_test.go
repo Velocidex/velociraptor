@@ -42,7 +42,7 @@ func (self *LSPTestSuite) TestReopenWithSyntaxError() {
 		lsp.DumpProtool(diagnostics))
 
 	// The cached document's line index must match the new text.
-	cached, err := lsp_service.GetDoc(doc)
+	cached, err := lsp_service.GetDoc(self.Ctx, doc)
 	assert.NoError(self.T(), err)
 
 	fresh, err := lsp.NewDocument(self.Ctx, self.ConfigObj, doc, broken)
