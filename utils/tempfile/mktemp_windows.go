@@ -3,168 +3,193 @@
 package tempfile
 
 import (
+	"os"
+	"runtime"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
 const (
-	// Standard Windows inheritance flags corresponding to (OI)(CI)
-	oiCiFlags = windows.NO_INHERITANCE
+	TRUSTED_INSTALLER_SID = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
 )
 
+func isDirSecureAndWritable(path string) bool {
+	return IsSecureDir(path) && isDirWritable(path)
+}
+
+// EnsurePrivateDirPermissions replaces the DACL with a protected DACL
+// granting full control (inheritable) only to SYSTEM, Administrators
+// and the current user.
 func ensureDirPermissions(path string) error {
-	if !isRunningAsSystem() {
-		return nil
-	}
-
-	adminSID, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
-	if err != nil {
-		return err
-	}
-	systemSID, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	trusted, err := trustedSIDs()
 	if err != nil {
 		return err
 	}
 
-	// DACL does not inherit from parent.
-	const inheritance = windows.NO_INHERITANCE
+	var pinner runtime.Pinner
+	defer pinner.Unpin()
 
-	entries := []windows.EXPLICIT_ACCESS{
-		{
+	entries := make([]windows.EXPLICIT_ACCESS, 0, len(trusted))
+	for _, sid := range trusted {
+		pinner.Pin(sid)
+		entries = append(entries, windows.EXPLICIT_ACCESS{
 			AccessPermissions: windows.GENERIC_ALL,
-			AccessMode:        windows.GRANT_ACCESS,
-			Inheritance:       inheritance,
+			AccessMode:        windows.SET_ACCESS,
+			Inheritance:       windows.SUB_CONTAINERS_AND_OBJECTS_INHERIT,
 			Trustee: windows.TRUSTEE{
 				TrusteeForm:  windows.TRUSTEE_IS_SID,
-				TrusteeType:  windows.TRUSTEE_IS_GROUP,
-				TrusteeValue: windows.TrusteeValueFromSID(adminSID),
+				TrusteeType:  windows.TRUSTEE_IS_UNKNOWN,
+				TrusteeValue: windows.TrusteeValueFromSID(sid),
 			},
-		},
-		{
-			AccessPermissions: windows.GENERIC_ALL,
-			AccessMode:        windows.GRANT_ACCESS,
-			Inheritance:       inheritance,
-			Trustee: windows.TRUSTEE{
-				TrusteeForm:  windows.TRUSTEE_IS_SID,
-				TrusteeType:  windows.TRUSTEE_IS_USER,
-				TrusteeValue: windows.TrusteeValueFromSID(systemSID),
-			},
-		},
+		})
 	}
 
 	acl, err := windows.ACLFromEntries(entries, nil)
 	if err != nil {
 		return err
 	}
-
-	// Apply the DACL and disable inheritance from the parent directory.
-	err = windows.SetNamedSecurityInfo(
+	return windows.SetNamedSecurityInfo(
 		path,
 		windows.SE_FILE_OBJECT,
-		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
-		nil,
-		nil,
-		acl,
-		nil,
-	)
-	return err
+		windows.DACL_SECURITY_INFORMATION|
+			windows.PROTECTED_DACL_SECURITY_INFORMATION,
+		nil, nil, acl, nil)
 }
 
-func isDirSecureAndWritable(path string) bool {
-	if !isRunningAsSystem() {
-		return isDirWritable(path)
-	}
-
-	if !hasValidSystemACL(path) {
-		return false
-	}
-
-	return isDirWritable(path)
-}
-
-func isRunningAsSystem() bool {
+// The trusted SIDs that should have access to our files:
+// - BUILTIN Administrator
+// - SYSTEM
+// - Trusted Installer
+// - Current user (in case we are not running as SYSTEM)
+func trustedSIDs() ([]*windows.SID, error) {
 	systemSID, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
 	if err != nil {
-		return false
+		return nil, err
 	}
-
-	var token windows.Token
-	err = windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_QUERY, &token)
+	adminSID, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
 	if err != nil {
-		return false
+		return nil, err
 	}
-	defer token.Close()
-
+	token := windows.GetCurrentProcessToken()
 	tokenUser, err := token.GetTokenUser()
 	if err != nil {
-		return false
+		return nil, err
 	}
 
-	return windows.EqualSid(tokenUser.User.Sid, systemSID)
+	sids := []*windows.SID{systemSID, adminSID}
+	// NT SERVICE\TrustedInstaller owns Program Files. It is a trusted
+	// system service so its write access does not make the location
+	// attacker controllable.
+	ti, err := windows.StringToSid(TRUSTED_INSTALLER_SID)
+	if err == nil {
+		sids = append(sids, ti)
+	}
+
+	seen := false
+	for _, sid := range sids {
+		if sid.Equals(tokenUser.User.Sid) {
+			seen = true
+			break
+		}
+	}
+	if !seen {
+		sids = append(sids, tokenUser.User.Sid)
+	}
+	return sids, nil
 }
 
-func hasValidSystemACL(path string) bool {
-	sd, err := windows.GetNamedSecurityInfo(
-		path,
-		windows.SE_FILE_OBJECT,
-		windows.DACL_SECURITY_INFORMATION,
-	)
+func isReparsePoint(path string) bool {
+	p, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
+		return true
+	}
+	attrs, err := windows.GetFileAttributes(p)
+	if err != nil {
+		return true
+	}
+	return attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+// hasOnlyTrustedWriters checks the DACL of path and returns true only
+// if every access-allowed ACE granting write-like access belongs to a
+// trusted principal (SYSTEM, Administrators, TrustedInstaller or the
+// current user).
+func hasOnlyTrustedWriters(path string) bool {
+	sd, err := windows.GetNamedSecurityInfo(
+		path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil || sd == nil {
 		return false
 	}
-
 	dacl, _, err := sd.DACL()
 	if err != nil || dacl == nil {
 		return false
 	}
 
-	adminSID, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
-	if err != nil {
-		return false
-	}
-	systemSID, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	trusted, err := trustedSIDs()
 	if err != nil {
 		return false
 	}
 
-	// Below we check for the exact DACL we set above. This has to be
-	// an identical match because we disable inheritance.
-	var hasAdminAllow, hasSystemAllow bool
+	// Do not use FILE_GENERIC_WRITE here: it includes SYNCHRONIZE
+	// and READ_CONTROL, which are present on ordinary read-only ACEs
+	// and would make such ACEs look like write access.
+	const writeMask = uint32(windows.GENERIC_ALL) |
+		uint32(windows.GENERIC_WRITE) |
+		uint32(windows.WRITE_DAC) |
+		uint32(windows.WRITE_OWNER) |
+		uint32(windows.DELETE) |
+		uint32(windows.FILE_WRITE_DATA) |
+		uint32(windows.FILE_APPEND_DATA) |
+		uint32(windows.FILE_WRITE_ATTRIBUTES) |
+		uint32(windows.FILE_WRITE_EA)
 
 	for i := uint32(0); i < uint32(dacl.AceCount); i++ {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(dacl, i, &ace); err != nil {
 			return false
 		}
-
-		aceFlags := ace.Header.AceFlags
-		aceSID := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
-
-		// DACL does not inherit from parent.
-		inheritance := (aceFlags & windows.NO_INHERITANCE) == windows.NO_INHERITANCE
-
-		switch ace.Header.AceType {
-		case windows.ACCESS_ALLOWED_ACE_TYPE:
-			// Check for Full Control: either GENERIC_ALL or FILE_ALL_ACCESS
-			isFull := (ace.Mask&windows.STANDARD_RIGHTS_ALL) == windows.STANDARD_RIGHTS_ALL ||
-				(ace.Mask&windows.GENERIC_ALL) == windows.GENERIC_ALL
-
-			if windows.EqualSid(aceSID, adminSID) && inheritance && isFull {
-				hasAdminAllow = true
-
-			} else if windows.EqualSid(aceSID, systemSID) && inheritance && isFull {
-				hasSystemAllow = true
-
-			} else {
-				// Any other allow ACE weakens the directory permissions
-				return false
+		if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 {
+			// Inherit-only ACEs do not grant access to this object
+			// itself. For example, the default C:\Users DACL includes
+			// an inherit-only CREATOR OWNER full-control ACE which
+			// applies to child objects, not to C:\Users.
+			continue
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+			// Be conservative: deny/object ACEs are not something we
+			// create ourselves, so do not trust the directory.
+			return false
+		}
+		if uint32(ace.Mask)&writeMask == 0 {
+			continue
+		}
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		ok := false
+		for _, tsid := range trusted {
+			if sid.Equals(tsid) {
+				ok = true
+				break
 			}
-
-		default:
+		}
+		if !ok {
 			return false
 		}
 	}
+	return true
+}
 
-	return hasAdminAllow && hasSystemAllow
+// IsSecureDir verifies that path is a real directory (not a reparse
+// point) whose ACL only lets trusted principals write. Write access is
+// checked separately with IsDirWritable.
+func IsSecureDir(path string) bool {
+	if isReparsePoint(path) {
+		return false
+	}
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.IsDir() {
+		return false
+	}
+	return hasOnlyTrustedWriters(path)
 }

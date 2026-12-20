@@ -37,6 +37,10 @@ var (
 	g_tempdir string = os.TempDir()
 )
 
+const (
+	VELO_TMP_PATTERN = "velo_tmp_%d"
+)
+
 func GetTempDir() string {
 	mu.Lock()
 	defer mu.Unlock()
@@ -62,34 +66,20 @@ func CreateTemp(pattern string) (f *os.File, err error) {
 	return os.CreateTemp(GetTempDir(), pattern)
 }
 
-func SetTempDir(path string) error {
-	mu.Lock()
-	defer mu.Unlock()
-
-	// Try to create a file in the directory to make sure we have
-	// permissions and the directory exists.
-	tmpfile, err := os.CreateTemp(path, "tmp")
-	if err != nil {
-		return fmt.Errorf("While testing tempdir %v: %v", path, err)
-	}
-	tmpfile.Close()
-
-	defer os.Remove(tmpfile.Name())
-
-	g_tempdir = path
-
-	return nil
-}
-
 // Calling SetTempfile() will change the default directory for all
 // temporary files.
 func SetTempfile(config_obj *config_proto.Config) {
-	if config_obj.Client != nil {
-		tmpdir := ""
-		logger := logging.GetLogger(config_obj, &logging.ClientComponent)
+	tmpdir := ""
+	logger := logging.GetLogger(config_obj, &logging.ClientComponent)
 
-		// We must set some temp directory that is reasonable even if
-		// the config does not specify.
+	// For servers with a configured data store directory we prefer to
+	// put the tempdir in there.
+	if config_obj.Datastore != nil && config_obj.Datastore.Location != "" {
+		tmpdir = filepath.Join(config_obj.Datastore.Location, "temp")
+	}
+
+	// Clients may specify where they want the tmpdir
+	if tmpdir == "" && config_obj.Client != nil {
 		switch runtime.GOOS {
 		case "windows":
 			tmpdir = config_obj.Client.TempdirWindows
@@ -99,36 +89,48 @@ func SetTempfile(config_obj *config_proto.Config) {
 
 		case "darwin":
 			tmpdir = config_obj.Client.TempdirDarwin
-
 		}
+	}
 
-		// Fall back to system default
-		if tmpdir == "" {
-			tmpdir = os.TempDir()
-		}
+	// The --tempdir flag should override any other setting if it is
+	// there.
+	if config_obj.Defaults != nil && config_obj.Defaults.Tempdir != "" {
+		tmpdir = config_obj.Defaults.Tempdir
+	}
 
-		// Expand the tmpdir if needed. Try very hard to create a
-		// subdir in there for us to use.
-		tmpdir, err := GetTempDirectory(config_obj, utils.ExpandEnv(tmpdir))
+	// Fall back to system default.
+	if tmpdir == "" {
+		tmpdir = os.TempDir()
+	}
+
+	// Expand the tmpdir if needed. Try very hard to create a
+	// subdir in there for us to use.
+	tmpdir, err := GetTempDirectory(config_obj, utils.ExpandEnv(tmpdir))
+	if err != nil {
+		logger.Warn("GetTempDirectory: Unable to use candidate %v: %v", tmpdir, err)
+
+		// Try again with the default tempdir - this should work
+		// unless the system is misconfigured.
+		tmpdir, err = GetTempDirectory(config_obj, os.TempDir())
 		if err != nil {
 			// We could not create a specialized directory for us, so
 			// we use the system tempdir. It is less secure but we
 			// have to do something.
 			tmpdir = os.TempDir()
 		}
-
-		// Set the env vars the same on all platforms to be consistent
-		// across OSs
-		os.Setenv("TMP", tmpdir)
-		os.Setenv("TEMP", tmpdir)
-		os.Setenv("TMPDIR", tmpdir)
-
-		mu.Lock()
-		g_tempdir = tmpdir
-		mu.Unlock()
-
-		logger.Info("Setting temp directory to <green>%v", tmpdir)
 	}
+
+	// Set the env vars the same on all platforms to be consistent
+	// across OSs
+	os.Setenv("TMP", tmpdir)
+	os.Setenv("TEMP", tmpdir)
+	os.Setenv("TMPDIR", tmpdir)
+
+	mu.Lock()
+	g_tempdir = tmpdir
+	mu.Unlock()
+
+	logger.Info("Setting temp directory to <green>%v", tmpdir)
 }
 
 // Try very hard to get a temporary directory to use. This function
@@ -147,24 +149,34 @@ func GetTempDirectory(
 		candidates = append(candidates, def)
 	}
 
-	for _, tempdir := range candidates {
-		// Use os.Stat for the base dir in case it's a legitimate
-		// symlink (e.g., /tmp on macOS).
-		stat, err := os.Stat(tempdir)
-		if err != nil || !stat.IsDir() {
+	for _, raw_tempdir := range candidates {
+		// If the candidate is a symlink resolve the abolute path. We
+		// will use that in the future so the symlink can not change
+		// at runtime from under us.
+		tempdir, err := resolveAbsolutePath(raw_tempdir)
+		if err != nil {
+			continue
+		}
+
+		// Check for a symlink for the base directory.
+		stat, err := os.Lstat(tempdir)
+		if err != nil {
 			logger.Warn("GetTempDirectory: Unable to stat candidate %v: %v", tempdir, err)
 			continue
 		}
 
+		logger.Debug("GetTempDirectory: Trying candidate %v", tempdir)
+
 		// The provided directory is all good - we can use it.
-		if isDirSecureAndWritable(tempdir) {
+		if stat.IsDir() && isDirSecureAndWritable(tempdir) {
 			return tempdir, nil
 		}
 
 		// Try deterministic subdirectories first for cross-execution
-		// caching.
+		// caching. NOTE: Reject symlinks for these as they should be
+		// fully owned by us and not set by configuration.
 		for i := 0; i < 10; i++ {
-			subdir := filepath.Join(tempdir, fmt.Sprintf("Velociraptor%d", i))
+			subdir := filepath.Join(tempdir, fmt.Sprintf(VELO_TMP_PATTERN, i))
 			dir, ok := tryEnsurePrivateDir(subdir)
 			if ok {
 				return dir, nil
@@ -172,8 +184,9 @@ func GetTempDirectory(
 		}
 
 		// Fallback to a unique name.
-		subdir := filepath.Join(tempdir, fmt.Sprintf("Velociraptor%d", utils.GetGUID()))
-		if dir, ok := tryEnsurePrivateDir(subdir); ok {
+		subdir := filepath.Join(tempdir, fmt.Sprintf(VELO_TMP_PATTERN, utils.GetGUID()))
+		dir, ok := tryEnsurePrivateDir(subdir)
+		if ok {
 			return dir, nil
 		}
 	}
@@ -183,14 +196,28 @@ func GetTempDirectory(
 		utils.IOError)
 }
 
+func resolveAbsolutePath(p string) (string, error) {
+	// 1. Resolve all symbolic links in the path
+	resolved, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return "", err
+	}
+
+	// 2. Convert to an absolute, cleaned path
+	absPath, err := filepath.Abs(resolved)
+	if err != nil {
+		return "", err
+	}
+
+	return absPath, nil
+}
+
 func tryEnsurePrivateDir(path string) (string, bool) {
 	err := os.Mkdir(path, 0700)
 	if err != nil {
 		// Check if we can use the directory that exists
-		if os.IsExist(err) {
-			if err == nil && isDirSecureAndWritable(path) {
-				return path, true
-			}
+		if os.IsExist(err) && isDirSecureAndWritable(path) {
+			return path, true
 		}
 		return "", false
 	}
@@ -201,6 +228,7 @@ func tryEnsurePrivateDir(path string) (string, bool) {
 		return "", false
 	}
 
+	// Check that it worked
 	if isDirSecureAndWritable(path) {
 		return path, true
 	}
@@ -216,5 +244,17 @@ func isDirWritable(dir string) bool {
 	name := f.Name()
 	_ = f.Close()
 	_ = os.Remove(name)
+	return true
+}
+
+// IsDirWritable tests that files can actually be created in dir.
+func IsDirWritable(dir string) bool {
+	f, err := os.CreateTemp(dir, ".velociraptor-write-test-*")
+	if err != nil {
+		return false
+	}
+	name := f.Name()
+	f.Close()
+	os.Remove(name)
 	return true
 }

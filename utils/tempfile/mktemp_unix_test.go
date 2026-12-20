@@ -3,115 +3,98 @@
 package tempfile_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"www.velocidex.com/golang/velociraptor/config"
 	"www.velocidex.com/golang/velociraptor/utils/tempfile"
+	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 )
 
 func TestGetTempDirectory_BaseHas0700(t *testing.T) {
 	base := t.TempDir()
-	if err := os.Chmod(base, 0700); err != nil {
-		t.Fatalf("chmod failed: %v", err)
-	}
+	err := os.Chmod(base, 0700)
+	assert.NoError(t, err)
 
 	config_obj := config.GetDefaultConfig()
 	got, err := tempfile.GetTempDirectory(config_obj, base)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != base {
-		t.Errorf("expected base dir %q, got %q", base, got)
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, got, base)
 }
 
 func TestGetTempDirectory_BaseTooPermissive_CreatesSubdir(t *testing.T) {
 	base := t.TempDir()
-	if err := os.Chmod(base, 0755); err != nil {
-		t.Fatalf("chmod failed: %v", err)
-	}
+	err := os.Chmod(base, 0755)
+	assert.NoError(t, err)
 
 	config_obj := config.GetDefaultConfig()
 	got, err := tempfile.GetTempDirectory(config_obj, base)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	assert.NoError(t, err)
 
-	expected := filepath.Join(base, "Velociraptor0")
-	if got != expected {
-		t.Errorf("expected %q, got %q", expected, got)
-	}
+	expected := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 0))
+	assert.Equal(t, got, expected)
 
 	stat, err := os.Lstat(got)
-	if err != nil {
-		t.Fatalf("lstat failed: %v", err)
-	}
-	if stat.Mode().Perm() != 0700 {
-		t.Errorf("expected mode 0700, got %o", stat.Mode().Perm())
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, int(stat.Mode().Perm()), 0700)
+
+	// Make sure we reuse the same directory as last time.
+	got_again, err := tempfile.GetTempDirectory(config_obj, base)
+	assert.NoError(t, err)
+	assert.Equal(t, got_again, got)
 }
 
 func TestGetTempDirectory_SkipsBadSubdirs(t *testing.T) {
 	base := t.TempDir()
-	if err := os.Chmod(base, 0755); err != nil {
-		t.Fatalf("chmod failed: %v", err)
-	}
+	err := os.Chmod(base, 0755)
+	assert.NoError(t, err)
 
-	// Velociraptor0: wrong permissions (0755)
-	dir0 := filepath.Join(base, "Velociraptor0")
-	if err := os.Mkdir(dir0, 0755); err != nil {
-		t.Fatalf("mkdir dir0 failed: %v", err)
-	}
+	// velo_tmp_0: wrong permissions (0755)
+	dir0 := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 0))
+	err = os.Mkdir(dir0, 0755)
+	assert.NoError(t, err)
 
-	// Velociraptor1: a regular file instead of a directory
-	file1 := filepath.Join(base, "Velociraptor1")
-	if err := os.WriteFile(file1, []byte("not a dir"), 0700); err != nil {
-		t.Fatalf("write file1 failed: %v", err)
-	}
+	// velo_tmp_1: a regular file instead of a directory
+	file1 := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 1))
+	err = os.WriteFile(file1, []byte("not a dir"), 0700)
+	assert.NoError(t, err)
 
-	// Velociraptor2: a symlink pointing to a valid 0700 directory
+	// velo_tmp_2: a symlink pointing to a valid 0700 directory
 	targetDir := t.TempDir()
-	if err := os.Chmod(targetDir, 0700); err != nil {
-		t.Fatalf("chmod targetDir failed: %v", err)
-	}
-	link2 := filepath.Join(base, "Velociraptor2")
-	if err := os.Symlink(targetDir, link2); err != nil {
-		t.Fatalf("symlink link2 failed: %v", err)
-	}
+	err = os.Chmod(targetDir, 0700)
+	assert.NoError(t, err)
+
+	link2 := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 2))
+	err = os.Symlink(targetDir, link2)
+	assert.NoError(t, err)
 
 	config_obj := config.GetDefaultConfig()
 	got, err := tempfile.GetTempDirectory(config_obj, base)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	assert.NoError(t, err)
 
-	expected := filepath.Join(base, "Velociraptor3")
-	if got != expected {
-		t.Errorf("expected %q, got %q", expected, got)
-	}
+	expected := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 3))
+	assert.Equal(t, got, expected)
 }
 
+// If the base directory (the one that was specified by configuration)
+// is a symlink, we resolve it at start time, and then continue to use
+// the absolute path in future. This stops the symlink from changing
+// at runtime from under us.
 func TestGetTempDirectory_BaseIsSymlink(t *testing.T) {
 	realDir := t.TempDir()
-	if err := os.Chmod(realDir, 0700); err != nil {
-		t.Fatalf("chmod failed: %v", err)
-	}
+	err := os.Chmod(realDir, 0700)
+	assert.NoError(t, err)
 
 	link := filepath.Join(t.TempDir(), "base_symlink")
-	if err := os.Symlink(realDir, link); err != nil {
-		t.Fatalf("symlink failed: %v", err)
-	}
+	err = os.Symlink(realDir, link)
+	assert.NoError(t, err)
 
 	config_obj := config.GetDefaultConfig()
 	got, err := tempfile.GetTempDirectory(config_obj, link)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != link {
-		t.Errorf("expected symlinked base dir %q to be accepted, got %q", link, got)
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, got, realDir)
 }
 
 func TestGetTempDirectory_FallbackWhenBaseInvalid(t *testing.T) {
@@ -174,8 +157,8 @@ func TestGetTempDirectory_RejectsWrongUID(t *testing.T) {
 		t.Fatalf("chmod failed: %v", err)
 	}
 
-	// Create Velociraptor0 with 0700 owned by nobody (UID 65534 on most Linux distros)
-	dir0 := filepath.Join(base, "Velociraptor0")
+	// Create velo_tmp_0 with 0700 owned by nobody (UID 65534 on most Linux distros)
+	dir0 := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 0))
 	if err := os.Mkdir(dir0, 0700); err != nil {
 		t.Fatalf("mkdir failed: %v", err)
 	}
@@ -189,7 +172,7 @@ func TestGetTempDirectory_RejectsWrongUID(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	expected := filepath.Join(base, "Velociraptor1")
+	expected := filepath.Join(base, fmt.Sprintf(tempfile.VELO_TMP_PATTERN, 1))
 	if got != expected {
 		t.Errorf("expected %q (skipping wrong-UID dir), got %q", expected, got)
 	}

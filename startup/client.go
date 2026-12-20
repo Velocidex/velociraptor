@@ -10,6 +10,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/encrypted_logs"
 	"www.velocidex.com/golang/velociraptor/services/orgs"
+	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/debug"
 	"www.velocidex.com/golang/velociraptor/vql/networking"
@@ -40,6 +41,7 @@ func StartClientServices(
 
 	scope := vql_subsystem.MakeScope()
 	scope.SetLogger(logging.NewPlainLogger(config_obj, &logging.ClientComponent))
+	tempfile.SetTempfile(config_obj)
 
 	vql_subsystem.InstallUnimplemented(scope)
 
