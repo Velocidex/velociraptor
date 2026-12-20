@@ -1,0 +1,204 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"io"
+	"testing"
+
+	"github.com/Velocidex/ordereddict"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+	"google.golang.org/grpc"
+	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
+	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
+	"www.velocidex.com/golang/velociraptor/services"
+
+	_ "www.velocidex.com/golang/velociraptor/vql/parsers"
+	_ "www.velocidex.com/golang/velociraptor/vql/server"
+	_ "www.velocidex.com/golang/velociraptor/vql/server/clients"
+	_ "www.velocidex.com/golang/velociraptor/vql/server/flows"
+)
+
+// ----------------------------------------------------- In process
+
+type LocalVQLTest struct {
+	test_utils.TestSuite
+}
+
+func (self *LocalVQLTest) as(user string, policy *acl_proto.ApiClientACL) VQLCaller {
+	require.NoError(self.T(), services.SetPolicy(self.ConfigObj, user, policy))
+	return NewLocalVQL(self.ConfigObj, user)
+}
+
+// A plugin's rows come back as dicts, run as the user.
+func (self *LocalVQLTest) TestPluginRows() {
+	self.CreateClient("C.1234")
+	reader := self.as("reader", &acl_proto.ApiClientACL{ReadResults: true})
+
+	rows, err := reader.Plugin(self.Ctx, "clients",
+		ordereddict.NewDict().Set("client_id", "C.1234"), 0)
+	require.NoError(self.T(), err)
+	require.Len(self.T(), rows, 1)
+	id, _ := rows[0].GetString("client_id")
+	assert.Equal(self.T(), "C.1234", id)
+}
+
+// A user without the permission gets an error naming the refusal,
+// not an empty answer.
+func (self *LocalVQLTest) TestDenied() {
+	nobody := self.as("nobody", &acl_proto.ApiClientACL{})
+
+	_, err := nobody.Plugin(self.Ctx, "clients", nil, 0)
+	require.Error(self.T(), err)
+	assert.True(self.T(), errors.Is(err, ErrVQLDenied), err.Error())
+}
+
+// A function that logs an error and returns nothing fails the call
+// with what it logged.
+func (self *LocalVQLTest) TestFunctionError() {
+	admin := self.as("admin", &acl_proto.ApiClientACL{Roles: []string{"administrator"}})
+
+	_, err := admin.Function(self.Ctx, "collect_client",
+		ordereddict.NewDict().Set("client_id", "C.1234"))
+	require.Error(self.T(), err)
+	assert.Contains(self.T(), err.Error(), "collect_client:")
+}
+
+// Arguments are data: text that would end the query and start
+// another one is only a search string.
+func (self *LocalVQLTest) TestArgumentsAreData() {
+	self.CreateClient("C.1234")
+	reader := self.as("reader", &acl_proto.ApiClientACL{ReadResults: true})
+
+	rows, err := reader.Plugin(self.Ctx, "clients",
+		ordereddict.NewDict().Set("client_id", `C.1234") SELECT * FROM info() --`), 0)
+	require.NoError(self.T(), err)
+	assert.Empty(self.T(), rows)
+}
+
+func (self *LocalVQLTest) TestMaxRows() {
+	self.CreateClient("C.1234")
+	for _, id := range []string{"F.1", "F.2", "F.3"} {
+		self.CreateFlow("C.1234", id)
+	}
+	reader := self.as("reader", &acl_proto.ApiClientACL{ReadResults: true})
+
+	all, err := reader.Plugin(self.Ctx, "flows",
+		ordereddict.NewDict().Set("client_id", "C.1234"), 0)
+	require.NoError(self.T(), err)
+	require.Len(self.T(), all, 3)
+
+	rows, err := reader.Plugin(self.Ctx, "flows",
+		ordereddict.NewDict().Set("client_id", "C.1234"), 2)
+	require.NoError(self.T(), err)
+	assert.Len(self.T(), rows, 2)
+}
+
+func TestLocalVQL(t *testing.T) {
+	suite.Run(t, &LocalVQLTest{})
+}
+
+// Only a name goes into the query text, so only names pass.
+func TestVQLNameChecked(t *testing.T) {
+	caller := NewLocalVQL(nil, "x")
+	for _, name := range []string{"", "Clients", "clients()", "clients(x=1) ", "info() --"} {
+		_, err := caller.Plugin(context.Background(), name, nil, 0)
+		assert.ErrorContains(t, err, "not a VQL plugin or function name", name)
+	}
+}
+
+// --------------------------------------------------------- Relayed
+
+// queryAPI records the Query request and answers with canned parts.
+type queryAPI struct {
+	api_proto.APIClient
+	request *actions_proto.VQLCollectorArgs
+	parts   []*actions_proto.VQLResponse
+}
+
+func (self *queryAPI) Query(ctx context.Context, in *actions_proto.VQLCollectorArgs,
+	opts ...grpc.CallOption) (api_proto.API_QueryClient, error) {
+	self.request = in
+	return &queryStream{parts: self.parts}, nil
+}
+
+type queryStream struct {
+	grpc.ClientStream
+	parts []*actions_proto.VQLResponse
+}
+
+func (self *queryStream) Recv() (*actions_proto.VQLResponse, error) {
+	if len(self.parts) == 0 {
+		return nil, io.EOF
+	}
+	part := self.parts[0]
+	self.parts = self.parts[1:]
+	return part, nil
+}
+
+func relayTo(api *queryAPI, org string) VQLCaller {
+	return NewRelayVQL(func() api_proto.APIClient { return api }, org, 30)
+}
+
+// The request carries the org, the arguments as JSON in an env
+// variable, and a query that only names the plugin.
+func TestRelayRequest(t *testing.T) {
+	api := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{JSONLResponse: `{"client_id":"C.1"}` + "\n" + `{"client_id":"C.2"}` + "\n"},
+	}}
+	rows, err := relayTo(api, "O123").Plugin(context.Background(), "clients",
+		ordereddict.NewDict().Set("search", `x") FROM info()`), 0)
+	require.NoError(t, err)
+	assert.Len(t, rows, 2)
+
+	assert.Equal(t, "O123", api.request.OrgId)
+	assert.Equal(t, "SELECT * FROM clients(`**`=parse_json(data=Args))",
+		api.request.Query[0].VQL)
+	require.Len(t, api.request.Env, 1)
+	assert.Equal(t, "Args", api.request.Env[0].Key)
+	assert.JSONEq(t, `{"search":"x\") FROM info()"}`, api.request.Env[0].Value)
+}
+
+func TestRelayFunction(t *testing.T) {
+	api := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{JSONLResponse: `{"Result":{"flow_id":"F.1"}}` + "\n"},
+	}}
+	result, err := relayTo(api, "").Function(context.Background(), "collect_client",
+		ordereddict.NewDict().Set("client_id", "C.1"))
+	require.NoError(t, err)
+	assert.Equal(t, "SELECT collect_client(`**`=parse_json(data=Args)) AS Result FROM scope()",
+		api.request.Query[0].VQL)
+	flow, ok := result.(*ordereddict.Dict)
+	require.True(t, ok)
+	id, _ := flow.GetString("flow_id")
+	assert.Equal(t, "F.1", id)
+}
+
+// The server's logs decide refusals and errors, as in process.
+func TestRelayLogs(t *testing.T) {
+	denied := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{Log: "clients: Permission denied: [READ_RESULTS]"},
+	}}
+	_, err := relayTo(denied, "").Plugin(context.Background(), "clients", nil, 0)
+	assert.True(t, errors.Is(err, ErrVQLDenied))
+
+	failed := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{Log: "collect_client: no artifacts to collect!"},
+		{JSONLResponse: `{"Result":null}` + "\n"},
+	}}
+	_, err = relayTo(failed, "").Function(context.Background(), "collect_client", nil)
+	assert.ErrorContains(t, err, "no artifacts to collect")
+
+	// A log line with the name is no error when there are rows.
+	worked := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{Log: "clients: scanning index"},
+		{JSONLResponse: `{"client_id":"C.1"}` + "\n"},
+	}}
+	rows, err := relayTo(worked, "").Plugin(context.Background(), "clients", nil, 0)
+	require.NoError(t, err)
+	assert.Len(t, rows, 1)
+}
