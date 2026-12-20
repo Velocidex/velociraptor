@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"go.lsp.dev/protocol"
-	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/vfilter"
 )
 
@@ -15,11 +14,9 @@ func (self *LSPServer) FoldingRanges(
 	ctx context.Context,
 	params *protocol.FoldingRangeParams) ([]protocol.FoldingRange, error) {
 
-	self.mu.Lock()
-	doc, pres := self.documents[params.TextDocument.URI]
-	self.mu.Unlock()
-	if !pres {
-		return nil, utils.NotFoundError
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
+	if err != nil {
+		return nil, err
 	}
 
 	// Collect the spans of all top level queries and definitions.

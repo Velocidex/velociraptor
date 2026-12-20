@@ -14,7 +14,7 @@ func (self *LSPServer) InlayHint(
 	ctx context.Context,
 	params *protocol.InlayHintParams) ([]protocol.InlayHint, error) {
 
-	doc, err := self.GetDoc(params.TextDocument.URI)
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
 	if err != nil {
 		return nil, err
 	}
