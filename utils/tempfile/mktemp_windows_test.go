@@ -61,8 +61,8 @@ func TestGetTempDirectory_BaseTooPermissive_CreatesSubdir(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 
-	goldie.Assert(t, "BaseTooPermissive_CreatesSubdir", []byte(strings.ReplaceAll(
-		string(out), base, "<base>")))
+	goldie.Assert(t, "BaseTooPermissive_CreatesSubdir",
+		[]byte(strings.TrimSpace(strings.ReplaceAll(string(out), base, "<base>"))))
 
 	// Make sure we reuse the same directory as last time.
 	got_again, err := tempfile.GetTempDirectory(config_obj, base)
