@@ -88,6 +88,7 @@ func (self *SanityChecks) CheckSecuritySettings(
 			"orgs",
 			"secrets",
 			"users",
+			"clients/server/metadata",
 		}
 	}
 

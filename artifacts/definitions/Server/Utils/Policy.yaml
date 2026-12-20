@@ -14,7 +14,7 @@ parameters:
 - name: OutputFilePath
   type: string
   description: Where to write the modified configuration file.
-  default: /tmp/1.yaml
+  default: /tmp/modified_config.yaml
 
 - name: GUIAccessByIP
   type: csv

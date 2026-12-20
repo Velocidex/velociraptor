@@ -1400,6 +1400,10 @@ message Defaults {
     // record though. Enabling this will also write them to disk.
     bool write_internal_events = 53;
 
+    // The temporary directory to set. This overrides the
+    // Client.tempdir_* settings and can also apply to the server.
+    string tempdir = 61;
+
     // DEPRECATED: The below are deprecated and will be moved by the
     // upgrade code.
     repeated string allowed_plugins = 10;
