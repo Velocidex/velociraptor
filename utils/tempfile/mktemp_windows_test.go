@@ -37,13 +37,16 @@ func TestGetTempDirectory_BaseHas0700(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, got, base)
 
-	goldie.Assert(t, "BaseHas0700", []byte(strings.ReplaceAll(
-		string(out), base, "<base>")))
+	goldie.Assert(t, "BaseHas0700", []byte(strings.TrimSpace(strings.ReplaceAll(
+		string(out), base, "<base>"))))
 }
 
 func TestGetTempDirectory_BaseTooPermissive_CreatesSubdir(t *testing.T) {
-	base := t.TempDir()
-	err := allowAllDirPermissions(base)
+	raw_base := t.TempDir()
+	base, err := filepath.EvalSymlinks(raw_base)
+	assert.NoError(t, err)
+
+	err = allowAllDirPermissions(base)
 	assert.NoError(t, err)
 
 	config_obj := config.GetDefaultConfig()
