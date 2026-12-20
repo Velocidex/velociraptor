@@ -443,7 +443,7 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 		}
 	}
 
-	// windash and cased change how the comparator matches, and neq
+	// windash and cased change how the comparator matches, and `neq`
 	// negates the outcome of the comparison, so they apply regardless
 	// of where they appear in the modifier list.
 	use_windash := false
@@ -538,7 +538,7 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 		}
 	}
 
-	// neq negates the result of all the other modifiers, so it must
+	// `neq` negates the result of all the other modifiers, so it must
 	// come last.
 	if use_neq {
 		res = append(res, negate{})

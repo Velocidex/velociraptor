@@ -18,7 +18,7 @@ func TestSigmaNeqModifier(t *testing.T) {
 		actual    []any
 		match     bool
 	}{
-		// Standalone neq is the negation of an exact match, case
+		// Standalone `neq` is the negation of an exact match, case
 		// insensitive like the default comparison.
 		{[]string{"neq"}, []any{"admin"}, []any{"guest"}, true},
 		{[]string{"neq"}, []any{"admin"}, []any{"admin"}, false},
@@ -37,7 +37,7 @@ func TestSigmaNeqModifier(t *testing.T) {
 		{[]string{"neq"}, []any{"*.exe"}, []any{"notepad.exe"}, false},
 		{[]string{"neq"}, []any{"*.exe"}, []any{"script.ps1"}, true},
 
-		// Negates the other modifiers, wherever neq appears.
+		// Negates the other modifiers, wherever `neq` appears.
 		{[]string{"contains", "neq"}, []any{"evil"}, []any{"run EvilProc"}, false},
 		{[]string{"neq", "contains"}, []any{"evil"}, []any{"run goodproc"}, true},
 		{[]string{"contains", "all", "neq"}, []any{"alpha", "beta"}, []any{"alpha beta"}, false},
