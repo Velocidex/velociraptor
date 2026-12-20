@@ -168,6 +168,11 @@ exit $RETVAL
 		// installs. We create the relevant files in this script based
 		// on detecting the type of system we are running on.
 		"Postin": `
+# Create the default privileged tool cache directory.
+mkdir -p /var/lib/velociraptor/tools
+chmod 0700 /var/lib/velociraptor/tools
+chown root:root /var/lib/velociraptor/tools
+
 # Lock down permissions on the config file.
 chmod -R go-r $(dirname "{{.ConfigPath}}")
 chown root:root {{.VelociraptorBinaryPath}}
@@ -323,6 +328,11 @@ chmod 755 {{.VelociraptorBinaryPath}}
 	DebClientTemplates = map[string]string{
 		"ServiceDefinition": RPMClientTemplate["ServiceDefinition"],
 		"PostInst": `
+# Create the default privileged tool cache directory.
+mkdir -p /var/lib/velociraptor/tools
+chmod 0700 /var/lib/velociraptor/tools
+chown root:root /var/lib/velociraptor/tools
+
 # Lock down permissions on the config file.
 chmod -R go-r $(dirname "{{.ConfigPath}}")
 chown root:root {{.VelociraptorBinaryPath}}

@@ -104,6 +104,12 @@ func (self UserOptionsFunction) Call(
 		}
 	}
 
+	// NOTE: Every user can see all other user's options including
+	// export password - We do not consider the download password a
+	// secret as it is just used to protect the exported ZIP from
+	// local security software. Allowing users to see other user's
+	// export password helps collaboration. See
+	// https://docs.velociraptor.app/docs/gui/user_preferences/
 	options, err := users_manager.GetUserOptions(ctx, arg.Username)
 	if err != nil {
 		scope.Log("user_options: %v", err)

@@ -8,6 +8,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/orgs"
+	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/parsers/journald"
 )
@@ -23,6 +24,7 @@ func StartToolServices(
 
 	scope := vql_subsystem.MakeScope()
 	scope.SetLogger(logging.NewPlainLogger(config_obj, &logging.ToolComponent))
+	tempfile.SetTempfile(config_obj)
 
 	vql_subsystem.InstallUnimplemented(scope)
 	journald.StartGlobalJournaldService(ctx, config_obj)

@@ -35,3 +35,6 @@ startswith
 endswith
 tombstoned
 extensionless
+
+chmod
+cacls

@@ -63,6 +63,8 @@ func GetDefaultConfig() *config_proto.Config {
 				"velociraptor.writeback.yaml",
 			Level2WritebackSuffix: ".bak",
 			TempdirWindows:        "$ProgramFiles\\Velociraptor\\Tools",
+			TempdirLinux:          "/var/lib/velociraptor/tools",
+			TempdirDarwin:         "/Library/Application Support/Velociraptor/Tools",
 			MaxPoll:               60,
 			ServerUrls: []string{
 				"https://127.0.0.1:8889/",

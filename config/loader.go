@@ -3,7 +3,6 @@ package config
 import (
 	"crypto/sha256"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services/writeback"
 	"www.velocidex.com/golang/velociraptor/utils"
-	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 )
 
 var (
@@ -68,15 +66,10 @@ func (self *Loader) WithTempdir(tmpdir string) *Loader {
 	self.validators = append(self.validators, validatorFunction{
 		name: "WithTempdir",
 		validator: func(self *Loader, config_obj *config_proto.Config) error {
-			// Expand the tmpdir if needed.
-			tmpdir = utils.ExpandEnv(tmpdir)
-
-			err := tempfile.SetTempDir(tmpdir)
-			if err != nil {
-				self.Log("Can not write in temp directory to <red>%v</red>", tmpdir)
-				return HardError{err}
+			if config_obj.Defaults == nil {
+				config_obj.Defaults = &config_proto.Defaults{}
 			}
-			self.Log("Setting temp directory to <green>%v", tmpdir)
+			config_obj.Defaults.Tempdir = tmpdir
 			return nil
 		}})
 	return self
@@ -563,7 +556,7 @@ func (self *Loader) LoadAndValidate() (*config_proto.Config, error) {
 func read_config_from_file(filename string) (*config_proto.Config, error) {
 	result := &config_proto.Config{}
 
-	data, err := ioutil.ReadFile(filename)
+	data, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -578,7 +571,7 @@ func read_config_from_file(filename string) (*config_proto.Config, error) {
 func read_api_config_from_file(filename string) (*config_proto.Config, error) {
 	result := &config_proto.Config{ApiConfig: &config_proto.ApiClientConfig{}}
 
-	data, err := ioutil.ReadFile(filename)
+	data, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
