@@ -3046,6 +3046,154 @@
   }
  ],
  "cased with an unsupported modifier": [],
+ "neq modifier matches fields that differ from every value": [
+  {
+   "Row": 4,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Neq Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "User",
+          "modifiers": [
+           "neq"
+          ],
+          "values": [
+           "SYSTEM",
+           "LOCAL SERVICE"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "User": "alice",
+   "Row": 2,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Neq Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "User",
+          "modifiers": [
+           "neq"
+          ],
+          "values": [
+           "SYSTEM",
+           "LOCAL SERVICE"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with neq modifier": [
+  {
+   "Foo": "a",
+   "Bar": "b",
+   "Row": 2,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref Neq",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref",
+           "neq"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
  "exists modifier checks field presence and absence": [
   {
    "CommandLine": "",

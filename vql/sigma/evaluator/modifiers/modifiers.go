@@ -380,7 +380,7 @@ func ResolveFieldRef(modifiers []string) (func(value any) any, error) {
 	has_cased := false
 	for _, m := range modifiers {
 		switch {
-		case m == FieldRef:
+		case m == FieldRef, m == Neq:
 		case m == "cased":
 			has_cased = true
 		case fieldRefNumericModifiers[m]:
@@ -443,10 +443,12 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 		}
 	}
 
-	// windash and cased change how the comparator matches, so they
-	// apply regardless of where they appear in the modifier list.
+	// windash and cased change how the comparator matches, and neq
+	// negates the outcome of the comparison, so they apply regardless
+	// of where they appear in the modifier list.
 	use_windash := false
 	use_cased := false
+	use_neq := false
 	filtered := make([]string, 0, len(modifiers))
 	for _, m := range modifiers {
 		switch m {
@@ -455,6 +457,9 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 			continue
 		case "cased":
 			use_cased = true
+			continue
+		case Neq:
+			use_neq = true
 			continue
 		case FieldRef:
 			// Handled by the evaluator, see FieldRef.
@@ -531,6 +536,12 @@ func GetModifiers(modifiers []string) (res []ValueModifier, err error) {
 				res[i] = AllComparator{comp: windashComparator{comp: t.comp}}
 			}
 		}
+	}
+
+	// neq negates the result of all the other modifiers, so it must
+	// come last.
+	if use_neq {
+		res = append(res, negate{})
 	}
 
 	return res, nil
