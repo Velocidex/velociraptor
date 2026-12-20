@@ -1,0 +1,38 @@
+Parameters:
+  RATDir: /artifacts/testdata/files/remote_access
+
+Queries:
+  # AnyDesk service and user logs: connection_trace.txt in UTF-16LE
+  # and ANSI, and the trace files. The local Client-ID line and lines
+  # that are not trace lines are skipped, and each RemoteLogin is
+  # linked to the Client-ID logged before it. Files are read in no
+  # fixed order, so the rows are sorted. The vmci provider of
+  # RDPAuth_System.evtx stands in for ScreenConnect, which logs
+  # classic events with unnamed Data fields as well.
+  - SELECT Tool, Time, Event, Direction, RemoteId, RemoteIP, User, Message,
+           regex_replace(source=Source, re='''^.+[\\/]''', replace="") AS Source
+    FROM Artifact.Windows.Applications.RemoteAccessTools(
+      Accessor="file",
+      AnyDeskTraceGlobs=[
+        srcDir + RATDir + "/ProgramData/AnyDesk*/*.trace",
+        srcDir + RATDir + "/Users/*/AppData/Roaming/AnyDesk*/*.trace"],
+      AnyDeskConnectionGlobs=[
+        srcDir + RATDir + "/ProgramData/AnyDesk*/connection_trace.txt",
+        srcDir + RATDir + "/Users/*/AppData/Roaming/AnyDesk*/connection_trace.txt"],
+      ScreenConnectEvtxGlob=srcDir + "/artifacts/testdata/files/RDPAuth_System.evtx",
+      ScreenConnectProviderRegex="^vmci$")
+    ORDER BY Time
+
+  # The time filter applies to every tool, and no ScreenConnect
+  # provider gives no rows. A single glob is passed as JSON, as the
+  # GUI does.
+  - SELECT Tool, Time, Event, RemoteId
+    FROM Artifact.Windows.Applications.RemoteAccessTools(
+      Accessor="file",
+      AnyDeskTraceGlobs=format(format='["%s"]',
+        args=srcDir + RATDir + "/ProgramData/AnyDesk*/*.trace"),
+      AnyDeskConnectionGlobs=format(format='["%s"]',
+        args=srcDir + RATDir + "/ProgramData/AnyDesk*/connection_trace.txt"),
+      ScreenConnectEvtxGlob=srcDir + "/artifacts/testdata/files/RDPAuth_System.evtx",
+      DateAfter="2026-11-03T22:00:00Z", DateBefore="2026-11-04T00:00:00Z")
+    ORDER BY Time

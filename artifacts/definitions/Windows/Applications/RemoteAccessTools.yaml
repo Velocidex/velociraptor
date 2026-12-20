@@ -1,0 +1,275 @@
+name: Windows.Applications.RemoteAccessTools
+description: |
+  Parses the logs of the AnyDesk and ScreenConnect (ConnectWise
+  Control) remote access tools to show who connected to the machine,
+  when and from where.
+
+  Intruders often use legitimate remote access tools for hands on
+  keyboard access, and the tools' own logs are often the only record
+  of the remote side (MITRE ATT&CK T1219).
+
+  Every row has the same columns, whichever tool it comes from, so the
+  results of a hunt can be sorted and filtered across tools:
+
+  * `Tool`: `AnyDesk` or `ScreenConnect`.
+  * `Event`: what happened, see below.
+  * `Direction`: `Incoming` or `Outgoing`, when the log says.
+  * `RemoteId`: the AnyDesk id of the other side.
+  * `RemoteIP`: the public address the other side connected from.
+  * `User`: the profile the log belongs to. Logs of the AnyDesk
+    service, under `ProgramData`, have no user.
+  * `Message`: the log line or event message.
+  * `Source`: the log file, or for ScreenConnect the event provider,
+    whose name holds the id of the ScreenConnect instance.
+
+  AnyDesk events:
+
+  * From `connection_trace.txt`, `Connection`: one row per incoming or
+    outgoing connection, with the remote id. The message holds the
+    authentication: `User` when a user accepted the connection,
+    `Passwd` for the unattended access password and `Token` for a
+    saved login.
+  * From `ad.trace` and `ad_svc.trace`:
+    * `IncomingRequest`: a remote id asked to connect.
+    * `RemoteLogin`: the public address and port of the remote side,
+      with the remote id when the trace links them.
+    * `SessionRequest`: the alias and id of the remote side of a
+      session.
+    * `Authenticated`: how the session was allowed.
+    * `SessionStarted` and `SessionStopped`.
+    * `FileTransfer`: the start of a file transfer, with the folder
+      or file when the line names it.
+
+  ScreenConnect events are read from the Application event log, where
+  the client logs to a provider named `ScreenConnect Client (<id>)`.
+  They are sorted by their message into `Connected`, `Disconnected`,
+  `FileTransfer`, `Command` and `Other`.
+
+  NOTES:
+
+  * AnyDesk trace times are in UTC. Times in `connection_trace.txt`
+    only have minutes.
+  * `connection_trace.txt` is UTF-16LE in recent versions and ANSI in
+    older ones, both are read.
+  * The file transfer lines of AnyDesk and the ScreenConnect messages
+    change between versions, so their `Event` is matched on keywords.
+    Check the `Message` column.
+
+reference:
+  - https://attack.mitre.org/techniques/T1219/
+  - https://support.anydesk.com/knowledge/trace-files
+  - https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-025a
+
+author: Abdelghafour Bouhdyd
+
+type: CLIENT
+
+precondition: SELECT OS From info() where OS = 'windows'
+
+parameters:
+  - name: AnyDeskTraceGlobs
+    type: json_array
+    description: Globs matching the AnyDesk trace files.
+    default: |
+      ["C:/ProgramData/AnyDesk*/*.trace",
+       "C:/Users/*/AppData/Roaming/AnyDesk*/*.trace",
+       "C:/Windows/System32/config/systemprofile/AppData/Roaming/AnyDesk*/*.trace"]
+  - name: AnyDeskConnectionGlobs
+    type: json_array
+    description: Globs matching the AnyDesk connection_trace.txt files.
+    default: |
+      ["C:/ProgramData/AnyDesk*/connection_trace.txt",
+       "C:/Users/*/AppData/Roaming/AnyDesk*/connection_trace.txt",
+       "C:/Windows/System32/config/systemprofile/AppData/Roaming/AnyDesk*/connection_trace.txt"]
+  - name: ScreenConnectEvtxGlob
+    description: Event logs searched for ScreenConnect events.
+    default: C:/Windows/System32/winevt/Logs/Application.evtx
+  - name: ScreenConnectProviderRegex
+    type: regex
+    description: Event providers of the ScreenConnect client.
+    default: ^ScreenConnect Client
+  - name: Accessor
+    description: |
+      Accessor used to read the logs. `auto` falls back to the `ntfs`
+      accessor when a file is locked.
+    default: auto
+  - name: DateAfter
+    type: timestamp
+    description: Only return events after this time.
+  - name: DateBefore
+    type: timestamp
+    description: Only return events before this time.
+
+export: |
+  -- connection_trace.txt is UTF-16LE in recent versions, which always
+  -- has NUL bytes in text, and ANSI in older ones.
+  LET RATDecode(Data) = regex_replace(
+      source=if(condition=Data =~ '''\x00''',
+                then=utf16(string=Data), else=Data),
+      re='''^\x{FEFF}''', replace="")
+
+  -- The profile a log belongs to, from its path.
+  LET RATUser(Path) = parse_string_with_regex(
+      string=Path,
+      regex='''.*[\\/]Users[\\/](?P<User>[^\\/]+)[\\/]AppData[\\/]''').User || ""
+
+  LET AnyDeskConnectionRegex = '''^(?P<Direction>Incoming|Outgoing)\s+(?P<Date>\d{4}-\d{2}-\d{2}), (?P<Time>\d{2}:\d{2})\s+(?P<Auth>\S+)\s+(?P<Alias>.*?)\s*(?P<RemoteId>\d+)\s*$'''
+
+  LET AnyDeskConnections = SELECT * FROM foreach(
+    row={
+      SELECT OSPath FROM glob(globs=AnyDeskConnectionGlobs, accessor=Accessor)
+      WHERE NOT IsDir
+    },
+    query={
+      SELECT * FROM foreach(
+        row={
+          SELECT parse_string_with_regex(string=_value,
+                   regex=AnyDeskConnectionRegex) AS R,
+                 regex_replace(source=_value, re='''\s+''', replace=" ") AS Line
+          FROM foreach(row=split(
+            string=RATDecode(Data=read_file(filename=OSPath, accessor=Accessor)),
+            sep='''\r?\n'''))
+        },
+        query={
+          SELECT "AnyDesk" AS Tool,
+                 timestamp(string=R.Date + " " + R.Time + ":00") AS Time,
+                 "Connection" AS Event,
+                 R.Direction AS Direction,
+                 R.RemoteId AS RemoteId,
+                 "" AS RemoteIP,
+                 RATUser(Path=OSPath.String) AS User,
+                 Line AS Message,
+                 OSPath.String AS Source
+          FROM scope()
+          WHERE R.RemoteId
+        })
+    })
+
+  LET AnyDeskTraceRegex = '''^\s*(?P<Level>\w+) (?P<Time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)\s+(?P<Process>\S+)\s+(?P<Pid>\d+)\s+(?P<Tid>\d+)\s+(?:(?P<Fiber>\d+)\s+)?(?P<Component>\S+) - (?P<Message>.*?)\s*$'''
+
+  -- The trace lines used by this artifact, which keeps large traces
+  -- fast to process.
+  LET AnyDeskInteresting = '''Accept request from \d|Client-ID: \d+ \(FPR|Logged in from |Incoming session request: |: Authenticated |Session started|Session stopped|Preparing files in|(Download|Upload) started'''
+
+  -- The ClientId rows only link a RemoteLogin to its remote id.
+  LET AnyDeskTraceEvents <= (
+    dict(Event="IncomingRequest", Direction="Incoming",
+         Re='''^Accept request from (?P<RemoteId>\d+)'''),
+    dict(Event="ClientId", Direction="Incoming",
+         Re='''^Client-ID: (?P<RemoteId>\d+) \(FPR'''),
+    dict(Event="RemoteLogin", Direction="Incoming",
+         Re='''^Logged in from (?P<RemoteIP>.+):(?P<RemotePort>\d+) on relay'''),
+    dict(Event="SessionRequest", Direction="Incoming",
+         Re='''^Incoming session request: (?P<Alias>.*) \((?P<RemoteId>\d+)\)$'''),
+    dict(Event="Authenticated", Direction="Incoming",
+         Re='''^\d+: Authenticated '''),
+    dict(Event="SessionStarted", Direction="",
+         Re='''^Session started'''),
+    dict(Event="SessionStopped", Direction="",
+         Re='''^Session stopped'''),
+    dict(Event="FileTransfer", Direction="",
+         Re='''Preparing files in|(Download|Upload) started''')
+  )
+
+  LET AnyDeskClassify(Line) = SELECT Event, Direction,
+      parse_string_with_regex(string=Line.Message, regex=Re) AS F
+    FROM foreach(row=AnyDeskTraceEvents)
+    WHERE Line.Message =~ Re
+    LIMIT 1
+
+  LET AnyDeskTraceRows(OSPath) = SELECT count() AS LineNo, * FROM foreach(
+    row={
+      SELECT Line FROM parse_lines(filename=OSPath, accessor=Accessor)
+      WHERE Line =~ AnyDeskInteresting
+    },
+    query={
+      SELECT L, AnyDeskClassify(Line=L)[0] AS C
+      FROM foreach(row={
+        SELECT parse_string_with_regex(string=Line, regex=AnyDeskTraceRegex) AS L
+        FROM scope()
+      })
+      WHERE L.Time AND C.Event
+    })
+
+  LET AnyDeskTrace = SELECT * FROM foreach(
+    row={
+      SELECT OSPath FROM glob(globs=AnyDeskTraceGlobs, accessor=Accessor)
+      WHERE NOT IsDir
+    },
+    query={
+      SELECT * FROM foreach(
+        row={
+          SELECT AnyDeskTraceRows(OSPath=OSPath) AS Rows FROM scope()
+        },
+        query={
+          SELECT "AnyDesk" AS Tool,
+                 timestamp(string=L.Time) AS Time,
+                 C.Event AS Event,
+                 C.Direction AS Direction,
+                 -- A login is linked to the Client-ID line logged just
+                 -- before it by the same process and fiber.
+                 C.F.RemoteId || if(condition=C.Event = "RemoteLogin",
+                   then=filter(list=Rows,
+                     condition="x=>x.C.Event = 'ClientId' AND x.L.Pid = L.Pid AND x.L.Fiber = L.Fiber AND x.LineNo < LineNo")[-1].C.F.RemoteId) || "" AS RemoteId,
+                 C.F.RemoteIP || "" AS RemoteIP,
+                 RATUser(Path=OSPath.String) AS User,
+                 L.Message AS Message,
+                 OSPath.String AS Source
+          FROM foreach(row=Rows)
+          WHERE C.Event != "ClientId"
+        })
+    })
+
+  LET ScreenConnectEvents = SELECT * FROM foreach(
+    row={
+      SELECT OSPath FROM glob(globs=ScreenConnectEvtxGlob, accessor=Accessor)
+      WHERE NOT IsDir
+    },
+    query={
+      SELECT * FROM foreach(
+        row={
+          SELECT System.TimeCreated.SystemTime AS EventTime,
+                 System.Provider.Name AS Provider,
+                 if(condition=typeof(x=EventData.Data) = "string",
+                    then=EventData.Data,
+                    else=join(array=filter(list=EventData.Data, condition="x=>x"),
+                              sep="\n")) AS Text
+          FROM parse_evtx(filename=OSPath, accessor=Accessor)
+          WHERE System.Provider.Name =~ ScreenConnectProviderRegex
+        },
+        query={
+          SELECT "ScreenConnect" AS Tool,
+                 timestamp(epoch=EventTime) AS Time,
+                 if(condition=Text =~ '''(?i)\bdisconnected\b''', then="Disconnected",
+                 else=if(condition=Text =~ '''(?i)\bconnected\b''', then="Connected",
+                 else=if(condition=Text =~ '''(?i)transferred files|file transfer''', then="FileTransfer",
+                 else=if(condition=Text =~ '''(?i)executed command|ran command|command of length''', then="Command",
+                 else="Other")))) AS Event,
+                 "Incoming" AS Direction,
+                 "" AS RemoteId,
+                 "" AS RemoteIP,
+                 "" AS User,
+                 Text AS Message,
+                 Provider AS Source
+          FROM scope()
+        })
+    })
+
+sources:
+  - query: |
+      LET PARSE_TZ <= "UTC"
+
+      LET DateAfterTime <= if(condition=DateAfter,
+        then=timestamp(epoch=DateAfter), else=timestamp(epoch="1600-01-01"))
+      LET DateBeforeTime <= if(condition=DateBefore,
+        then=timestamp(epoch=DateBefore), else=timestamp(epoch="2200-01-01"))
+
+      SELECT * FROM chain(
+        a=AnyDeskConnections,
+        b=AnyDeskTrace,
+        c=ScreenConnectEvents)
+      WHERE Time > DateAfterTime AND Time < DateBeforeTime
+
+column_types:
+  - name: Time
+    type: timestamp
