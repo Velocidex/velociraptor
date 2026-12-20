@@ -16,13 +16,13 @@ import (
 )
 
 type UserOptionsFunctionArgs struct {
-	Username        string              `vfilter:"required,field=user,doc=The user to create or update."`
+	Username        string              `vfilter:"required,field=user,doc=The user whose GUI options to read or update."`
 	Theme           string              `vfilter:"optional,field=theme,doc=Set the user's theme."`
 	Timezone        string              `vfilter:"optional,field=timezone,doc=Set the user's timezone."`
 	Lang            string              `vfilter:"optional,field=lang,doc=Set the user's language."`
 	Org             string              `vfilter:"optional,field=org,doc=Set the user's default org id."`
 	Links           vfilter.StoredQuery `vfilter:"optional,field=links,doc=Set the user's default links. This should be a list of dicts with columns: type, text, url, icon_url, new_tab, encode, parameter, method, disabled."`
-	DefaultPassword string              `vfilter:"optional,field=default_password,doc=Set the user's default password for Zip Exports."`
+	DefaultPassword string              `vfilter:"optional,field=default_password,doc=Set the user's default password for Zip Exports. This is a shared secret, not a private credential, and can be read by other users."`
 }
 
 type UserOptionsFunction struct{}
@@ -104,11 +104,12 @@ func (self UserOptionsFunction) Call(
 		}
 	}
 
-	// NOTE: Every user can see all other user's options including
-	// export password - We do not consider the download password a
-	// secret as it is just used to protect the exported ZIP from
-	// local security software. Allowing users to see other user's
-	// export password helps collaboration. See
+	// NOTE: This read is deliberately not ACL-gated: every user can
+	// read every other user's options, including their download
+	// password. The download password is a shared secret, not a
+	// private credential - it only protects exported ZIP files from
+	// local security software, and allowing users to see each other's
+	// download password helps collaboration. See
 	// https://docs.velociraptor.app/docs/gui/user_preferences/
 	options, err := users_manager.GetUserOptions(ctx, arg.Username)
 	if err != nil {
@@ -122,7 +123,7 @@ func (self UserOptionsFunction) Call(
 func (self UserOptionsFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
 		Name:    "user_options",
-		Doc:     "Update and read the user options",
+		Doc:     "Read and update the GUI options for a user",
 		ArgType: type_map.AddType(scope, &UserOptionsFunctionArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
