@@ -26,9 +26,15 @@ uuid
 freelist
 rpc
 mcp
+sandboxed
+streamable
+webview
 windash
 
 startswith
 endswith
 tombstoned
 extensionless
+
+chmod
+cacls

@@ -19,9 +19,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Package mcp is a Model Context Protocol (MCP) proxy for AI clients.
 //
 // Like the LSP proxy (services/lsp/client), it runs locally next to
-// its client, speaks the protocol over stdio, and translates every
-// request into calls on the Velociraptor API, as the API user in the
-// API client config. The server enforces that user's permissions and
+// its client and speaks the protocol over stdio, or serves it over
+// HTTP to callers with a bearer token (http.go). Either way it
+// translates every request into calls on the Velociraptor API, as
+// the API user in the API client config. The server enforces that user's permissions and
 // writes its own audit records, so this package adds no permission
 // checks of its own: tiers only decide which tools a model can see.
 // See README.md.
@@ -280,7 +281,7 @@ type deniedCalls interface {
 // how long it took, how big the reply was, what the server refused
 // within it and any error.
 func (self *Server) logCall(tool string, args any, started time.Time,
-	reply any, err error) {
+	reply any, err error, caller []any) {
 	size := 0
 	if reply != nil {
 		if data, e := json.Marshal(reply); e == nil {
@@ -293,6 +294,7 @@ func (self *Server) logCall(tool string, args any, started time.Time,
 		"ms", time.Since(started).Milliseconds(),
 		"reply_bytes", size,
 	}
+	attrs = append(attrs, caller...)
 	if d, ok := reply.(deniedCalls); ok && len(d.deniedCalls()) > 0 {
 		attrs = append(attrs, "denied", d.deniedCalls())
 	}
@@ -319,6 +321,7 @@ func wrap[In, Out any](self *Server, tool string,
 	return func(ctx context.Context, req *sdk.CallToolRequest, in In) (
 		*sdk.CallToolResult, Out, error) {
 		started := time.Now()
+		caller := callerAttrs(req)
 		if req != nil && req.Session != nil {
 			ctx = context.WithValue(ctx, sessionKey{}, req.Session)
 		}
@@ -338,7 +341,7 @@ func wrap[In, Out any](self *Server, tool string,
 				// The raw gRPC text (connection refused, dial tcp
 				// ...) says nothing the model can act on. The log
 				// keeps it.
-				self.logCall(tool, in, started, nil, err)
+				self.logCall(tool, in, started, nil, err, caller)
 				return nil, zero, fmt.Errorf("%s: %w", tool, errUnreachable)
 			}
 			// The server is up, so the error is its own: in production
@@ -351,10 +354,10 @@ func wrap[In, Out any](self *Server, tool string,
 		if errors.As(err, &need) {
 			// Not a failure: the tool asks the user something and
 			// is called again with the answer.
-			self.logCall(tool, in, started, nil, err)
+			self.logCall(tool, in, started, nil, err, caller)
 			return &sdk.CallToolResult{InputRequests: need.requests}, zero, nil
 		}
-		self.logCall(tool, in, started, out, err)
+		self.logCall(tool, in, started, out, err, caller)
 		if err != nil {
 			return nil, zero, fmt.Errorf("%s: %w", tool, err)
 		}

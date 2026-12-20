@@ -117,6 +117,19 @@ func (self *VQLRuleEvaluator) evaluateSearch(
 eventMatcher:
 	for _, eventMatcher := range search.EventMatchers {
 		for _, fieldMatcher := range eventMatcher {
+			if utils.InString(fieldMatcher.Modifiers, modifiers.Exists) {
+				want, err := modifiers.ResolveExists(
+					fieldMatcher.Modifiers, fieldMatcher.Values)
+				if err != nil {
+					return false, err
+				}
+				present := self.FieldExistsInEvent(
+					ctx, scope, fieldMatcher.Field, event)
+				if present != want {
+					continue eventMatcher
+				}
+				continue
+			}
 
 			// Get the field value.
 			values, err := self.GetFieldValuesFromEvent(
@@ -209,6 +222,24 @@ func (self *VQLRuleEvaluator) applyModifiers(
 		}
 	}
 	return false
+}
+
+func (self *VQLRuleEvaluator) FieldExistsInEvent(
+	ctx context.Context, scope types.Scope,
+	field string, event *Event) bool {
+
+	// There is a field mapping - evaluate it. In VQL, a missing
+	// attribute evaluates to types.Null{}.
+	lambda, err := self.fieldmappings.Get(field)
+	if err == nil {
+		return !utils.IsNil(event.Reduce(ctx, scope, field, lambda))
+	}
+
+	value, ok := event.Get(field)
+	if !ok {
+		return false
+	}
+	return !utils.IsNil(value)
 }
 
 func (self *VQLRuleEvaluator) GetFieldValuesFromEvent(

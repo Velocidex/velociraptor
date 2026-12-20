@@ -5,6 +5,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/orgs"
+	"www.velocidex.com/golang/velociraptor/utils/tempfile"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 )
 
@@ -16,6 +17,7 @@ func StartPoolClientServices(
 
 	scope := vql_subsystem.MakeScope()
 	scope.SetLogger(logging.NewPlainLogger(config_obj, &logging.ClientComponent))
+	tempfile.SetTempfile(config_obj)
 
 	vql_subsystem.InstallUnimplemented(scope)
 

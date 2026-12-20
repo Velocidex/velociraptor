@@ -24,7 +24,12 @@ import (
 #include <mach/vm_statistics.h>
 #include <libproc.h>
 
-mach_port_t   get_task_self () ;
+// Our own, static: accessors/process defines a get_task_self of its
+// own, so declaring that one here links only where both packages are
+// built in, and not in this package's tests.
+static mach_port_t vad_task_self(void) {
+  return mach_task_self();
+}
 */
 import "C"
 
@@ -111,12 +116,12 @@ func (self VADPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfil
 func GetVads(pid int64) (res []*VMemInfo, err error) {
 	var task C.task_t
 
-	kr := C.task_for_pid(C.get_task_self(), C.int(pid), &task)
+	kr := C.task_for_pid(C.vad_task_self(), C.int(pid), &task)
 	if kr != 0 {
 		return nil, fmt.Errorf("process: Can not open pid %v: %v", pid, kr)
 	}
 	defer func() {
-		C.mach_port_deallocate(C.get_task_self(), task)
+		C.mach_port_deallocate(C.vad_task_self(), task)
 	}()
 
 	var address C.vm_address_t

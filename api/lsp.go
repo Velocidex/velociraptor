@@ -33,5 +33,8 @@ func (self *ApiServer) LSP(
 		return nil, Status(self.verbose, err)
 	}
 
-	return lsp_service.LSP(ctx, in)
+	// The principal scopes the LSP document store: without it every
+	// API user in the org shares one map of open documents and can
+	// read or overwrite the buffers of other users.
+	return lsp_service.LSP(ctx, principal, in)
 }

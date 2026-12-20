@@ -29,7 +29,7 @@ func GetConfig(scope vfilter.Scope) (*config_proto.ClientConfig, bool) {
 }
 
 func GetUploader(scope vfilter.Scope) (uploads.Uploader, bool) {
-	scope_uploader, pres := scope.Resolve(constants.SCOPE_UPLOADER)
+	scope_uploader, pres := scope.GetContext(constants.SCOPE_UPLOADER)
 	if !pres {
 		return nil, false
 	}
@@ -43,7 +43,7 @@ func GetUploader(scope vfilter.Scope) (uploads.Uploader, bool) {
 }
 
 func GetACLManager(scope vfilter.Scope) (vql_subsystem.ACLManager, error) {
-	scope_manager, pres := scope.Resolve(vql_subsystem.ACL_MANAGER_VAR)
+	scope_manager, pres := scope.GetContext(vql_subsystem.ACL_MANAGER_VAR)
 	if !pres {
 		return nil, ACLManagerNotFound
 	}

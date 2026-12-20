@@ -6,7 +6,6 @@ import (
 
 	"github.com/alecthomas/participle/v2/lexer"
 	"go.lsp.dev/protocol"
-	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/vfilter"
 )
 
@@ -62,11 +61,9 @@ func (self *LSPServer) SemanticTokensFull(
 	ctx context.Context,
 	params *protocol.SemanticTokensParams) (*protocol.SemanticTokens, error) {
 
-	self.mu.Lock()
-	doc, pres := self.documents[params.TextDocument.URI]
-	self.mu.Unlock()
-	if !pres {
-		return nil, utils.NotFoundError
+	doc, err := self.GetDoc(ctx, params.TextDocument.URI)
+	if err != nil {
+		return nil, err
 	}
 
 	tokens, err := vfilter.Tokenize(doc.Text)

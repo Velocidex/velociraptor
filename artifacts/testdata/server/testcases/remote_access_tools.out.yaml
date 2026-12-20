@@ -1,0 +1,173 @@
+# AnyDesk service and user logs: connection_trace.txt in UTF-16LE
+# and ANSI, and the trace files. The local Client-ID line and lines
+# that are not trace lines are skipped, and each RemoteLogin is
+# linked to the Client-ID logged before it. Files are read in no
+# fixed order, so the rows are sorted. The vmci provider of
+# RDPAuth_System.evtx stands in for ScreenConnect, which logs
+# classic events with unnamed Data fields as well.
+Query: SELECT Tool, Time, Event, Direction, RemoteId, RemoteIP, User, Message, regex_replace(source=Source, re='''^.+[\\/]''', replace="") AS Source FROM Artifact.Windows.Applications.RemoteAccessTools( Accessor="file", AnyDeskTraceGlobs=[ srcDir + RATDir + "/ProgramData/AnyDesk*/*.trace", srcDir + RATDir + "/Users/*/AppData/Roaming/AnyDesk*/*.trace"], AnyDeskConnectionGlobs=[ srcDir + RATDir + "/ProgramData/AnyDesk*/connection_trace.txt", srcDir + RATDir + "/Users/*/AppData/Roaming/AnyDesk*/connection_trace.txt"], ScreenConnectEvtxGlob=srcDir + "/artifacts/testdata/files/RDPAuth_System.evtx", ScreenConnectProviderRegex="^vmci$") ORDER BY Time
+Output: [
+ {
+  "Tool": "ScreenConnect",
+  "Time": "2021-02-12T12:33:02.079193592Z",
+  "Event": "Other",
+  "Direction": "Incoming",
+  "RemoteId": "",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "VMCI: Using capabilities (0xc).\n",
+  "Source": "vmci"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:41:00Z",
+  "Event": "Connection",
+  "Direction": "Incoming",
+  "RemoteId": "111222333",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Incoming 2026-11-03, 21:41 Token attacker-pc 111222333",
+  "Source": "connection_trace.txt"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:41:10.26Z",
+  "Event": "IncomingRequest",
+  "Direction": "Incoming",
+  "RemoteId": "111222333",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Accept request from 111222333 (via relay).",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:41:10.362Z",
+  "Event": "RemoteLogin",
+  "Direction": "Incoming",
+  "RemoteId": "111222333",
+  "RemoteIP": "203.0.113.45",
+  "User": "",
+  "Message": "Logged in from 203.0.113.45:62819 on relay 1f2e3d4c.",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:41:11.117Z",
+  "Event": "SessionRequest",
+  "Direction": "Incoming",
+  "RemoteId": "111222333",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Incoming session request: attacker-pc (111222333)",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:41:15.345Z",
+  "Event": "Authenticated",
+  "Direction": "Incoming",
+  "RemoteId": "",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "3: Authenticated with permanent token.",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:41:15.4Z",
+  "Event": "SessionStarted",
+  "Direction": "",
+  "RemoteId": "",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Session started (ok).",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:43:02.01Z",
+  "Event": "FileTransfer",
+  "Direction": "",
+  "RemoteId": "",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Preparing files in 'C:\\Users\\analyst\\Documents'.",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T21:45:40.1Z",
+  "Event": "SessionStopped",
+  "Direction": "",
+  "RemoteId": "",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Session stopped.",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T22:10:00Z",
+  "Event": "Connection",
+  "Direction": "Incoming",
+  "RemoteId": "444555666",
+  "RemoteIP": "",
+  "User": "",
+  "Message": "Incoming 2026-11-03, 22:10 Passwd 444555666 444555666",
+  "Source": "connection_trace.txt"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T22:10:00.05Z",
+  "Event": "RemoteLogin",
+  "Direction": "Incoming",
+  "RemoteId": "444555666",
+  "RemoteIP": "198.51.100.7",
+  "User": "",
+  "Message": "Logged in from 198.51.100.7:50111 on relay 1f2e3d4c.",
+  "Source": "ad_svc.trace"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-04T08:00:00Z",
+  "Event": "Connection",
+  "Direction": "Outgoing",
+  "RemoteId": "777666555",
+  "RemoteIP": "",
+  "User": "analyst",
+  "Message": "Outgoing 2026-11-04, 08:00 User help-desk 777666555",
+  "Source": "connection_trace.txt"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-04T08:00:05Z",
+  "Event": "SessionStarted",
+  "Direction": "",
+  "RemoteId": "",
+  "RemoteIP": "",
+  "User": "analyst",
+  "Message": "Session started (ok).",
+  "Source": "ad.trace"
+ }
+]
+
+# The time filter applies to every tool, and no ScreenConnect
+# provider gives no rows. A single glob is passed as JSON, as the
+# GUI does.
+Query: SELECT Tool, Time, Event, RemoteId FROM Artifact.Windows.Applications.RemoteAccessTools( Accessor="file", AnyDeskTraceGlobs=format(format='["%s"]', args=srcDir + RATDir + "/ProgramData/AnyDesk*/*.trace"), AnyDeskConnectionGlobs=format(format='["%s"]', args=srcDir + RATDir + "/ProgramData/AnyDesk*/connection_trace.txt"), ScreenConnectEvtxGlob=srcDir + "/artifacts/testdata/files/RDPAuth_System.evtx", DateAfter="2026-11-03T22:00:00Z", DateBefore="2026-11-04T00:00:00Z") ORDER BY Time
+Output: [
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T22:10:00Z",
+  "Event": "Connection",
+  "RemoteId": "444555666"
+ },
+ {
+  "Tool": "AnyDesk",
+  "Time": "2026-11-03T22:10:00.05Z",
+  "Event": "RemoteLogin",
+  "RemoteId": "444555666"
+ }
+]
+

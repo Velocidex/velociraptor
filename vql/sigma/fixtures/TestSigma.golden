@@ -3045,5 +3045,398 @@
    "Details": null
   }
  ],
- "cased with an unsupported modifier": []
+ "cased with an unsupported modifier": [],
+ "neq modifier matches fields that differ from every value": [
+  {
+   "Row": 4,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Neq Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "User",
+          "modifiers": [
+           "neq"
+          ],
+          "values": [
+           "SYSTEM",
+           "LOCAL SERVICE"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "User": "alice",
+   "Row": 2,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Neq Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "User",
+          "modifiers": [
+           "neq"
+          ],
+          "values": [
+           "SYSTEM",
+           "LOCAL SERVICE"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "fieldref with neq modifier": [
+  {
+   "Foo": "a",
+   "Bar": "b",
+   "Row": 2,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Fieldref Neq",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "Foo",
+          "modifiers": [
+           "fieldref",
+           "neq"
+          ],
+          "values": [
+           "Bar"
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "exists modifier checks field presence and absence": [
+  {
+   "CommandLine": "",
+   "Meta": {
+    "Tag": 0
+   },
+   "Row": 1,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "has_cmd": true,
+     "has_nested": true,
+     "no_parent": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Exists Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "has_cmd": {
+       "event_matchers": [
+        [
+         {
+          "field": "CommandLine",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           true
+          ]
+         }
+        ]
+       ]
+      },
+      "has_nested": {
+       "event_matchers": [
+        [
+         {
+          "field": "Meta.Tag",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           true
+          ]
+         }
+        ]
+       ]
+      },
+      "no_parent": {
+       "event_matchers": [
+        [
+         {
+          "field": "ParentImage",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           false
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "has_cmd"
+        },
+        {
+         "Name": "no_parent"
+        },
+        {
+         "Name": "has_nested"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  },
+  {
+   "CommandLine": "whoami",
+   "ParentImage": null,
+   "Meta": {
+    "Tag": false
+   },
+   "Row": 2,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "has_cmd": true,
+     "has_nested": true,
+     "no_parent": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Exists Modifier",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "has_cmd": {
+       "event_matchers": [
+        [
+         {
+          "field": "CommandLine",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           true
+          ]
+         }
+        ]
+       ]
+      },
+      "has_nested": {
+       "event_matchers": [
+        [
+         {
+          "field": "Meta.Tag",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           true
+          ]
+         }
+        ]
+       ]
+      },
+      "no_parent": {
+       "event_matchers": [
+        [
+         {
+          "field": "ParentImage",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           false
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": [
+        {
+         "Name": "has_cmd"
+        },
+        {
+         "Name": "no_parent"
+        },
+        {
+         "Name": "has_nested"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "exists modifier with field mapping": [
+  {
+   "EventData": {
+    "CommandLine": ""
+   },
+   "Row": 1,
+   "_Match": {
+    "match": true,
+    "search_results": {
+     "selection": true
+    },
+    "condition_results": [
+     true
+    ]
+   },
+   "_Rule": {
+    "Title": "Exists With Mapping",
+    "Logsource": {
+     "Product": "windows",
+     "Service": "application"
+    },
+    "Detection": {
+     "Searches": {
+      "selection": {
+       "event_matchers": [
+        [
+         {
+          "field": "ParentImage",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           false
+          ]
+         },
+         {
+          "field": "CommandLine",
+          "modifiers": [
+           "exists"
+          ],
+          "values": [
+           true
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     "Condition": [
+      {
+       "Search": {
+        "Name": "selection"
+       }
+      }
+     ]
+    }
+   },
+   "Details": null
+  }
+ ],
+ "exists with an unsupported modifier": [],
+ "exists with a non-boolean value": []
 }

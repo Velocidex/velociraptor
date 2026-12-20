@@ -42,8 +42,10 @@ func getValue(key registry.Key, value_name string) (
 	buf_size, value_type, err = key.GetValue(value_name, data)
 	if err == syscall.ERROR_MORE_DATA {
 
-		// Try again with larger buffer.
-		buf, err := allocs.MakeByteSlice(buf_size, constants.MAX_MEMORY_LARGE)
+		// Try again with larger buffer. Assign to the outer err so
+		// the ERROR_MORE_DATA from the first call is cleared.
+		var buf []byte
+		buf, err = allocs.MakeByteSlice(buf_size, constants.MAX_MEMORY_LARGE)
 		if err != nil {
 			return buf_size, value_type, "", err
 		}

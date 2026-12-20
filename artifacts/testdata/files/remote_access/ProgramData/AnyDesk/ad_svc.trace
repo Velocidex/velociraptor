@@ -1,0 +1,16 @@
+ * * * * * * * * * * * * * * * * * *
+   info 2026-11-03 21:40:02.101       lsvc   4120   4300                                      main - * AnyDesk Windows Startup *
+   info 2026-11-03 21:40:03.818       lsvc   4120   4300    9                anynet.connection_mgr - New user data. Client-ID: 999888777.
+   info 2026-11-03 21:41:10.260       lsvc   4120   4300   11                    anynet.any_socket - Accept request from 111222333 (via relay).
+   info 2026-11-03 21:41:10.261       lsvc   4120   4300   32                    anynet.any_socket - Accepting from 111222333.
+   info 2026-11-03 21:41:10.362       lsvc   4120   4300   32                    anynet.any_socket - Client-ID: 111222333 (FPR: 0a1b2c3d4e5f).
+   info 2026-11-03 21:41:10.362       lsvc   4120   4300   32                    anynet.any_socket - Logged in from 203.0.113.45:62819 on relay 1f2e3d4c.
+   info 2026-11-03 21:41:11.117       back   5200   5210                       app.backend_session - Incoming session request: attacker-pc (111222333)
+   info 2026-11-03 21:41:11.222       lsvc   4120   4300   31                          app.session - 3: Authentication 73 0.
+   auth 2026-11-03 21:41:15.345       lsvc   4120   4300   31                      app.session - 3: Authenticated with permanent token.
+   info 2026-11-03 21:41:15.400       back   5200   5210                       app.backend_session - Session started (ok).
+   info 2026-11-03 21:43:02.010       back   5200   5212                          app.prepare_task - Preparing files in 'C:\Users\analyst\Documents'.
+   info 2026-11-03 21:45:40.100       back   5200   5210                       app.backend_session - Session stopped.
+   info 2026-11-03 22:10:00.000       lsvc   4120   4300   40                    anynet.any_socket - Client-ID: 444555666 (FPR: ffeeddccbbaa).
+   info 2026-11-03 22:10:00.050       lsvc   4120   4300   40                    anynet.any_socket - Logged in from 198.51.100.7:50111 on relay 1f2e3d4c.
+this line is not a trace line
