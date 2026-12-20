@@ -6,17 +6,21 @@ import (
 )
 
 type TempPathManager struct {
-	filename string
+	filename  string
+	principal string
 }
 
 func (self TempPathManager) Path() api.FSPathSpec {
-	return TEMP_ROOT.AddChild(self.filename)
+	return TEMP_ROOT.AddChild(self.principal, self.filename)
 }
 
-func NewTempPathManager(filename string) *TempPathManager {
+func NewTempPathManager(filename string, principal string) *TempPathManager {
 	if filename == "" {
 		filename = uuid.New().String()
 	}
 
-	return &TempPathManager{filename: filename}
+	return &TempPathManager{
+		principal: principal,
+		filename:  filename,
+	}
 }

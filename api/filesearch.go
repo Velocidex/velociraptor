@@ -35,6 +35,7 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 	if err != nil {
 		return nil, Status(self.verbose, err)
 	}
+	principal := user_record.Name
 
 	permissions := acls.READ_RESULTS
 	perm, err := services.CheckAccess(org_config_obj, user_record.Name, permissions)
@@ -55,7 +56,7 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 	path_spec := path_specs.NewUnsafeFilestorePath(in.VfsComponents...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
-	err = file_store_accessor.IsFileAccessible(path_spec)
+	err = file_store_accessor.IsFileAccessible(path_spec, principal)
 	if err != nil {
 		return nil, Status(self.verbose, err)
 	}
@@ -67,7 +68,7 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 	defer file.Close()
 
 	var reader_at = utils.MakeReaderAtter(file)
-	index, err := getIndex(org_config_obj, path_spec)
+	index, err := getIndex(org_config_obj, path_spec, principal)
 
 	// If the file is sparse, we use the sparse reader.
 	if err == nil && in.Padding && len(index.Ranges) > 0 {
