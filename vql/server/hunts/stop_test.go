@@ -64,3 +64,22 @@ func (self *TestSuite) TestHuntUpdate() {
 		return state() == api_proto.Hunt_STOPPED
 	})
 }
+
+// hunt() sets the hunt's client limit.
+func (self *TestSuite) TestHuntClientLimit() {
+	t := self.T()
+	self.LoadArtifacts(testArtifacts...)
+	scope := self.scopeAs(self.acl_manager)
+	defer scope.Close()
+
+	hunt_dispatcher.SetHuntIdForTests("H.2")
+	created := (&ScheduleHuntFunction{}).Call(self.Ctx, scope, ordereddict.NewDict().
+		Set("artifacts", "Test.Artifact").Set("pause", true).Set("client_limit", 5))
+	assert.NotEqual(t, vfilter.Null{}, created)
+
+	dispatcher, err := services.GetHuntDispatcher(self.ConfigObj)
+	assert.NoError(t, err)
+	h, pres := dispatcher.GetHunt(self.Ctx, services.GetHuntOptions{}, "H.2")
+	assert.True(t, pres)
+	assert.Equal(t, uint64(5), h.ClientLimit)
+}

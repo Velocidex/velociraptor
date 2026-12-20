@@ -62,6 +62,7 @@ type ScheduleHuntFunctionArg struct {
 	MaxRows       uint64            `vfilter:"optional,field=max_rows,doc=Max number of rows to fetch"`
 	MaxBytes      uint64            `vfilter:"optional,field=max_bytes,doc=Max number of bytes to upload"`
 	Pause         bool              `vfilter:"optional,field=pause,doc=If specified the new hunt will be in the paused state"`
+	ClientLimit   uint64            `vfilter:"optional,field=client_limit,doc=Schedule the hunt on at most this many clients"`
 	IncludeLabels []string          `vfilter:"optional,field=include_labels,doc=If specified only include these labels"`
 	ExcludeLabels []string          `vfilter:"optional,field=exclude_labels,doc=If specified exclude these labels"`
 	OS            string            `vfilter:"optional,field=os,doc=If specified target this OS"`
@@ -157,6 +158,7 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		StartRequest:    request,
 		Expires:         expires,
 		State:           state,
+		ClientLimit:     arg.ClientLimit,
 	}
 
 	if len(arg.Tags) > 0 {

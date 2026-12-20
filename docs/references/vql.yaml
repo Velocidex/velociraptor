@@ -5228,6 +5228,9 @@
   - name: pause
     type: bool
     description: If specified the new hunt will be in the paused state
+  - name: client_limit
+    type: uint64
+    description: Schedule the hunt on at most this many clients
   - name: include_labels
     type: string
     description: If specified only include these labels
@@ -5256,7 +5259,7 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.ScheduleHuntFunction.Info
-    Line: "316"
+    Line: "279"
     permissions: START_HUNT,ORG_ADMIN
   platforms:
   - darwin_amd64_cgo

@@ -2,9 +2,12 @@ package users
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Velocidex/ordereddict"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
@@ -45,6 +48,14 @@ func (self UserFunction) Call(
 	principal := vql_subsystem.GetPrincipal(scope)
 	users_manager := services.GetUserManager()
 	user_details, err := users_manager.GetUser(ctx, principal, arg.Username)
+
+	// A user can always see their own permissions, as the GUI shows
+	// them, even with no stored user record: an API client made with
+	// "config api_client" and given roles with "acl grant" has none.
+	if errors.Is(err, services.UserNotFoundError) &&
+		utils.UsernamesEqual(principal, arg.Username) {
+		user_details, err = &api_proto.VelociraptorUser{Name: arg.Username}, nil
+	}
 	if err != nil {
 		scope.Log("user: %s", err)
 		return vfilter.Null{}
