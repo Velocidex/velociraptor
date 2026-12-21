@@ -175,6 +175,28 @@ func (self *callLogs) add(line string) {
 	}
 }
 
+// timedOut is the error for a plugin call that ran out of time: a
+// plugin stops quietly then, in process when ctx ends, and through the
+// relay when the server stops the query, logs the timeout and ends the
+// stream as if it were done. Its rows so far are not the whole answer.
+// A function is left alone: one that returned did its work, and
+// failing it could make the model run it again.
+func (self *callLogs) timedOut(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	self.mu.Lock()
+	defer self.mu.Unlock()
+	for _, line := range self.lines {
+		if isQueryTimeout(line) {
+			return fmt.Errorf("the server stopped the call when its time "+
+				"ran out, so there is no complete answer (%s): %w",
+				line, context.DeadlineExceeded)
+		}
+	}
+	return nil
+}
+
 // droppedLines is the line all() ends with when lines were dropped.
 var droppedLines = regexp.MustCompile(`^\((\d+) more log lines not shown\)$`)
 
@@ -403,6 +425,9 @@ func (self localVQL) Plugin(ctx context.Context, name string,
 	if err != nil {
 		return nil, err
 	}
+	if err := logs.timedOut(ctx); err != nil {
+		return nil, err
+	}
 	return rows, logs.err(len(rows) == 0)
 }
 
@@ -583,6 +608,9 @@ func (self relayVQL) Plugin(ctx context.Context, name string,
 	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, error) {
 	rows, logs, err := self.run(ctx, name, pluginQuery(name), args, max_rows)
 	if err != nil {
+		return nil, err
+	}
+	if err := logs.timedOut(ctx); err != nil {
 		return nil, err
 	}
 	return rows, logs.err(len(rows) == 0)

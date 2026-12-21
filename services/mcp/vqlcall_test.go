@@ -49,6 +49,22 @@ func (self *LocalVQLTest) TestPluginRows() {
 	assert.Equal(self.T(), "C.1234", id)
 }
 
+// A plugin call that runs out of time fails, rather than returning the
+// rows read so far as the whole answer.
+func (self *LocalVQLTest) TestTimeout() {
+	self.CreateClient("C.1234")
+	reader := self.as("reader", &acl_proto.ApiClientACL{ReadResults: true})
+
+	ctx, cancel := context.WithTimeout(self.Ctx, 0)
+	defer cancel()
+	<-ctx.Done()
+
+	rows, err := reader.Plugin(ctx, "clients",
+		ordereddict.NewDict().Set("client_id", "C.1234"), 0)
+	assert.ErrorIs(self.T(), err, context.DeadlineExceeded)
+	assert.Empty(self.T(), rows)
+}
+
 // A user without the permission gets an error naming the refusal,
 // not an empty answer.
 func (self *LocalVQLTest) TestDenied() {
@@ -203,6 +219,28 @@ func TestRelayLogs(t *testing.T) {
 	rows, err := relayTo(worked, "").Plugin(context.Background(), "clients", nil, 0)
 	require.NoError(t, err)
 	assert.Len(t, rows, 1)
+}
+
+// When the server stops a query that ran out of time, it ends the
+// stream as if it were done: a plugin call fails rather than returning
+// the rows so far as the whole answer.
+func TestRelayTimeout(t *testing.T) {
+	timed_out := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{JSONLResponse: `{"client_id":"C.1"}` + "\n"},
+		{Log: "collect: Timeout Error: Collection timed out after 55s"},
+	}}
+	_, err := relayTo(timed_out, "").Plugin(context.Background(), "clients", nil, 0)
+	assert.ErrorIs(t, err, context.DeadlineExceeded)
+
+	// A function that returned did its work: failing it could make
+	// the model run it again, and start a second hunt.
+	finished := &queryAPI{parts: []*actions_proto.VQLResponse{
+		{JSONLResponse: `{"Result":{"HuntId":"H.1"}}` + "\n"},
+		{Log: "collect: Timeout Error: Collection timed out after 55s"},
+	}}
+	result, err := relayTo(finished, "").Function(context.Background(), "hunt", nil)
+	require.NoError(t, err)
+	assert.NotNil(t, result)
 }
 
 // The relay sends every tool through the Query endpoint, which
