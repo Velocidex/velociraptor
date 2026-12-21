@@ -1,0 +1,171 @@
+name: Windows.Forensics.PCA
+description: |
+  Parses the Program Compatibility Assistant (PCA) logs that Windows 11
+  22H2 and later write under `C:\Windows\appcompat\pca\`.
+
+  The PCA service watches programs that are started from Explorer and
+  writes their full path and the time they ran to plain text files.
+  This is evidence of execution that records programs started from
+  removable drives, network shares and user folders such as
+  `Downloads`, and it is kept when Prefetch is turned off (MITRE ATT&CK
+  T1204.002).
+
+  Sources:
+
+  * **AppLaunch**: `PcaAppLaunchDic.txt`, one line per program with
+    its full path and the last time it was started.
+  * **GeneralDb**: `PcaGeneralDb0.txt` and `PcaGeneralDb1.txt`, one
+    line per compatibility event about a program, for example an
+    abnormal exit or a failed installer. Each line holds the time, the
+    record type, the path, the description, vendor and version taken
+    from the file's version information, a program id and a message.
+
+  NOTES:
+
+  * The times in these files are in UTC.
+  * `PcaGeneralDb*.txt` are UTF-16LE text without a byte order mark,
+    while `PcaAppLaunchDic.txt` is ANSI text. Both encodings are
+    detected and decoded for every file.
+  * Paths in the GeneralDb files use environment variables such as
+    `%USERPROFILE%` and `%programfiles%`, which are returned as they
+    are. The user is not recorded.
+  * The `ProgramId` has the same format as the program id in the
+    `InventoryApplication` key of Amcache, which can be used to join
+    the two.
+  * Only programs started from Explorer are recorded, not programs
+    started from a command line or a service.
+  * `PcaAppLaunchDic.txt` keeps only the last run of each program, and
+    old GeneralDb events are dropped as the files fill up. Set
+    `VSSAnalysisAge` to also read the copies of these files kept in
+    Volume Shadow Copies, which can hold earlier runs and programs no
+    longer in the live files. Lines found in more than one copy are
+    returned once, and `Source` then lists every file the line was
+    found in.
+
+reference:
+  - https://aboutdfir.com/new-windows-11-pro-22h2-evidence-of-execution-artifact/
+  - https://attack.mitre.org/techniques/T1204/002/
+
+author: Abdelghafour Bouhdyd
+
+type: CLIENT
+
+precondition: SELECT OS From info() where OS = 'windows'
+
+parameters:
+  - name: PCADirectory
+    description: Directory holding the PCA files.
+    default: C:/Windows/appcompat/pca
+  - name: Accessor
+    description: |
+      Accessor used to read the files. `auto` falls back to the `ntfs`
+      accessor when a file is locked.
+    default: auto
+  - name: VSSAnalysisAge
+    type: int
+    default: 0
+    description: |
+      If larger than zero we analyze VSS within this many days
+      ago. (e.g 7 will analyze all VSS within the last week).  Note
+      that when using VSS analysis we have to use the ntfs accessor
+      for everything which will be much slower.
+  - name: PathRegex
+    type: regex
+    default: .
+    description: Only return programs whose path matches this regex.
+  - name: MaxFileSize
+    type: int
+    default: 104857600
+    description: Largest number of bytes read from each file.
+
+export: |
+  -- The ntfs_vss accessor reads the live files and every Volume Shadow
+  -- Copy created within VSS_MAX_AGE_DAYS.
+  LET VSS_MAX_AGE_DAYS <= VSSAnalysisAge
+  LET PCAAccessor <= if(condition=VSSAnalysisAge > 0,
+                        then="ntfs_vss", else=Accessor)
+
+  -- The GeneralDb files are UTF-16LE, which always has NUL bytes in
+  -- text, and the AppLaunch file is ANSI, which never has them. A byte
+  -- order mark, if there is one, is removed.
+  LET PCADecode(Data) = regex_replace(
+      source=if(condition=Data =~ '''\x00''',
+                then=utf16(string=Data), else=Data),
+      re='''^\x{FEFF}''', replace="")
+
+  LET PCALines(Glob) = SELECT * FROM foreach(
+    row={
+      SELECT OSPath FROM glob(globs=Glob, root=expand(path=PCADirectory),
+                              accessor=PCAAccessor)
+      WHERE NOT IsDir
+    },
+    query={
+      SELECT OSPath, _value AS Line
+      FROM foreach(row=split(
+        string=PCADecode(Data=read_file(filename=OSPath, accessor=PCAAccessor,
+                                        length=MaxFileSize)),
+        sep='''\r?\n'''))
+      WHERE Line
+    })
+
+sources:
+  - name: AppLaunch
+    query: |
+      LET PARSE_TZ <= "UTC"
+
+      LET Rows = SELECT timestamp(string=R.Time) AS LastRun,
+             R.Path AS Path,
+             OSPath AS Source
+      FROM foreach(row={
+        SELECT OSPath, parse_string_with_regex(string=Line,
+                 regex='''^(?P<Path>[^|]+)\|(?P<Time>\d{4}-\d{2}-\d{2} [0-9:.]+)\s*$''') AS R
+        FROM PCALines(Glob="PcaAppLaunchDic.txt")
+      })
+      WHERE R.Path AND R.Path =~ PathRegex
+
+      -- Shadow copies repeat most lines of the live file, so return
+      -- each line once with every file it was found in.
+      SELECT * FROM if(condition=VSSAnalysisAge > 0,
+        then={
+          SELECT LastRun, Path, enumerate(items=Source) AS Source
+          FROM Rows
+          GROUP BY LastRun, Path
+        },
+        else=Rows)
+
+  - name: GeneralDb
+    query: |
+      LET PARSE_TZ <= "UTC"
+
+      LET Rows = SELECT timestamp(string=F[0]) AS Time,
+             int(int=F[1]) AS RecordType,
+             F[2] AS Path,
+             F[3] AS Description,
+             F[4] AS Vendor,
+             F[5] AS Version,
+             F[6] AS ProgramId,
+             F[7] AS Message,
+             OSPath AS Source
+      FROM foreach(row={
+        SELECT OSPath, split(string=Line, sep_string="|") AS F
+        FROM PCALines(Glob="PcaGeneralDb*.txt")
+      })
+      WHERE len(list=F) >= 8
+        AND F[0] =~ '''^\d{4}-\d{2}-\d{2} '''
+        AND F[2] =~ PathRegex
+
+      SELECT * FROM if(condition=VSSAnalysisAge > 0,
+        then={
+          SELECT Time, RecordType, Path, Description, Vendor, Version,
+                 ProgramId, Message, enumerate(items=Source) AS Source
+          FROM Rows
+          GROUP BY Time, RecordType, Path, Description, Vendor, Version,
+                   ProgramId, Message
+        },
+        else=Rows)
+
+column_types:
+  - name: LastRun
+    type: timestamp
+  - name: Time
+    type: timestamp
