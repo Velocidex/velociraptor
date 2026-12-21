@@ -582,8 +582,18 @@ func (self FlowResultsPlugin) Call(
 			}
 		}
 
+		// With count, this returns before the reader is done: stop
+		// it, and wait for it to end before the deferred Close.
+		rows_ctx, cancel := context.WithCancel(ctx)
+		rows := rs_reader.Rows(rows_ctx)
+		defer func() {
+			cancel()
+			for range rows {
+			}
+		}()
+
 		count := int64(0)
-		for row := range rs_reader.Rows(ctx) {
+		for row := range rows {
 			if arg.Count > 0 && count >= arg.Count {
 				return
 			}
