@@ -114,12 +114,12 @@ func (self *ServerACLManager) CheckAccess(
 			root_policy, err := services.GetEffectivePolicy(
 				root_config_obj, self.original_principal)
 			if err != nil {
-				return false, err
+				return false, acls.PermissionDenied
 			}
 
 			ok, err := services.CheckAccessWithToken(root_policy, acls.ORG_ADMIN)
 			if !ok || err != nil {
-				return false, err
+				return false, acls.PermissionDenied
 			}
 			continue
 		}
@@ -127,7 +127,7 @@ func (self *ServerACLManager) CheckAccess(
 		// Other permissions are checked against the calling org.
 		ok, err := services.CheckAccessWithToken(policy, permission)
 		if !ok || err != nil {
-			return false, err
+			return false, acls.PermissionDenied
 		}
 	}
 

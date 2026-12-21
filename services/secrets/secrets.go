@@ -131,7 +131,11 @@ func (self *SecretsService) loadSecret(
 	if err == nil && secret != nil {
 		sec, ok := secret.(*services.Secret)
 		if ok {
-			return proto.Clone(sec).(*services.Secret), nil
+			copy := &services.Secret{
+				Data:   sec.Data.Copy(),
+				Secret: proto.Clone(sec.Secret).(*api_proto.Secret),
+			}
+			return copy, nil
 		}
 	}
 
@@ -164,7 +168,11 @@ func (self *SecretsService) loadSecret(
 	// Add to the lru
 	self.secrets_lru.Set(SecretLRUKey(type_name, secret_name), result)
 
-	return proto.Clone(result).(*services.Secret), nil
+	copy := &services.Secret{
+		Data:   result.Data.Copy(),
+		Secret: proto.Clone(result.Secret).(*api_proto.Secret),
+	}
+	return copy, nil
 }
 
 func (self *SecretsService) AddSecret(ctx context.Context,
@@ -251,7 +259,7 @@ func (self *SecretsService) setSecret(
 	}
 
 	return self.secrets_lru.Set(
-		SecretLRUKey(secret_record.Name, secret_record.TypeName),
+		SecretLRUKey(secret_record.TypeName, secret_record.Name),
 		secret_record)
 }
 
