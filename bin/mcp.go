@@ -33,6 +33,11 @@ import (
 	mcp_proxy "www.velocidex.com/golang/velociraptor/services/mcp"
 )
 
+// listenDeprecated is printed and logged when --listen is used.
+const listenDeprecated = "--listen is deprecated and will be removed in a " +
+	"later release: serve MCP from the Velociraptor server instead, with " +
+	"the MCP section of the server config"
+
 var (
 	mcp_cmd = app.Command("mcp",
 		"Run an MCP server on stdin/stdout, or over HTTP with --listen, for "+
@@ -82,7 +87,9 @@ var (
 			"hunts in VQL without those tools' confirmations and limits.").Bool()
 
 	mcp_listen = mcp_cmd.Flag("listen",
-		"Serve MCP over HTTP on this host:port instead of stdin/stdout. "+
+		"Deprecated: serve MCP from the Velociraptor server instead (the "+
+			"MCP section of the server config). Serve MCP over HTTP on this "+
+			"host:port instead of stdin/stdout. "+
 			"Needs --token_file, and --tls_cert and --tls_key unless the "+
 			"address is a loopback address").String()
 
@@ -252,7 +259,12 @@ func doMCP() error {
 		})
 
 	logger.Info("mcp server starting", "tiers", tiers)
-	for _, w := range []string{tier_warning, user_warning} {
+	listen_warning := ""
+	if http_opts != nil {
+		listen_warning = listenDeprecated
+		fmt.Fprintln(os.Stderr, listen_warning)
+	}
+	for _, w := range []string{tier_warning, user_warning, listen_warning} {
 		if w != "" {
 			logger.Warn(w, "allow_query_with_collect", *mcp_allow_query_with_collect)
 		}

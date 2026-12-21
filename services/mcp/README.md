@@ -280,6 +280,12 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 
 ## Serving over HTTPS
 
+`--listen` is deprecated and will be removed in a later release. To
+serve MCP over the network, use
+[Serving from the Velociraptor server](#serving-from-the-velociraptor-server)
+instead: each agent has its own certificate and works as its own
+user.
+
 With `--listen`, `velociraptor mcp` serves MCP over HTTP (the MCP
 streamable HTTP transport, at `/mcp`) instead of stdin/stdout. You
 start it yourself on a host that holds the `.api.yaml`; the AI client
@@ -420,9 +426,13 @@ in the GUI, or VQL on the server:
 
 ```sql
 SELECT user_grant(user='agent-alice', orgs=['O1234'],
-                  policy=dict(roles=['reader'], mcp=TRUE))
+                  roles=['reader'], policy=dict(mcp=TRUE))
 FROM scope()
 ```
+
+Give the roles in `roles`, not inside `policy`: a one-item list
+inside a `dict()` reaches `user_grant()` as a string, and the roles
+are dropped without an error.
 
 The AI client needs the certificate, its key and the CA certificate as
 PEM files. Take them out of the `.api.yaml`, and keep the key as
@@ -525,7 +535,7 @@ send it to sign in with OAuth.
 | `--call_timeout` | 60 | Seconds before a tool call with no answer from the server fails |
 | `--force_without_confirmation` | off | Let `force` run without asking the user; unattended agents only |
 | `--start_hunt_without_confirmation` | off | Let `start_hunt` run without asking the user; unattended agents only |
-| `--listen` | none | Serve MCP over HTTP on this `host:port` instead of stdin/stdout |
+| `--listen` | none | Deprecated. Serve MCP over HTTP on this `host:port` instead of stdin/stdout |
 | `--token_file` | none | With `--listen`: file holding the bearer token callers must send |
 | `--tls_cert`, `--tls_key` | none | With `--listen`: TLS certificate and key (PEM); required unless the address is loopback |
 | `--session_timeout` | 3600 | With `--listen`: seconds before an idle session is closed |
