@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
 
 	"github.com/Velocidex/ordereddict"
@@ -112,9 +113,15 @@ func (self *LocalToolsTest) server(user string) *Server {
 
 // writeRows gives a collection a result set of n rows.
 func (self *LocalToolsTest) writeRows(client_id, flow_id, artifact string, n int) {
-	path_manager := artifact_paths.NewArtifactPathManagerWithMode(self.ConfigObj,
+	self.writeRowsIn(self.ConfigObj, client_id, flow_id, artifact, n)
+}
+
+// writeRowsIn is writeRows in the org of config_obj.
+func (self *LocalToolsTest) writeRowsIn(config_obj *config_proto.Config,
+	client_id, flow_id, artifact string, n int) {
+	path_manager := artifact_paths.NewArtifactPathManagerWithMode(config_obj,
 		client_id, flow_id, artifact, artifact_modes.MODE_CLIENT)
-	writer, err := result_sets.NewResultSetWriter(file_store.GetFileStore(self.ConfigObj),
+	writer, err := result_sets.NewResultSetWriter(file_store.GetFileStore(config_obj),
 		path_manager.Path(), nil, utils.SyncCompleter, result_sets.TruncateMode)
 	require.NoError(self.T(), err)
 	for i := 0; i < n; i++ {
@@ -398,6 +405,91 @@ func (self *LocalToolsTest) TestPolicy() {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"api"}, p.Roles)
 	assert.Contains(t, p.Permissions, "ANY_QUERY")
+}
+
+// Each tool works in the org its connection is in, as /mcp/<org id>
+// gives it: the org's own clients, collections and hunts, and the
+// user's permissions in that org, not in the root org.
+func (self *LocalToolsTest) TestToolsInAnotherOrg() {
+	t := self.T()
+	ctx := self.Ctx
+	org_manager, err := services.GetOrgManager()
+	require.NoError(t, err)
+	_, err = org_manager.CreateNewOrg("ToolsOrg", "OTOOLS", services.RandomNonce)
+	require.NoError(t, err)
+	org_config, err := org_manager.GetOrgConfig("OTOOLS")
+	require.NoError(t, err)
+
+	// One client of its own; the root org's three are not in it.
+	client_info_manager, err := services.GetClientInfoManager(org_config)
+	require.NoError(t, err)
+	require.NoError(t, client_info_manager.Set(ctx, &services.ClientInfo{
+		ClientInfo: &actions_proto.ClientInfo{
+			ClientId: "C.9", Hostname: "delta", System: "linux",
+			Ping: uint64(utils.GetTime().Now().UnixNano() / 1000),
+		}}))
+	indexer, err := services.GetIndexer(org_config)
+	require.NoError(t, err)
+	require.NoError(t, indexer.RebuildIndex(ctx, org_config))
+
+	// admin administers both orgs; reader is a member of root only.
+	require.NoError(t, services.GrantRoles(org_config, "admin", []string{"administrator"}))
+	in_org := func(user string) *Server {
+		s := self.server(user)
+		s.backend = LocalBackend(user, "OTOOLS")
+		return s
+	}
+	s := in_org("admin")
+
+	found, err := s.findClients(ctx, FindClientsIn{})
+	require.NoError(t, err)
+	require.Len(t, found.Clients, 1)
+	assert.Equal(t, "C.9", found.Clients[0].ClientID)
+
+	policy, err := s.getPolicy(ctx, PolicyIn{})
+	require.NoError(t, err)
+	assert.Equal(t, "OTOOLS", policy.Org)
+	assert.Equal(t, []string{"administrator"}, policy.Roles)
+
+	collected, err := s.collectArtifact(ctx, CollectIn{ClientID: "C.9",
+		Artifact: "Test.Client.Pslist"})
+	require.NoError(t, err)
+	flow_id := collected.Collection.FlowID
+	listed, err := s.listCollections(ctx, ListCollectionsIn{ClientID: "C.9"})
+	require.NoError(t, err)
+	require.Len(t, listed.Collections, 1)
+	assert.Equal(t, flow_id, listed.Collections[0].FlowID)
+
+	self.writeRowsIn(org_config, "C.9", flow_id, "Test.Client.Pslist", 3)
+	results, err := s.getResults(ctx, ResultsIn{ClientID: "C.9", FlowID: flow_id,
+		Artifact: "Test.Client.Pslist"})
+	require.NoError(t, err)
+	assert.Len(t, results.Rows, 3)
+
+	hunt_dispatcher.SetHuntIdForTests("H.9")
+	created, err := s.createHunt(ctx, CreateHuntIn{
+		Artifacts: []string{"Test.Client.Pslist"}, Description: "in the org"})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(1), created.EstimatedClients)
+	hunts, err := s.listHunts(ctx, ListHuntsIn{})
+	require.NoError(t, err)
+	require.Len(t, hunts.Hunts, 1)
+	assert.Equal(t, "H.9", hunts.Hunts[0].HuntID)
+
+	// None of it is in the root org.
+	root := self.server("admin")
+	found, err = root.findClients(ctx, FindClientsIn{Query: "C.9"})
+	require.NoError(t, err)
+	assert.Empty(t, found.Clients)
+	hunts, err = root.listHunts(ctx, ListHuntsIn{})
+	require.NoError(t, err)
+	assert.Empty(t, hunts.Hunts)
+
+	// A user with no role in the org gets nothing there, whatever it
+	// may do in the root org.
+	_, err = in_org("reader").findClients(ctx, FindClientsIn{})
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, ErrVQLDenied), err.Error())
 }
 
 func TestLocalTools(t *testing.T) {
