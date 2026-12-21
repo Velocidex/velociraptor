@@ -1,7 +1,12 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,8 +74,37 @@ func TestQueryUserRefusalNamesConfig(t *testing.T) {
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, CollectClient: true}
 	_, err := CheckQueryUserFor(context.Background(), fakeBackendFor(api), false, ConfigSettings)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "MCP.enable query: API user mcp-test has more than the api role")
+	assert.Contains(t, err.Error(), "MCP.enable query: user mcp-test has more than the api role")
 	assert.Contains(t, err.Error(), "Give users of the query tier only the api role")
 	assert.Contains(t, err.Error(), "set MCP.allow_query_with_collect")
 	assert.NotContains(t, err.Error(), "--allow")
+}
+
+// A session whose query user check can't finish still starts, but
+// the warning saying why run_vql will refuse goes to the log.
+func TestFrontendLogsTheQueryUserWarning(t *testing.T) {
+	api := newFake()
+	api.noPermissions = true
+	var log bytes.Buffer
+	handler := NewFrontendHandler(FrontendOptions{
+		Server: Options{Tiers: map[string]bool{TierQuery: true}},
+		Identify: func(r *http.Request, org string) (string, int, error) {
+			return "mcp-test", 0, nil
+		},
+		Backend: func(user, org string) Backend { return fakeBackendFor(api) },
+		Logger:  slog.New(slog.NewTextHandler(&log, nil)),
+	})
+
+	req := httptest.NewRequest(http.MethodPost, HTTPPath, strings.NewReader(
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{`+
+			`"protocolVersion":"2025-06-18","capabilities":{},`+
+			`"clientInfo":{"name":"test","version":"1"}}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Contains(t, log.String(), "could not check what the user may do")
+	assert.Contains(t, log.String(), "api_user=mcp-test")
 }

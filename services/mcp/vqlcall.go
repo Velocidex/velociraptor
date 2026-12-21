@@ -82,6 +82,11 @@ type QueryLimits struct {
 	MaxRows  int
 	Timeout  time.Duration
 	CPULimit float32
+
+	// Purpose says what the query is for in the server's log, where
+	// the frontend's MCP service logs every query it runs: "run_vql"
+	// if empty.
+	Purpose string
 }
 
 // maxQueryLogLines is how many lines a Query keeps.
@@ -365,11 +370,16 @@ func (self localVQL) Query(ctx context.Context, query string,
 
 	// The API's Query endpoint logs every query it runs, with the
 	// user and org: so does this.
+	purpose := limits.Purpose
+	if purpose == "" {
+		purpose = "run_vql"
+	}
 	logging.GetLogger(config_obj, &logging.APICmponent).WithFields(logrus.Fields{
-		"query": query,
-		"org":   self.org_id,
-		"user":  self.principal,
-	}).Info("MCP run_vql query")
+		"query":   query,
+		"org":     self.org_id,
+		"user":    self.principal,
+		"purpose": purpose,
+	}).Info("MCP query")
 
 	if limits.Timeout > 0 {
 		var cancel func()

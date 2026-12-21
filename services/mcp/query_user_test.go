@@ -153,7 +153,7 @@ func TestQueryUserWithoutPermissionsIsRefused(t *testing.T) {
 	s := newVQLServer(api, Options{})
 	for i := 0; i < 2; i++ {
 		_, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM info()"})
-		require.ErrorContains(t, err, "run_vql is refused: the server did not say what this API user may do")
+		require.ErrorContains(t, err, "run_vql is refused: the server did not say what this user may do")
 	}
 	assert.Empty(t, api.queries)
 	assert.Equal(t, 2, api.traitsCalls, "asked again each time")
@@ -244,7 +244,7 @@ func TestCheckQueryUserWarnsWhenTheCheckFails(t *testing.T) {
 	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "warning: --enable query: could not check what the API user may do")
-	assert.Contains(t, warning, "the server did not say what this API user may do")
+	assert.Contains(t, warning, "the server did not say what this user may do")
 
 	api = newFake()
 	api.orgs = []*api_proto.OrgRecord{{Id: "O2", Name: "Gone"}}

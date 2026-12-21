@@ -18,14 +18,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 // Package mcp is a Model Context Protocol (MCP) proxy for AI clients.
 //
-// Like the LSP proxy (services/lsp/client), it runs locally next to
-// its client and speaks the protocol over stdio, or serves it over
-// HTTP to callers with a bearer token (http.go). Either way it
-// translates every request into calls on the Velociraptor API, as
-// the API user in the API client config. The server enforces that user's permissions and
-// writes its own audit records, so this package adds no permission
-// checks of its own: tiers only decide which tools a model can see.
-// See README.md.
+// Every tool calls VQL plugins and functions (vqlcall.go). Like the
+// LSP proxy (services/lsp/client), velociraptor mcp runs next to its
+// client and speaks the protocol over stdio (or, deprecated, over
+// HTTP with a bearer token: http.go), and sends that VQL to the API's
+// query endpoint as the API user in the API client config. The
+// frontend's MCP service (frontend.go) runs it in the server as each
+// agent's own user. Either way the plugins and functions check that
+// user's permissions and write the audit records, so this package
+// adds no permission checks of its own: tiers only decide which tools
+// a model can see. See README.md.
 package mcp
 
 import (
@@ -147,6 +149,9 @@ type Settings struct {
 	// Why one tier set shares one API user's permissions.
 	SharedUser string
 
+	// What the user the calls run as is called.
+	User string
+
 	// What to do instead of allowing: for a query tier offered with
 	// a tier that collects, and for a user with more than the api
 	// role.
@@ -159,6 +164,7 @@ var CLISettings = Settings{
 	Allow:       "--allow_query_with_collect",
 	AllowVerb:   "pass",
 	SharedUser:  "one velociraptor mcp runs as one API user",
+	User:        "API user",
 	SeparateTiers: "Run the query tier as a separate velociraptor mcp with its own " +
 		"API user (only the api role)",
 	APIRoleUser: "Run the query tier with its own API user that has only the api " +
@@ -171,6 +177,7 @@ var ConfigSettings = Settings{
 	Allow:       "MCP.allow_query_with_collect",
 	AllowVerb:   "set",
 	SharedUser:  "the MCP service runs each user's calls with all of that user's permissions",
+	User:        "user",
 	SeparateTiers: "Leave the query tier out of MCP.enable, or run it with " +
 		"velociraptor mcp and an API user that has only the api role",
 	APIRoleUser: "Give users of the query tier only the api role " +

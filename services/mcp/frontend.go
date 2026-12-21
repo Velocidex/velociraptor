@@ -214,12 +214,18 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 		if r.Method == http.MethodPost && r.Header.Get("Mcp-Session-Id") == "" &&
 			opts.Server.Tiers[TierQuery] {
 			check_ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-			_, err := CheckQueryUserFor(check_ctx, opts.Backend(user, org),
+			warning, err := CheckQueryUserFor(check_ctx, opts.Backend(user, org),
 				opts.Server.AllowQueryWithCollect, ConfigSettings)
 			cancel()
 			if err != nil {
 				refuse(rec, r, http.StatusForbidden, err.Error(), rejected)
 				return
+			}
+			// The session goes ahead, but run_vql refuses until the
+			// check passes, or runs with more than the api role as
+			// allowed: the operator should see why.
+			if warning != "" {
+				logger.Warn(warning, "api_user", user, "org", org)
 			}
 		}
 

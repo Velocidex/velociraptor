@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"www.velocidex.com/golang/velociraptor/logging"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/assert"
@@ -320,9 +321,13 @@ func (self *LocalToolsTest) TestVQLTools() {
 
 	// The api role may run queries.
 	s := self.server("api_user")
+	logging.ClearMemoryLogs()
 	out, err := s.runVQL(ctx, RunVQLIn{Query: "SELECT 1 AS A, Foo FROM scope()",
 		Env: map[string]string{"Foo": "bar"}})
 	require.NoError(t, err)
+	// The server's log names each query the MCP runs, and what for.
+	assert.Regexp(t, `"msg":"MCP query".*"purpose":"run_vql","query":"SELECT 1 AS A`,
+		strings.Join(logging.GetMemoryLogs(), "\n"))
 	require.Len(t, out.Results.Rows, 1)
 	assert.Equal(t, "bar", out.Results.Rows[0]["Foo"])
 	// The query runs under the CPU limit its reply states, as on the
@@ -457,9 +462,13 @@ func (self *LocalToolsTest) TestQueryUserInAnotherOrg() {
 	require.NoError(t, services.SetPolicy(side_config, "api_user",
 		&acl_proto.ApiClientACL{ReadResults: true, CollectClient: true}))
 
+	logging.ClearMemoryLogs()
 	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "collect_client in org SideOrg (OSIDE)")
+	// The check's own query is logged as the check, not as run_vql.
+	assert.Contains(t, strings.Join(logging.GetMemoryLogs(), "\n"),
+		`"purpose":"checking the query tier's user"`)
 
 	// Without READ_RESULTS there, no query can move there.
 	require.NoError(t, services.SetPolicy(side_config, "api_user",

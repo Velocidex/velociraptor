@@ -103,7 +103,7 @@ func granted(value any) bool {
 // errNoPermissions is the server answering without the user's
 // permissions: it drops the error when it can't work them out
 // (vql/server/users). The check can't pass on that.
-var errNoPermissions = errors.New("the server did not say what this API user may do, " +
+var errNoPermissions = errors.New("the server did not say what this user may do, " +
 	"so run_vql can't check that it has only the api role")
 
 // askQueryUser asks the server what the API user may do, in its own
@@ -119,7 +119,7 @@ func askQueryUser(ctx context.Context, backend Backend, names Settings) (string,
 	}
 	username, _ := result.(string)
 	if username == "" {
-		return "", fmt.Errorf("whoami() did not name the API user")
+		return "", fmt.Errorf("whoami() did not name the %s", names.User)
 	}
 
 	current, p, err := userPolicy(ctx, backend(""), username)
@@ -155,8 +155,8 @@ func askQueryUser(ctx context.Context, backend Backend, names Settings) (string,
 			// unreachable server from the server's own error by it.
 			if ask_err == nil {
 				ask_err = status.Errorf(status.Code(err),
-					"checking what API user %s may do in org %s (%s): %s",
-					username, org_name, org_id, status.Convert(err).Message())
+					"checking what %s %s may do in org %s (%s): %s",
+					names.User, username, org_name, org_id, status.Convert(err).Message())
 			}
 			continue
 		}
@@ -168,12 +168,12 @@ func askQueryUser(ctx context.Context, backend Backend, names Settings) (string,
 	if len(found) == 0 {
 		return "", ask_err
 	}
-	return fmt.Sprintf("%s: API user %s has more than the api role "+
+	return fmt.Sprintf("%s: %s %s has more than the api role "+
 		"(any_query, read_results): %s. run_vql runs any VQL the model writes, so it could "+
 		"use those too, for example to collect from clients or start hunts (collect_client(), "+
 		"hunt(), query(runas=...), query(org_id=...)) without the confirmations, OS check and "+
 		"limits of the collect, hunt and server tools",
-		names.EnableQuery, username, strings.Join(found, "; ")), nil
+		names.EnableQuery, names.User, username, strings.Join(found, "; ")), nil
 }
 
 // userPolicy is a user's effective permissions, with its roles
@@ -212,7 +212,8 @@ var errCannotMoveThere = errors.New("query() can't move into this org")
 func orgUserPolicy(ctx context.Context, caller VQLCaller, org_id, username string) (
 	*ordereddict.Dict, error) {
 	rows, logs, err := caller.Query(ctx, orgUserQuery, ordereddict.NewDict().
-		Set("OrgId", org_id).Set("Name", username), QueryLimits{MaxRows: 1})
+		Set("OrgId", org_id).Set("Name", username), QueryLimits{MaxRows: 1,
+		Purpose: "checking the query tier's user"})
 	if err != nil {
 		return nil, err
 	}
@@ -269,8 +270,8 @@ func CheckQueryUserFor(ctx context.Context, backend Backend, allow bool,
 	case err != nil && (allow || ctx.Err() != nil || isTransportError(err)):
 		return "", nil
 	case err != nil:
-		return fmt.Sprintf("warning: %s: could not check what the API user "+
-			"may do, so run_vql runs no query until it can: %s.", names.EnableQuery,
+		return fmt.Sprintf("warning: %s: could not check what the %s "+
+			"may do, so run_vql runs no query until it can: %s.", names.EnableQuery, names.User,
 			status.Convert(err).Message()), nil
 	case problem == "":
 		return "", nil
