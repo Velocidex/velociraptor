@@ -11,8 +11,6 @@ components:
 
 1. The `velociraptor mcp` command, which runs locally next to the AI
    client and talks to it using the MCP protocol over stdin/stdout.
-   (It can also serve MCP over HTTPS with `--listen`, which is
-   deprecated: see [Serving over HTTPS](#serving-over-https).)
 2. The Velociraptor API server.
 
 The server can also serve MCP itself, over mutual TLS, with each
@@ -304,86 +302,6 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 | A tool is missing, or a call is refused and it's unclear why | A tier is off, or the API user lacks a permission | Ask the model to call `get_policy` |
 | "no answer from the Velociraptor server" | The server was busy or unreachable for `--call_timeout` | Check the server; the watchdog reconnects on its own |
 
-## Serving over HTTPS
-
-`--listen` is deprecated and will be removed in a later release. To
-serve MCP over the network, use
-[Serving from the Velociraptor server](#serving-from-the-velociraptor-server)
-instead: each agent has its own certificate and works as its own
-user.
-
-With `--listen`, `velociraptor mcp` serves MCP over HTTP (the MCP
-streamable HTTP transport, at `/mcp`) instead of stdin/stdout. You
-start it yourself on a host that holds the `.api.yaml`; the AI client
-connects to it and holds only a bearer token. Without `--listen`
-nothing changes.
-
-Everything else works as over stdio: the API user, `--enable` and the
-limits are fixed when the process starts, and confirmations still go
-to the person through the AI client. Everyone with the token uses the
-MCP as that one API user, so for different users or tiers run one
-process each, on its own port with its own token.
-
-On the MCP host:
-
-```bash
-(umask 077; openssl rand -hex 32 > mcp-alice.token)  # private from the start
-chmod 600 mcp.key
-velociraptor --api_config mcp-alice.api.yaml mcp --enable collect \
-    --listen 0.0.0.0:8443 --token_file mcp-alice.token \
-    --tls_cert mcp.crt --tls_key mcp.key --log mcp-calls.log
-```
-
-In Claude Code, with the token in an environment variable. The
-single quotes keep the token out of Claude Code's config: it stores
-`${VELO_MCP_TOKEN}` and reads the variable when it connects.
-
-```bash
-claude mcp add --transport http velociraptor \
-    https://mcp-host.example.com:8443/mcp \
-    --header 'Authorization: Bearer ${VELO_MCP_TOKEN}'
-```
-
-* **The token** is required. Requests without it, or with another,
-  get 401 and a line in the `--log` file. It refuses to start if the
-  token holds fewer than 32 characters, fewer than 8 different ones,
-  or anything but printable ASCII, or, on Linux and macOS, if the
-  token file or the TLS key can be read by other users (on Windows,
-  check the files' permissions yourself, and note that `>` in Windows
-  PowerShell 5.1 writes UTF-16: use `| Set-Content -Encoding ascii`
-  instead). To change the token,
-  change the file and restart.
-* **The token is a credential.** HTTPS keeps the API key off the AI
-  client's machine, and limits such as `--collect_max_rows` still
-  apply to anyone with the token. But an agent that can read the
-  token, for example from an environment variable or a config file
-  while it runs shell commands as you, can call the MCP itself and
-  answer its own confirmations. For confirmations to bind an agent,
-  keep the token out of its reach too.
-* **TLS** is required unless the address is a loopback address, since
-  every request carries the token. Use a certificate the AI client
-  trusts. To let something else handle TLS, listen on `127.0.0.1`
-  behind a reverse proxy on the same host, or reach it through an SSH
-  tunnel (`ssh -L 8443:127.0.0.1:8443 mcp-host`).
-* **Web pages are refused,** as the MCP spec requires: requests with
-  an `Origin` header, or a `Sec-Fetch-Site` header other than `none`,
-  get 403, token or not, so a malicious page can't use your browser
-  to reach the MCP. This guards against web pages only: any other
-  program can leave these headers out, and what stops it is the token
-  (and TLS).
-* **A client in a browser or webview** sends an `Origin` header. List
-  its origin with `--allowed_origins https://app.example.com` (exact
-  origins, comma separated; `*`, `null`, and `http://` other than
-  `localhost` are refused). Requests from
-  a listed origin get CORS headers so the browser lets the client read
-  the replies, and they still need the token.
-* **Sessions** that see no request for `--session_timeout` are closed;
-  the AI client starts a new one.
-* **Clients:** any MCP client that can send an `Authorization` header,
-  such as Claude Code; one that sends an `Origin` header needs
-  `--allowed_origins`. Clients that only connect with OAuth, such as
-  claude.ai connectors, are not supported.
-
 ## Serving from the Velociraptor server
 
 The server can serve MCP itself, on a port of its own, instead of a
@@ -529,7 +447,7 @@ and Claude Desktop connectors, can't connect.
 | `collect_timeout` | 600 | As `--collect_timeout` |
 | `collect_cpu_limit` | 50 | As `--collect_cpu_limit` |
 | `call_timeout` | 60 | As `--call_timeout` |
-| `session_timeout` | 3600 | As `--session_timeout` |
+| `session_timeout` | 3600 | Seconds before an idle session is closed; the AI client starts a new one |
 
 ### Refusals
 
@@ -561,11 +479,6 @@ send it to sign in with OAuth.
 | `--call_timeout` | 60 | Seconds before a tool call with no answer from the server fails |
 | `--force_without_confirmation` | off | Let `force` run without asking the user; unattended agents only |
 | `--start_hunt_without_confirmation` | off | Let `start_hunt` run without asking the user; unattended agents only |
-| `--listen` | none | Deprecated. Serve MCP over HTTP on this `host:port` instead of stdin/stdout |
-| `--token_file` | none | With `--listen`: file holding the bearer token callers must send |
-| `--tls_cert`, `--tls_key` | none | With `--listen`: TLS certificate and key (PEM); required unless the address is loopback |
-| `--session_timeout` | 3600 | With `--listen`: seconds before an idle session is closed |
-| `--allowed_origins` | none | With `--listen`: web origins whose requests are accepted (with CORS), for a client in a browser or webview; they still need the token |
 | `--allow_query_with_collect` | off | Allow `--enable query` together with `collect`, `hunt` or `server`, or with an API user that has more than the `api` role, which lets `run_vql` collect without those tools' confirmations |
 
 ## Logging
@@ -574,23 +487,22 @@ send it to sign in with OAuth.
 its arguments, how long it took, the reply size and any error. When
 the server refused part of a call that otherwise worked, such as a
 `collect_client()` or `label()` inside a `run_vql` query, the line also
-lists those refusals under `denied`. Over HTTP each line also has the
-`session` and the caller's `remote` address, and requests refused
-for a missing or wrong token, or for coming from a browser, are logged
-as `rejected request`: up to 10 a minute, with the rest counted in a
-`rejected requests not logged` line.
+lists those refusals under `denied`.
 Collections and hunts are also in the server's audit log
 (`Server.Audit.Logs`) under the API user's name.
 
 When the server serves MCP, tool calls and rejected requests go to the
-frontend's log, with the user and org on each line, and refused
+frontend's log, with the user and org on each line; a tool call's
+line also has the `session` and the caller's `remote` address.
+Rejected requests are logged as `rejected request`, and refused
 certificates and permissions are also written to the audit log: up to
 10 a minute, with the rest counted in a line in the frontend's log.
 
 ## Tests
 
 `go test ./services/mcp/` runs the tools against a fake VQL backend,
-over the MCP protocol through an in-memory transport and over HTTP,
+over the MCP protocol through an in-memory transport and over HTTP
+with the server's MCP handler,
 and in process against a test server's real VQL plugins and
 functions (`local_test.go`). The tool list is a
 golden fixture (`fixtures/TestToolList.golden`): update it with

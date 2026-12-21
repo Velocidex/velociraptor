@@ -20,9 +20,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 // Every tool calls VQL plugins and functions (vqlcall.go). Like the
 // LSP proxy (services/lsp/client), velociraptor mcp runs next to its
-// client and speaks the protocol over stdio (or, deprecated, over
-// HTTP with a bearer token: http.go), and sends that VQL to the API's
-// query endpoint as the API user in the API client config. The
+// client and speaks the protocol over stdio, and sends that VQL to
+// the API's query endpoint as the API user in the API client config. The
 // frontend's MCP service (frontend.go) runs it in the server as each
 // agent's own user. Either way the plugins and functions check that
 // user's permissions and write the audit records, so this package
