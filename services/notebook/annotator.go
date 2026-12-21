@@ -56,7 +56,7 @@ func (self *SuperTimelineAnnotatorImpl) AnnotateTimeline(
 	}
 
 	// Re-sort the annotation timeline into a tempfile.
-	tmp_path := paths.NewTempPathManager("").Path()
+	tmp_path := paths.NewTempPathManager("", principal).Path()
 	path_manager := paths.NewTimelinePathManager(
 		tmp_path.Base(), tmp_path)
 

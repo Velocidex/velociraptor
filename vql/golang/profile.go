@@ -72,9 +72,13 @@ func writeMetrics(
 }
 
 func writeProfile(
-	ctx context.Context, scope vfilter.Scope,
+	ctx context.Context,
+	scope vfilter.Scope,
+	principal string,
 	output_chan chan vfilter.Row, name string, debug int64) {
-	tmpfile, err := utils_tempfile.TempFile("tmp*.tmp")
+
+	tmpfile, err := utils_tempfile.TempFileForPrincipal(
+		"tmp*.tmp", principal)
 	if err != nil {
 		scope.Log("profile: %s", err)
 		return
@@ -117,8 +121,9 @@ func writeProfile(
 func writeCPUProfile(
 	ctx context.Context,
 	scope vfilter.Scope,
+	principal string,
 	output_chan chan vfilter.Row, duration int64) {
-	tmpfile, err := utils_tempfile.TempFile("tmp*.tmp")
+	tmpfile, err := utils_tempfile.TempFileForPrincipal("tmp*.tmp", principal)
 	if err != nil {
 		scope.Log("profile: %s", err)
 		return
@@ -156,8 +161,9 @@ func writeCPUProfile(
 func writeTraceProfile(
 	ctx context.Context,
 	scope vfilter.Scope,
+	principal string,
 	output_chan chan vfilter.Row, duration int64) {
-	tmpfile, err := utils_tempfile.TempFile("tmp*.tmp")
+	tmpfile, err := utils_tempfile.TempFileForPrincipal("tmp*.tmp", principal)
 	if err != nil {
 		scope.Log("profile: %s", err)
 		return
@@ -218,6 +224,8 @@ func (self *ProfilePlugin) Call(ctx context.Context,
 			return
 		}
 
+		principal := vql_subsystem.GetPrincipal(scope)
+
 		types := []string{}
 		if arg.Type != "" {
 			types = append(types, arg.Type)
@@ -228,31 +236,31 @@ func (self *ProfilePlugin) Call(ctx context.Context,
 		}
 
 		if arg.Allocs {
-			writeProfile(ctx, scope, output_chan, "allocs", arg.Debug)
+			writeProfile(ctx, scope, principal, output_chan, "allocs", arg.Debug)
 		}
 
 		if arg.Block {
-			writeProfile(ctx, scope, output_chan, "block", arg.Debug)
+			writeProfile(ctx, scope, principal, output_chan, "block", arg.Debug)
 		}
 
 		if arg.Goroutine {
-			writeProfile(ctx, scope, output_chan, "goroutine", arg.Debug)
+			writeProfile(ctx, scope, principal, output_chan, "goroutine", arg.Debug)
 		}
 
 		if arg.Heap {
-			writeProfile(ctx, scope, output_chan, "heap", arg.Debug)
+			writeProfile(ctx, scope, principal, output_chan, "heap", arg.Debug)
 		}
 
 		if arg.Mutex {
-			writeProfile(ctx, scope, output_chan, "mutex", arg.Debug)
+			writeProfile(ctx, scope, principal, output_chan, "mutex", arg.Debug)
 		}
 
 		if arg.Profile {
-			writeCPUProfile(ctx, scope, output_chan, arg.Duration)
+			writeCPUProfile(ctx, scope, principal, output_chan, arg.Duration)
 		}
 
 		if arg.Trace {
-			writeTraceProfile(ctx, scope, output_chan, arg.Duration)
+			writeTraceProfile(ctx, scope, principal, output_chan, arg.Duration)
 		}
 
 		if arg.Metrics {

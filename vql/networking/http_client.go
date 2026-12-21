@@ -551,7 +551,9 @@ func (self *_HttpPlugin) Call(
 			}
 
 			if arg.TempfileExtension != "" {
-				tmpfile, err := tempfile.CreateTemp("tmp*" + arg.TempfileExtension)
+				principal := vql_subsystem.GetPrincipal(scope)
+				tmpfile, err := tempfile.TempFileForPrincipal(
+					"tmp*"+arg.TempfileExtension, principal)
 				if err != nil {
 					scope.Log("http_client: %v", err)
 					return

@@ -408,7 +408,8 @@ func _MakeTempfile(ctx context.Context,
 	scope vfilter.Scope) (
 	string, error) {
 
-	tmpfile, err := utils_tempfile.TempFile("tmp*.sqlite")
+	principal := vql_subsystem.GetPrincipal(scope)
+	tmpfile, err := utils_tempfile.TempFileForPrincipal("tmp*.sqlite", principal)
 	if err != nil {
 		return "", err
 	}

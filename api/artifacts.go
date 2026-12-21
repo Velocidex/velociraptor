@@ -658,7 +658,7 @@ func (self *ApiServer) LoadArtifactPack(
 		}
 	}
 
-	zip_reader, closer, err := getZipReader(ctx, org_config_obj, in)
+	zip_reader, closer, err := getZipReader(ctx, org_config_obj, in, principal)
 	if err != nil {
 		return nil, Status(self.verbose, err)
 	}
@@ -760,7 +760,8 @@ func (self *ApiServer) LoadArtifactPack(
 func getZipReader(
 	ctx context.Context,
 	config_obj *config_proto.Config,
-	in *api_proto.LoadArtifactPackRequest) (*zip.Reader, func() error, error) {
+	in *api_proto.LoadArtifactPackRequest,
+	principal string) (*zip.Reader, func() error, error) {
 
 	// Create a temp file and store the data in it.
 	if len(in.Data) > 0 {
@@ -772,7 +773,7 @@ func getZipReader(
 			return nil, nil, err
 		}
 
-		path_manager := paths.NewTempPathManager("")
+		path_manager := paths.NewTempPathManager("", principal)
 		file_store_factory := file_store.GetFileStore(config_obj)
 		fd, err := file_store_factory.WriteFile(path_manager.Path())
 		if err != nil {
@@ -801,7 +802,7 @@ func getZipReader(
 	pathspec := path_specs.NewUnsafeFilestorePath(in.VfsPath...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
-	err := file_store_accessor.IsFileAccessible(pathspec)
+	err := file_store_accessor.IsFileAccessible(pathspec, principal)
 	if err != nil {
 		return nil, nil, err
 	}

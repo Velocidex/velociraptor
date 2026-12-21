@@ -30,7 +30,7 @@ func SetPrefixes(allowed *utils.PrefixTree, denied *utils.PrefixTree) {
 // Some parts of the filestore are blocked off from reading. This
 // helps prevent circumvention of the ACL system by reading files
 // directly from disk.
-func IsFileAccessible(filename api.FSPathSpec) error {
+func IsFileAccessible(filename api.FSPathSpec, principal string) error {
 	mu.Lock()
 	defer mu.Unlock()
 
