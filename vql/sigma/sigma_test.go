@@ -6,15 +6,18 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 	"www.velocidex.com/golang/vfilter"
@@ -1170,11 +1173,13 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 		result.Set(test_case.description, rows)
 
 		if test_case.log_regex != "" {
-			assert.Regexp(self.T(), test_case.log_regex,
-				log_collector.String())
+			re := regexp.MustCompile(test_case.log_regex)
+			vtesting.WaitUntil(time.Second, self.T(), func() bool {
+				return re.MatchString(log_collector.String())
+			})
 		}
 
-		os.Stderr.Write(log_collector.Bytes())
+		//os.Stderr.Write(log_collector.Bytes())
 	}
 
 	goldie.Assert(self.T(), "TestSigma",
@@ -1694,11 +1699,13 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 		result.Set(test_case.description, rows)
 
 		if test_case.log_regex != "" {
-			assert.Regexp(self.T(), test_case.log_regex,
-				log_collector.String())
+			re := regexp.MustCompile(test_case.log_regex)
+			vtesting.WaitUntil(time.Second, self.T(), func() bool {
+				return re.MatchString(log_collector.String())
+			})
 		}
 
-		os.Stderr.Write(log_collector.Bytes())
+		//os.Stderr.Write(log_collector.Bytes())
 	}
 
 	goldie.Assert(self.T(), "TestSigmaCorrelation",

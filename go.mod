@@ -154,7 +154,7 @@ require (
 	gopkg.in/gomail.v2 v2.0.0-20160411212932-81ebce5c23df
 	howett.net/plist v1.0.1
 	software.sslmate.com/src/go-pkcs12 v0.2.0
-	www.velocidex.com/golang/evtx v0.2.1-0.20261214030330-d29c6e8260a6
+	www.velocidex.com/golang/evtx v0.2.1-0.20261221091829-239c3f0ee19d
 	www.velocidex.com/golang/go-ese v0.2.1-0.20260812030448-458e8abf4a57
 	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261218001132-508d89bb3c16
 	www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68

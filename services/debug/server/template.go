@@ -49,11 +49,11 @@ let raw_json = url.substring(0, url.lastIndexOf('/')) + "/json";
 
 function render( data ) {
   if(typeof data === "string") {
-      return data;
+      return $("<div>").text(data).prop('outerHTML');
   }
 
   if(typeof data !== "object") {
-      return JSON.stringify(data);
+      return $("<div>").text(JSON.stringify(data)).prop('outerHTML');
   }
 
   var items = $("<ul/>");

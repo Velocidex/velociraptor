@@ -105,7 +105,7 @@ func (self *TestSuite) TestOrgAdmin() {
 	assert.True(self.T(), ok)
 
 	// But the user should not have ORG_ADMIN because this permission
-	// in only ever checked on the root org.
+	// is only ever checked on the root org.
 	_, err = acl_manager.CheckAccess(acls.ORG_ADMIN)
 	assert.Error(self.T(), err)
 	assert.ErrorContains(self.T(), err, "PermissionDenied")

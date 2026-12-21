@@ -120,6 +120,7 @@ func (self *SecretsService) getSecret(
 			secret_name, requesting_org)
 	}
 
+	// Give up an immutable copy of the secret
 	return result, nil
 }
 
@@ -127,8 +128,15 @@ func (self *SecretsService) loadSecret(
 	ctx context.Context, type_name, secret_name string) (
 	*services.Secret, error) {
 	secret, err := self.secrets_lru.Get(SecretLRUKey(type_name, secret_name))
-	if err == nil {
-		return secret.(*services.Secret), nil
+	if err == nil && secret != nil {
+		sec, ok := secret.(*services.Secret)
+		if ok {
+			copy := &services.Secret{
+				Data:   sec.Data.Copy(),
+				Secret: proto.Clone(sec.Secret).(*api_proto.Secret),
+			}
+			return copy, nil
+		}
 	}
 
 	db, err := datastore.GetDB(self.config_obj)
@@ -158,8 +166,13 @@ func (self *SecretsService) loadSecret(
 	}
 
 	// Add to the lru
-	return result, self.secrets_lru.Set(
-		SecretLRUKey(type_name, secret_name), result)
+	self.secrets_lru.Set(SecretLRUKey(type_name, secret_name), result)
+
+	copy := &services.Secret{
+		Data:   result.Data.Copy(),
+		Secret: proto.Clone(result.Secret).(*api_proto.Secret),
+	}
+	return copy, nil
 }
 
 func (self *SecretsService) AddSecret(ctx context.Context,
@@ -246,7 +259,7 @@ func (self *SecretsService) setSecret(
 	}
 
 	return self.secrets_lru.Set(
-		SecretLRUKey(secret_record.Name, secret_record.TypeName),
+		SecretLRUKey(secret_record.TypeName, secret_record.Name),
 		secret_record)
 }
 
@@ -366,20 +379,29 @@ func (self *SecretsService) ModifySecret(ctx context.Context,
 
 	secret_record.Users = users.Keys()
 
-	orgs := ordereddict.NewDict()
-	for _, org := range secret_record.Orgs {
-		orgs.Set(org, 1)
-	}
+	// Only allow orgs to be set by the root org - since secrets are
+	// inherited from the root org, the root org admin is the only one
+	// allowed to share them with the different orgs.
+	if utils.IsRootOrg(self.config_obj.OrgId) {
+		orgs := ordereddict.NewDict()
+		for _, org := range secret_record.Orgs {
+			orgs.Set(org, 1)
+		}
 
-	for _, org := range request.RemoveOrgs {
-		orgs.Delete(org)
-	}
+		for _, org := range request.RemoveOrgs {
+			orgs.Delete(org)
+		}
 
-	for _, org := range request.AddOrgs {
-		orgs.Set(org, 1)
+		for _, org := range request.AddOrgs {
+			orgs.Set(org, 1)
+		}
+		secret_record.Orgs = orgs.Keys()
+		secret_record.VisibleToAllOrgs = request.VisibleToAllOrgs
+
+	} else {
+		secret_record.Orgs = nil
+		secret_record.VisibleToAllOrgs = false
 	}
-	secret_record.Orgs = orgs.Keys()
-	secret_record.VisibleToAllOrgs = request.VisibleToAllOrgs
 
 	err = self.setSecret(ctx, secret_record)
 	if err != nil {

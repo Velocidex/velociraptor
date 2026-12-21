@@ -12,6 +12,8 @@ const (
 )
 
 type ACLManager interface {
+	// Check access through the ACL manager in the scope.  Returns
+	// true only if the user has *all* the permissions specified.
 	CheckAccess(permission ...acls.ACL_PERMISSION) (bool, error)
 
 	// Extended check with extra args (Used for PUBLISH)
@@ -28,12 +30,8 @@ type PrincipalACLManager interface {
 	GetOriginalPrincipal() string
 }
 
-// Check access through the ACL manager in the scope.  NOTE: This
-// assumes it is not possible for a user to mask the ACL manager in
-// the scope! There is currently no way to create an acl manager type
-// from within VQL so this is a safe assumption - if a user was to
-// override the ACL_MANAGER_VAR with something else this will lock
-// down the entire VQL ACL system and deny all permissions.
+// Check access through the ACL manager in the scope.  Returns nil
+// only if the user has *all* the permissions specified.
 func CheckAccess(scope vfilter.Scope, permissions ...acls.ACL_PERMISSION) error {
 	manager_any, pres := scope.GetContext(ACL_MANAGER_VAR)
 	if !pres {
