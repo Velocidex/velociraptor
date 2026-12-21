@@ -606,6 +606,7 @@ func (self FlowResultsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMa
 		ArgType: type_map.AddType(scope, &FlowResultsPluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			Permissions(acls.READ_RESULTS).Build(),
+		Version: 1,
 	}
 }
 

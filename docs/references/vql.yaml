@@ -308,6 +308,7 @@
 - name: artifact_definitions
   description: Dump artifact definitions from the internal repository.
   type: Plugin
+  version: 1
   args:
   - name: names
     type: string
@@ -3886,6 +3887,7 @@
     Since a collection can collect multiple artifacts you must
     specify the artifact you are interested in.
   type: Plugin
+  version: 1
   args:
   - name: artifact
     type: string
@@ -3928,7 +3930,7 @@
     Each flow record will include the creator of the flow, the request
     and metadata about the collection.
   type: Plugin
-  version: 3
+  version: 4
   args:
   - name: client_id
     type: string
@@ -5193,7 +5195,7 @@
     FROM scope()
     ```
   type: Function
-  version: 4
+  version: 5
   args:
   - name: description
     type: string

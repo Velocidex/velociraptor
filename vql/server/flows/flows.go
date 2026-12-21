@@ -167,7 +167,7 @@ func (self FlowsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vf
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
 			Permissions(acls.READ_RESULTS).Build(),
-		Version: 3,
+		Version: 4,
 	}
 }
 

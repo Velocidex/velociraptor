@@ -426,6 +426,7 @@ func (self ArtifactsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap)
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
 			Permissions(acls.READ_RESULTS).Build(),
+		Version: 1,
 	}
 }
 
