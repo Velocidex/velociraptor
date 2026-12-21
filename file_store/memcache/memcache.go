@@ -132,8 +132,8 @@ type MemcacheFileWriter struct {
 	written_size  int64
 	delegate_size int64
 
-	// Will be true when we are currently flushing.
-	flushing bool
+	// Closed when the delegate finishes the current write. Nil while idle.
+	flushDone chan struct{}
 
 	// All writers need to receive a concurrency slot before
 	// performing IO - this ensures we do not have too many in-flight
@@ -371,6 +371,18 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
+	// An empty buffer can still have a write in flight. Keep its callbacks
+	// queued until the delegate is done, including when Close races a flush.
+	for self.flushDone != nil {
+		if async {
+			return currentlyFlushingError
+		}
+		done := self.flushDone
+		self.mu.Unlock()
+		<-done
+		self.mu.Lock()
+	}
+
 	// Copy the completions and buffer so we can serve writes while
 	// flushing.
 	var completions []func()
@@ -383,21 +395,13 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 		self.completions = nil
 	}
 
-	// Nothing to do
 	if self.last_flush.IsZero() {
-		self.callCompletions(completions)
+		// A completion can call Move, which locks this writer again.
+		if len(completions) > 0 {
+			go self.callCompletions(completions)
+		}
 		return nil
 	}
-
-	// Not really an error but we can not flush while we are already
-	// flushing - will try again in the next flush cycle.
-	if self.flushing {
-		self.callCompletions(completions)
-		return currentlyFlushingError
-	}
-
-	// Will be cleared when the flush is done and we can flush again.
-	self.flushing = true
 
 	// Next writes will not truncate since we are truncating now.
 	truncated := self.truncated
@@ -408,10 +412,10 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 	if len(completions) == 0 &&
 		!self.closed &&
 		!truncated && self.buffer.Len() == 0 {
-		self.flushing = false
 		return nil
 	}
 
+	self.flushDone = make(chan struct{})
 	buffer := self.buffer
 	self.buffer = &bytes.Buffer{}
 	self.last_flush = time.Time{}
@@ -421,8 +425,6 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 		self.mu.Unlock()
 		self._FlushSync(buffer.Bytes(), truncated, completions)
 		self.mu.Lock()
-
-		self.flushing = false
 
 		return nil
 	}
@@ -463,21 +465,14 @@ func (self *MemcacheFileWriter) _FlushSync(
 	data []byte, truncate bool, completions []func()) {
 
 	defer func() {
-		// We guarantee to call the completions after this had been
-		// flushed but we can not wait for them to exit before we
-		// release the writer. Therefore we call these in the
-		// background so we can return immediately and release our
-		// concurrency slot.
-		go func() {
-			for _, c := range completions {
-				c()
-			}
-		}()
-
-		// We are ready to flush again!
 		self.mu.Lock()
-		self.flushing = false
+		close(self.flushDone)
+		self.flushDone = nil
 		self.mu.Unlock()
+
+		if len(completions) > 0 {
+			go self.callCompletions(completions)
+		}
 	}()
 
 	// The below is covered by concurrency control - will wait here
@@ -641,9 +636,11 @@ func (self *MemcacheFileStore) FlushCycle(ctx context.Context) {
 		// Should we remove it?
 		if w.timeToExpire() {
 			self.mu.Lock()
-			delete(self.data_cache, w.key)
+			if self.data_cache[w.key] == w {
+				delete(self.data_cache, w.key)
+				metricDataLRU.Dec()
+			}
 			self.mu.Unlock()
-			metricDataLRU.Dec()
 		}
 	}
 }
@@ -844,13 +841,8 @@ func (self *MemcacheFileStore) Move(src, dest api.FSPathSpec) error {
 		if writer == nil {
 			continue
 		}
-		for {
-			err := writer.FlushSync()
-			if err == currentlyFlushingError {
-				time.Sleep(time.Millisecond)
-				continue
-			}
-			break
+		if err := writer.FlushSync(); err != nil {
+			return err
 		}
 	}
 
