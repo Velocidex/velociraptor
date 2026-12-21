@@ -1,0 +1,13 @@
+{
+  "mcp": {
+    "local-tool": {
+      "type": "local",
+      "command": "uvx",
+      "args": ["sample-mcp"]
+    },
+    "array-tool": {
+      "type": "local",
+      "command": ["npx", "-y", "sample-array-mcp"]
+    }
+  }
+}
