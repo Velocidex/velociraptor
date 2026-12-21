@@ -40,7 +40,7 @@ sources:
               FROM pslist()
 
       LET Tracker <= process_tracker(
-        sync_query=SyncQuery, sync_period=1000 * PollPeriod)
+        max_size=MaxSize, sync_query=SyncQuery, sync_period=1000 * PollPeriod)
 
       SELECT * FROM process_tracker_updates()
       WHERE update_type = "stats"
