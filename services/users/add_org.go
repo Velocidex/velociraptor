@@ -9,6 +9,7 @@ import (
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 // Adds the user to the org.
@@ -25,6 +26,10 @@ func (self *UserManager) AddUserToOrg(
 	options services.AddUserOptions,
 	principal, username string,
 	orgs []string, policy *acl_proto.ApiClientACL) error {
+
+	if len(orgs) == 0 {
+		return utils.Wrap(utils.InvalidArgError, "AddUserToOrg: An org must be specidied")
+	}
 
 	err := ValidateUsername(self.config_obj, username)
 	if err != nil {

@@ -53,7 +53,8 @@ func (self UserCreateFunction) Call(
 		arg.OrgIds = append(arg.OrgIds, org_config_obj.OrgId)
 	}
 
-	principal := vql_subsystem.GetPrincipal(scope)
+	// Can not transfer user creation via impersonation.
+	principal := vql_subsystem.GetOriginalPrincipal(scope)
 	policy := &acl_proto.ApiClientACL{
 		Roles: arg.Roles,
 	}
