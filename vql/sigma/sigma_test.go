@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -1117,10 +1116,6 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 	result := ordereddict.NewDict()
 
 	ctx := context.Background()
-	scope := vql_subsystem.MakeScope().
-		AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
-
-	defer scope.Close()
 
 	plugin := SigmaPlugin{}
 
@@ -1129,6 +1124,8 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 			continue
 		}
 
+		scope := vql_subsystem.MakeScope().
+			AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
 		log_collector := &bytes.Buffer{}
 		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
 
@@ -1174,10 +1171,13 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 
 		if test_case.log_regex != "" {
 			re := regexp.MustCompile(test_case.log_regex)
-			vtesting.WaitUntil(time.Second, self.T(), func() bool {
+			vtesting.WaitUntilWithError(time.Second, self.T(), func() bool {
 				return re.MatchString(log_collector.String())
+			}, func() string {
+				return log_collector.String()
 			})
 		}
+		scope.Close()
 
 		//os.Stderr.Write(log_collector.Bytes())
 	}
@@ -1641,12 +1641,6 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 	result := ordereddict.NewDict()
 
 	ctx := context.Background()
-	scope := vql_subsystem.MakeScope().
-		AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
-
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
-
-	defer scope.Close()
 
 	plugin := SigmaPlugin{}
 
@@ -1656,6 +1650,9 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 		if false && idx != 2 {
 			continue
 		}
+
+		scope := vql_subsystem.MakeScope().
+			AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
 
 		log_collector := &bytes.Buffer{}
 		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
@@ -1704,6 +1701,7 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 				return re.MatchString(log_collector.String())
 			})
 		}
+		defer scope.Close()
 
 		//os.Stderr.Write(log_collector.Bytes())
 	}
