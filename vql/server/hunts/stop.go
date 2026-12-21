@@ -68,19 +68,6 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
-	// The same audit record as the API's ModifyHunt, written once
-	// the changes are made.
-	audit := func() {
-		err := services.LogAudit(ctx,
-			config_obj, vql_subsystem.GetPrincipal(scope), "ModifyHunt",
-			ordereddict.NewDict().
-				Set("hunt_id", arg.HuntId).
-				Set("details", vfilter.RowToDict(ctx, scope, arg)))
-		if err != nil {
-			scope.Log("hunt_update: audit: %v", err)
-		}
-	}
-
 	// The arg parser can't fill a time.Time field, so expires is taken
 	// as anything a time can be read from, as hunt() does.
 	// It is read before anything changes.
@@ -95,6 +82,18 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 			scope.Log("hunt_update: expiry time spectified is in the past.")
 			return vfilter.Null{}
 		}
+	}
+
+	// The same audit record as the API's ModifyHunt, written before
+	// anything changes, as there: a step that fails after an earlier
+	// one took effect still leaves the record.
+	err = services.LogAudit(ctx,
+		config_obj, vql_subsystem.GetPrincipal(scope), "ModifyHunt",
+		ordereddict.NewDict().
+			Set("hunt_id", arg.HuntId).
+			Set("details", vfilter.RowToDict(ctx, scope, arg)))
+	if err != nil {
+		scope.Log("hunt_update: audit: %v", err)
 	}
 
 	if arg.Start || arg.Stop {
@@ -165,11 +164,9 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 			scope.Log("hunt_update: %v", err)
 			return vfilter.Null{}
 		}
-		audit()
 		return utils.FilterSlice(tags, "-")
 	}
 
-	audit()
 	return arg.HuntId
 }
 

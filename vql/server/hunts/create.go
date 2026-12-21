@@ -214,8 +214,14 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 			continue
 		}
 
-		// Make sure the user is allowed to collect in that org
-		err = vql_subsystem.CheckAccessInOrg(scope, org_id, permission)
+		// Make sure the user is allowed to collect in that org. A
+		// paused hunt needs less only in the caller's own org: in any
+		// other, the caller needs START_HUNT there.
+		org_permission := permission
+		if org_id != utils.NormalizedOrgId(config_obj.OrgId) {
+			org_permission = acls.START_HUNT
+		}
+		err = vql_subsystem.CheckAccessInOrg(scope, org_id, org_permission)
 		if err != nil {
 			scope.Log("hunt: %v", err)
 			continue
