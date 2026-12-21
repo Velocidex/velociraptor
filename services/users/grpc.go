@@ -180,6 +180,20 @@ func GetGRPCUserInfo(
 							"User %v can not impersonate %v",
 							result.Name, userinfo[0])
 					}
+
+				} else {
+					// User is acting on themselves but they can still
+					// change the target org.
+
+					// Corresponds to the Grpc-Metadata-OrgId
+					// header added by api-service.js
+					org_id := md.Get(constants.GRPC_MD_ORG_ID)
+					if len(org_id) == 1 {
+						result.CurrentOrg = org_id[0]
+						if utils.IsRootOrg(result.CurrentOrg) {
+							result.CurrentOrg = ""
+						}
+					}
 				}
 			}
 		}

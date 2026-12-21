@@ -96,7 +96,8 @@ func (self *DEBBuilder) AddControlExtraString(path, data string) error {
 }
 
 func (self *DEBBuilder) Bytes(scope vfilter.Scope) ([]byte, error) {
-	tmpfile, err := tempfile.TempFile("tmp*")
+	principal := vql_subsystem.GetPrincipal(scope)
+	tmpfile, err := tempfile.TempFileForPrincipal("tmp*", principal)
 	if err != nil {
 		return nil, err
 	}

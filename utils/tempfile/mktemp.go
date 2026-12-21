@@ -56,8 +56,26 @@ func GetTempDir() string {
 // Wrap ioutil.TempFile to ensure that temp files are always written
 // in the correct directory.
 func TempFile(pattern string) (f *os.File, err error) {
+	tmp_dir := GetTempDir()
+
 	// Force the temporary file to be placed in the global tempdir
-	return os.CreateTemp(GetTempDir(), pattern)
+	return os.CreateTemp(tmp_dir, pattern)
+}
+
+// Put tmpfiles for a principal inside their own directory. This keeps
+// one user's tempfiles from other users.
+func TempFileForPrincipal(pattern, principal string) (f *os.File, err error) {
+	tmp_dir := filepath.Join(GetTempDir(), utils.SanitizeString(principal))
+	_, err = os.Lstat(tmp_dir)
+	if err != nil && !os.IsExist(err) {
+		err = os.Mkdir(tmp_dir, DIR_PERMISSIONS)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Force the temporary file to be placed in the global tempdir
+	return os.CreateTemp(tmp_dir, pattern)
 }
 
 // Wrap ioutil.TempDir to ensure that temp files are always written
@@ -65,6 +83,20 @@ func TempFile(pattern string) (f *os.File, err error) {
 func TempDir(pattern string) (string, error) {
 	// Force the temporary file to be placed in the global tempdir
 	return os.MkdirTemp(GetTempDir(), pattern)
+}
+
+func TempDirForPrincipal(pattern, principal string) (string, error) {
+	tmp_dir := filepath.Join(GetTempDir(), utils.SanitizeString(principal))
+	_, err := os.Lstat(tmp_dir)
+	if err != nil && !os.IsExist(err) {
+		err = os.Mkdir(tmp_dir, DIR_PERMISSIONS)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	// Force the temporary file to be placed in the global tempdir
+	return os.MkdirTemp(tmp_dir, pattern)
 }
 
 func CreateTemp(pattern string) (f *os.File, err error) {

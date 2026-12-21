@@ -26,8 +26,8 @@ func TestFSAccessorSecurity(t *testing.T) {
 
 	sanity_service.CheckSecuritySettings(config_obj)
 
-	assert.NoError(t, file_store.IsFileAccessible(paths.BACKUPS_ROOT.AddChild("File")))
-	assert.NoError(t, file_store.IsFileAccessible(paths.PUBLIC_ROOT.AddChild("C.123")))
+	assert.NoError(t, file_store.IsFileAccessible(paths.BACKUPS_ROOT.AddChild("File"), ""))
+	assert.NoError(t, file_store.IsFileAccessible(paths.PUBLIC_ROOT.AddChild("C.123"), ""))
 
 	// Block access to sensitive locations
 	config_obj.Security = &config_proto.Security{
@@ -41,10 +41,10 @@ func TestFSAccessorSecurity(t *testing.T) {
 
 	// Make sure we treat files with empty components correcrly.
 	filename1 := path_specs.NewUnsafeFilestorePath("backups", "file")
-	assert.Error(t, file_store.IsFileAccessible(filename1))
+	assert.Error(t, file_store.IsFileAccessible(filename1, ""))
 
 	filename2 := path_specs.NewUnsafeFilestorePath("", "backups", "file")
-	assert.Error(t, file_store.IsFileAccessible(filename2))
+	assert.Error(t, file_store.IsFileAccessible(filename2, ""))
 
 	// Both pathspecs actually end up in the same filepath
 	db, err := datastore.GetDB(config_obj)
@@ -55,13 +55,13 @@ func TestFSAccessorSecurity(t *testing.T) {
 
 	// Check permission filtering within the DeniedFsAccessorPrefix
 	assert.Error(t, file_store.IsFileAccessible(
-		paths.BACKUPS_ROOT.AddChild("File")))
+		paths.BACKUPS_ROOT.AddChild("File"), ""))
 	assert.NoError(t, file_store.IsFileAccessible(
-		paths.PUBLIC_ROOT.AddChild("C.123")))
+		paths.PUBLIC_ROOT.AddChild("C.123"), ""))
 	assert.NoError(t, file_store.IsFileAccessible(
-		paths.DOWNLOADS_ROOT.AddChild("C.123", "somefile.zip")))
+		paths.DOWNLOADS_ROOT.AddChild("C.123", "somefile.zip"), ""))
 
 	// Case insensitive
 	assert.Error(t, file_store.IsFileAccessible(
-		path_specs.NewUnsafeFilestorePath("Backups", "File")))
+		path_specs.NewUnsafeFilestorePath("Backups", "File"), ""))
 }
