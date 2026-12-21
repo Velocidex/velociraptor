@@ -1,0 +1,108 @@
+# PcaAppLaunchDic.txt is ANSI text with CRLF line ends. The empty
+# line and the line without a time are skipped.
+Query: SELECT LastRun, Path, Source.Basename AS File FROM Artifact.Windows.Forensics.PCA( source="AppLaunch", Accessor="file", PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+Output: [
+ {
+  "LastRun": "2026-11-02T08:14:03.512Z",
+  "Path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsNotepad_11.2507.26.0_x64__8wekyb3d8bbwe\\Notepad\\Notepad.exe",
+  "File": "PcaAppLaunchDic.txt"
+ },
+ {
+  "LastRun": "2026-11-03T21:47:19.004Z",
+  "Path": "E:\\tools\\procdump64.exe",
+  "File": "PcaAppLaunchDic.txt"
+ },
+ {
+  "LastRun": "2026-11-03T21:52:40.876Z",
+  "Path": "C:\\Users\\analyst\\Downloads\\AnyDesk.exe",
+  "File": "PcaAppLaunchDic.txt"
+ },
+ {
+  "LastRun": "2026-11-04T02:10:55.3Z",
+  "Path": "\\\\fileserver\\share\\payload.exe",
+  "File": "PcaAppLaunchDic.txt"
+ }
+]
+
+# PcaGeneralDb0.txt is UTF-16LE without a byte order mark and has
+# non ASCII text, PcaGeneralDb1.txt has a byte order mark and a
+# truncated line.
+Query: SELECT Time, RecordType, Path, Description, Vendor, Version, ProgramId, Message, Source.Basename AS File FROM Artifact.Windows.Forensics.PCA( source="GeneralDb", Accessor="file", PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+Output: [
+ {
+  "Time": "2026-11-03T21:47:21.118Z",
+  "RecordType": 2,
+  "Path": "E:\\tools\\procdump64.exe",
+  "Description": "sysinternals process dump utility",
+  "Vendor": "sysinternals - www.sysinternals.com",
+  "Version": "11.0",
+  "ProgramId": "0006a1b2c3d4e5f60718293a4b5c6d7e8f9000000904",
+  "Message": "Abnormal process exit with code 0xc0000005",
+  "File": "PcaGeneralDb0.txt"
+ },
+ {
+  "Time": "2026-11-03T21:53:02.441Z",
+  "RecordType": 0,
+  "Path": "%USERPROFILE%\\Downloads\\AnyDesk.exe",
+  "Description": "anydesk",
+  "Vendor": "anydesk software gmbh",
+  "Version": "9.7",
+  "ProgramId": "000607e45347563c19a57cd63ab2e5d9b10c00000904",
+  "Message": "Installer failed",
+  "File": "PcaGeneralDb0.txt"
+ },
+ {
+  "Time": "2026-11-03T21:53:02.497Z",
+  "RecordType": 3,
+  "Path": "%USERPROFILE%\\Downloads\\AnyDesk.exe",
+  "Description": "anydesk",
+  "Vendor": "anydesk software gmbh",
+  "Version": "9.7",
+  "ProgramId": "000607e45347563c19a57cd63ab2e5d9b10c00000904",
+  "Message": "PCA resolve is called, resolver name: DetectorShim_KernelDriver, result: 0",
+  "File": "PcaGeneralDb0.txt"
+ },
+ {
+  "Time": "2026-11-04T02:11:07.02Z",
+  "RecordType": 2,
+  "Path": "%programfiles%\\Société Générique\\outil.exe",
+  "Description": "outil de démonstration",
+  "Vendor": "société générique",
+  "Version": "1.2.3.4",
+  "ProgramId": "0006ffeeddccbbaa99887766554433221100000000",
+  "Message": "Abnormal process exit with code 0x1",
+  "File": "PcaGeneralDb0.txt"
+ },
+ {
+  "Time": "2026-11-05T10:00:00Z",
+  "RecordType": 3,
+  "Path": "%systemroot%\\System32\\msiexec.exe",
+  "Description": "windows installer - unicode",
+  "Vendor": "microsoft corporation",
+  "Version": "5.0.26100.5074",
+  "ProgramId": "0000f519feec486de87ed73cb92d3cac802400000000",
+  "Message": "PCA resolve is called, resolver name: DetectorShim_KernelDriver, result: 0",
+  "File": "PcaGeneralDb1.txt"
+ }
+]
+
+# PathRegex applies to both sources.
+Query: SELECT Path FROM Artifact.Windows.Forensics.PCA( source="AppLaunch", Accessor="file", PathRegex="(?i)anydesk", PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+Output: [
+ {
+  "Path": "C:\\Users\\analyst\\Downloads\\AnyDesk.exe"
+ }
+]
+
+Query: SELECT Path, RecordType FROM Artifact.Windows.Forensics.PCA( source="GeneralDb", Accessor="file", PathRegex="(?i)anydesk", PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+Output: [
+ {
+  "Path": "%USERPROFILE%\\Downloads\\AnyDesk.exe",
+  "RecordType": 0
+ },
+ {
+  "Path": "%USERPROFILE%\\Downloads\\AnyDesk.exe",
+  "RecordType": 3
+ }
+]
+
