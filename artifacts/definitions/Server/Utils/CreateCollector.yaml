@@ -682,21 +682,25 @@ sources:
 
       // Choose the right target binary depending on the target OS
       LET tool_name = SELECT * FROM switch(
-       a={ SELECT "VelociraptorWindows" AS Type FROM scope() WHERE OS = "Windows"},
-       b={ SELECT "VelociraptorWindowsArm64" AS Type FROM scope() WHERE OS = "WindowsArm64"},
-       c={ SELECT "VelociraptorLinux" AS Type FROM scope() WHERE OS = "Linux"},
-       d={ SELECT "VelociraptorCollector" AS Type FROM scope() WHERE OS = "MacOS"},
-       e={ SELECT "VelociraptorCollector" AS Type FROM scope() WHERE OS = "MacOSArm"},
-       f={ SELECT "VelociraptorCollector" AS Type FROM scope() WHERE OS = "Generic"},
-       g={ SELECT "" AS Type FROM scope()
+       a={ SELECT "VelociraptorWindows" AS Type, ".exe" AS Ext FROM scope() WHERE OS = "Windows"},
+       b={ SELECT "VelociraptorWindowsArm64" AS Type, ".exe" AS Ext FROM scope() WHERE OS = "WindowsArm64"},
+       c={ SELECT "VelociraptorLinux" AS Type, "" AS Ext FROM scope() WHERE OS = "Linux"},
+       d={ SELECT "VelociraptorCollector" AS Type, "" AS Ext FROM scope() WHERE OS = "MacOS"},
+       e={ SELECT "VelociraptorCollector" AS Type, "" AS Ext FROM scope() WHERE OS = "MacOSArm"},
+       f={ SELECT "VelociraptorCollector" AS Type, "" AS Ext FROM scope() WHERE OS = "Generic"},
+       g={ SELECT "" AS Type, "" AS Ext FROM scope()
            WHERE NOT log(message="Unknown target type " + OS) }
       )
 
       LET Target <= tool_name[0].Type
 
-      // This is what we will call it.
+      // This is what we will call it. inventory_get() requires
+      // SERVER_ADMIN, which a user launching this artifact with
+      // COLLECT_SERVER may not hold: then name it after the target.
       LET CollectorName <= opt_collector_filename ||
-          format(format='Collector_%v', args=inventory_get(tool=Target).Definition.filename)
+          format(format='Collector_%v',
+                 args=inventory_get(tool=Target).Definition.filename ||
+                      Target + tool_name[0].Ext)
 
       LET CollectionArtifact <= SELECT Value FROM switch(
         a = { SELECT CommonCollections + StandardCollection AS Value
