@@ -1,0 +1,25 @@
+Queries:
+  # PcaAppLaunchDic.txt is ANSI text with CRLF line ends. The empty
+  # line and the line without a time are skipped.
+  - SELECT LastRun, Path, Source.Basename AS File
+    FROM Artifact.Windows.Forensics.PCA(
+      source="AppLaunch", Accessor="file",
+      PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+
+  # PcaGeneralDb0.txt is UTF-16LE without a byte order mark and has
+  # non ASCII text, PcaGeneralDb1.txt has a byte order mark and a
+  # truncated line.
+  - SELECT Time, RecordType, Path, Description, Vendor, Version,
+           ProgramId, Message, Source.Basename AS File
+    FROM Artifact.Windows.Forensics.PCA(
+      source="GeneralDb", Accessor="file",
+      PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+
+  # PathRegex applies to both sources.
+  - SELECT Path FROM Artifact.Windows.Forensics.PCA(
+      source="AppLaunch", Accessor="file", PathRegex="(?i)anydesk",
+      PCADirectory=srcDir+"/artifacts/testdata/files/pca")
+
+  - SELECT Path, RecordType FROM Artifact.Windows.Forensics.PCA(
+      source="GeneralDb", Accessor="file", PathRegex="(?i)anydesk",
+      PCADirectory=srcDir+"/artifacts/testdata/files/pca")
