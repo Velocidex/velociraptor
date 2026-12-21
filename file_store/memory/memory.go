@@ -211,6 +211,7 @@ func (self *MemoryFileStore) Move(src, dest api.FSPathSpec) error {
 	self.Data.Set(dest_filename, buff)
 	self.Paths.Set(dest_filename, dest)
 	self.Data.Delete(src_filename)
+	self.Paths.Delete(src_filename)
 	return nil
 }
 
