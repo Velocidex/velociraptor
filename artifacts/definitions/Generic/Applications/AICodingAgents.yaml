@@ -115,8 +115,8 @@ parameters:
 export: |
   LET ExtractAgentUser(Path) = parse_string_with_regex(
       string=Path,
-      regex='''(?:/home/|/Users/|[\\/]Users[\\/])(?P<User>[^\\/]+)[\\/]''').User ||
-    if(condition=Path =~ '''^/root/''', then="root", else="")
+      regex='''[\\/](?:home|Users)[\\/](?P<User>[^\\/]+)[\\/]''').User ||
+    if(condition=Path =~ '''^[\\/]root[\\/]''', then="root", else="")
 
   LET ObjKeys(Obj) = SELECT _key FROM items(item=Obj) ORDER BY _key
 
