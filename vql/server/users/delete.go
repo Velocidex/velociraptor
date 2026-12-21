@@ -51,7 +51,7 @@ func (self UserDeleteFunction) Call(
 	}
 
 	if arg.ReallyDoIt {
-		principal := vql_subsystem.GetPrincipal(scope)
+		principal := vql_subsystem.GetOriginalPrincipal(scope)
 		users_manager := services.GetUserManager()
 		err = users_manager.DeleteUser(ctx, principal, arg.Username, orgs)
 		if err != nil {

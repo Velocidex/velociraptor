@@ -56,7 +56,7 @@ func (self OrgDeleteFunction) Call(
 			return vfilter.Null{}
 		}
 
-		principal := vql_subsystem.GetPrincipal(scope)
+		principal := vql_subsystem.GetOriginalPrincipal(scope)
 		err = org_manager.DeleteOrg(ctx, principal, arg.OrgId)
 		if err != nil {
 			scope.Log("org_delete: %s", err)

@@ -135,6 +135,14 @@ func (self FileStoreFileSystemAccessor) LstatWithOSPath(
 		if err != nil {
 			return nil, err
 		}
+
+		// Check again against the corrected casing
+		err = IsFileAccessible(corrected_path, principal)
+		if err != nil {
+			return nil, err
+		}
+
+		// Check if the file is there.
 		lstat, err = self.file_store.StatFile(corrected_path)
 		if err != nil {
 			return nil, err
@@ -189,6 +197,12 @@ func (self FileStoreFileSystemAccessor) ReadDirWithOSPath(
 	if err != nil {
 		// If it didn't work, we try case insensitive
 		corrected_path, err := getCorrectCase(self.file_store, fullpath)
+		if err != nil {
+			return nil, err
+		}
+
+		// Check again against the corrected casing.
+		err = IsFileAccessible(corrected_path, principal)
 		if err != nil {
 			return nil, err
 		}
@@ -344,6 +358,12 @@ func (self FileStoreFileSystemAccessor) OpenWithOSPath(filename *accessors.OSPat
 		if err != nil {
 			// If it didn't work, we try case insensitive open
 			corrected_path, err := getCorrectCase(self.file_store, fullpath)
+			if err != nil {
+				return nil, err
+			}
+
+			// Check again against the corrected casing.
+			err = IsFileAccessible(corrected_path, principal)
 			if err != nil {
 				return nil, err
 			}

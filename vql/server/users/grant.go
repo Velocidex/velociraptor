@@ -67,7 +67,7 @@ func (self GrantFunction) Call(
 	}
 	policy.Roles = utils.DeduplicateStringSlice(append(policy.Roles, arg.Roles...))
 
-	principal := vql_subsystem.GetPrincipal(scope)
+	principal := vql_subsystem.GetOriginalPrincipal(scope)
 	err = services.GrantUserToOrg(ctx, principal, arg.Username, orgs, policy)
 	if err != nil {
 		scope.Log("user_grant: %s", err)
