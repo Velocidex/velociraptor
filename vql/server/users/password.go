@@ -40,7 +40,7 @@ func (self SetPasswordFunction) Call(
 		return vfilter.Null{}
 	}
 
-	principal := vql_subsystem.GetPrincipal(scope)
+	principal := vql_subsystem.GetOriginalPrincipal(scope)
 	config_obj, ok := vql_subsystem.GetServerConfig(scope)
 	if !ok {
 		scope.Log("passwd: Command can only run on the server")

@@ -67,7 +67,7 @@ func (self OrgCreateFunction) Call(
 		scope.Log("org_create: %s", err)
 		return vfilter.Null{}
 	} else if org_record != nil {
-		principal := vql_subsystem.GetPrincipal(scope)
+		principal := vql_subsystem.GetOriginalPrincipal(scope)
 		err := services.LogAudit(ctx,
 			config_obj, principal, "org_create",
 			ordereddict.NewDict().

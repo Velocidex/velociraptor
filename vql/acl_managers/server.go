@@ -85,7 +85,7 @@ func (self *ServerACLManager) CheckAccess(
 	self.mu.Unlock()
 
 	// If the principal is the super user we allow them everything.
-	if utils.IsSuperuser(config_obj, self.principal) {
+	if utils.IsSuperuser(config_obj, self.original_principal) {
 		return true, nil
 	}
 
@@ -98,16 +98,28 @@ func (self *ServerACLManager) CheckAccess(
 
 	for _, permission := range permissions {
 		// The ORG_ADMIN permission is only meaningful when evaluated
-		// against the root org.
+		// against the root org. It can not be transferred via
+		// impersonation.
 		if permission == acls.ORG_ADMIN {
-			root_policy, err := self.GetPolicyInOrg(services.ROOT_ORG_ID)
+			org_manager, err := services.GetOrgManager()
+			if err != nil {
+				return false, err
+			}
+
+			root_config_obj, err := org_manager.GetOrgConfig(services.ROOT_ORG_ID)
+			if err != nil {
+				return false, err
+			}
+
+			root_policy, err := services.GetEffectivePolicy(
+				root_config_obj, self.original_principal)
 			if err != nil {
 				return false, acls.PermissionDenied
 			}
 
-			ok, err := services.CheckAccessWithToken(root_policy, permission)
+			ok, err := services.CheckAccessWithToken(root_policy, acls.ORG_ADMIN)
 			if !ok || err != nil {
-				return false, err
+				return false, acls.PermissionDenied
 			}
 			continue
 		}
@@ -115,7 +127,7 @@ func (self *ServerACLManager) CheckAccess(
 		// Other permissions are checked against the calling org.
 		ok, err := services.CheckAccessWithToken(policy, permission)
 		if !ok || err != nil {
-			return false, err
+			return false, acls.PermissionDenied
 		}
 	}
 

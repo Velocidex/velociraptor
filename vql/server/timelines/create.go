@@ -30,7 +30,7 @@ func (self *AddTimelineFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.READ_RESULTS)
+	err := vql_subsystem.CheckAccess(scope, acls.NOTEBOOK_EDITOR)
 	if err != nil {
 		scope.Log("timeline_add: %v", err)
 		return vfilter.Null{}
@@ -127,7 +127,7 @@ func (self AddTimelineFunction) Info(
 		ArgType: type_map.AddType(scope, &AddTimelineFunctionArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
-			Permissions(acls.READ_RESULTS).Build(),
+			Permissions(acls.NOTEBOOK_EDITOR).Build(),
 		Version: 2,
 	}
 }

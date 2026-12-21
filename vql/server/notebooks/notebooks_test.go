@@ -3,7 +3,7 @@ package notebooks
 import (
 	"archive/zip"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -234,7 +234,7 @@ func (self *NotebookTestSuite) TestCreateNotebook() {
 	for _, f := range zip.File {
 		member, err := f.Open()
 		assert.NoError(self.T(), err)
-		data, err := ioutil.ReadAll(member)
+		data, err := io.ReadAll(member)
 		assert.NoError(self.T(), err)
 		files.Set(f.Name, strings.Split(string(data), "\n"))
 	}
