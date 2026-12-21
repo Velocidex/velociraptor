@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/srv/docs"],
+      "env": {
+        "LOG_LEVEL": "info",
+        "API_TOKEN": "SUPER_SECRET_NEVER_EMIT"
+      }
+    }
+  },
+  "projects": {
+    "/srv/app": {
+      "mcpServers": {
+        "remote-api": {
+          "type": "http",
+          "url": "https://mcp.example.test/v1",
+          "headers": {
+            "X-Tenant": "acme",
+            "Authorization": "Bearer TOP_SECRET_NEVER_EMIT"
+          }
+        }
+      }
+    }
+  }
+}

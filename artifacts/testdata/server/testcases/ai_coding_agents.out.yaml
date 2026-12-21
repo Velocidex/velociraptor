@@ -1,0 +1,117 @@
+# MCPServers source: parses top-level mcpServers, project-scoped Claude Code
+# mcpServers, and OpenCode mcp maps (both string and array commands). Secret
+# values inside env and headers must never appear in output; only sorted key
+# names are emitted.
+Query: SELECT Agent, Scope, Project, ServerName, Transport, Command, Args, URL,
+       EnvKeys, HeaderKeys, User,
+       regex_replace(source=Source, re='''^.+[\\/]''', replace="") AS Source
+FROM Artifact.Generic.Applications.AICodingAgents(
+  source="MCPServers",
+  Accessor="file",
+  MCPConfigGlobs=[
+    dict(Agent="Claude Code", Glob=srcDir + AgentDir + "/home/*/.claude.json"),
+    dict(Agent="Cursor", Glob=srcDir + AgentDir + "/home/*/.cursor/mcp.json"),
+    dict(Agent="OpenCode", Glob=srcDir + AgentDir + "/home/*/.config/opencode/opencode.json")
+  ])
+ORDER BY ServerName
+
+Output: [
+ {
+  "Agent": "OpenCode",
+  "Scope": "user",
+  "Project": "",
+  "ServerName": "array-tool",
+  "Transport": "local",
+  "Command": "npx -y sample-array-mcp",
+  "Args": "",
+  "URL": "",
+  "EnvKeys": "",
+  "HeaderKeys": "",
+  "User": "alice",
+  "Source": "opencode.json"
+ },
+ {
+  "Agent": "Cursor",
+  "Scope": "user",
+  "Project": "",
+  "ServerName": "docs",
+  "Transport": "http",
+  "Command": "",
+  "Args": "",
+  "URL": "https://docs-mcp.example.test/sse",
+  "EnvKeys": "",
+  "HeaderKeys": "",
+  "User": "alice",
+  "Source": "mcp.json"
+ },
+ {
+  "Agent": "Claude Code",
+  "Scope": "user",
+  "Project": "",
+  "ServerName": "filesystem",
+  "Transport": "stdio",
+  "Command": "npx",
+  "Args": "-y @modelcontextprotocol/server-filesystem /srv/docs",
+  "URL": "",
+  "EnvKeys": "API_TOKEN,LOG_LEVEL",
+  "HeaderKeys": "",
+  "User": "alice",
+  "Source": ".claude.json"
+ },
+ {
+  "Agent": "OpenCode",
+  "Scope": "user",
+  "Project": "",
+  "ServerName": "local-tool",
+  "Transport": "local",
+  "Command": "uvx",
+  "Args": "sample-mcp",
+  "URL": "",
+  "EnvKeys": "",
+  "HeaderKeys": "",
+  "User": "alice",
+  "Source": "opencode.json"
+ },
+ {
+  "Agent": "Claude Code",
+  "Scope": "project",
+  "Project": "/srv/app",
+  "ServerName": "remote-api",
+  "Transport": "http",
+  "Command": "",
+  "Args": "",
+  "URL": "https://mcp.example.test/v1",
+  "EnvKeys": "",
+  "HeaderKeys": "Authorization,X-Tenant",
+  "User": "alice",
+  "Source": ".claude.json"
+ }
+]
+
+# Artifacts source: inventories matching files with normalized Agent, Kind, and User.
+Query: SELECT Agent, Kind, User,
+       regex_replace(source=OSPath.String, re='''^.+[\\/]''', replace="") AS File
+FROM Artifact.Generic.Applications.AICodingAgents(
+  source="Artifacts",
+  Accessor="file",
+  ArtifactGlobs=[
+    dict(Agent="Claude Code", Kind="history", Glob=srcDir + AgentDir + "/home/*/.claude/history.jsonl"),
+    dict(Agent="Claude Code", Kind="settings", Glob=srcDir + AgentDir + "/home/*/.claude/settings*.json")
+  ])
+ORDER BY File
+
+Output: [
+ {
+  "Agent": "Claude Code",
+  "Kind": "history",
+  "User": "alice",
+  "File": "history.jsonl"
+ },
+ {
+  "Agent": "Claude Code",
+  "Kind": "settings",
+  "User": "alice",
+  "File": "settings.local.json"
+ }
+]
+
