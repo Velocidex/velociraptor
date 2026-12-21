@@ -23,7 +23,12 @@ import (
 	"www.velocidex.com/golang/velociraptor/crypto"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/services/orgs"
 	"www.velocidex.com/golang/velociraptor/utils"
+
+	// The VQL the query tier's check of the user calls, as the
+	// server registers it.
+	_ "www.velocidex.com/golang/velociraptor/vql_plugins"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 )
 
@@ -332,6 +337,79 @@ func (self *MCPServiceTest) TestOrgs() {
 	status, _, _, err = self.postTo(self.url+"/OSIDE/x", &frank, "", mcpInitialize)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusNotFound, status)
+}
+
+// With the query tier on, run_vql can act in any org the user has a
+// permission in: query(org_id=...) where it can read results,
+// hunt(org_id=[...]) where it can start hunts. The MCP permission is
+// granted per org, so a session is refused while the user lacks it in
+// one of those orgs.
+func (self *MCPServiceTest) TestQueryTierNeedsMCPInEveryOrg() {
+	t := self.T()
+	org_manager, err := services.GetOrgManager()
+	require.NoError(t, err)
+	_, err = org_manager.CreateNewOrg("SideOrg", "OSIDE", services.RandomNonce)
+	require.NoError(t, err)
+	side_config, err := org_manager.GetOrgConfig("OSIDE")
+	require.NoError(t, err)
+
+	// A second service with the query tier, on a port of its own.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := l.Addr().(*net.TCPAddr).Port
+	require.NoError(t, l.Close())
+	config_obj := proto_clone(self.ConfigObj)
+	config_obj.MCP.BindPort = uint32(port)
+	config_obj.MCP.Enable = []string{"query"}
+	ctx, cancel := context.WithCancel(self.Ctx)
+	defer cancel()
+	require.NoError(t, api.StartMCPService(ctx, &sync.WaitGroup{}, config_obj))
+	url := fmt.Sprintf("https://127.0.0.1:%d/mcp", port)
+
+	// gina has MCP and the api role in the root org. In OSIDE she can
+	// only start hunts: query() can't move there, but hunt() can.
+	gina := self.addUser("gina", &acl_proto.ApiClientACL{Roles: []string{"api"}, Mcp: true})
+	require.NoError(t, services.SetPolicy(side_config, "gina",
+		&acl_proto.ApiClientACL{StartHunt: true}))
+	refusal := "user can act in org SideOrg (OSIDE) from run_vql " +
+		"(query(org_id=...), hunt(org_id=[...]), collect_client(org_id=...)), " +
+		"but has no MCP permission there"
+
+	status, _, body, err := self.postTo(url, &gina, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, refusal)
+
+	// The api role in OSIDE, without MCP, is refused too.
+	require.NoError(t, services.SetPolicy(side_config, "gina",
+		&acl_proto.ApiClientACL{Roles: []string{"api"}}))
+	status, _, body, err = self.postTo(url, &gina, "", mcpInitialize)
+	require.NoError(t, err)
+	self.refused(status, body, refusal)
+
+	// With MCP in OSIDE too, the session starts.
+	require.NoError(t, services.SetPolicy(side_config, "gina",
+		&acl_proto.ApiClientACL{Roles: []string{"api"}, Mcp: true}))
+	status, session, body, err := self.postTo(url, &gina, "", mcpInitialize)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status, body)
+	assert.NotContains(t, body, `"error"`, body)
+	assert.NotEmpty(t, session)
+
+	// run_vql can reach a redirected org, where this server can't
+	// see the user's permissions: run_vql refuses.
+	org_manager_obj, ok := org_manager.(*orgs.TestOrgManager)
+	require.True(t, ok)
+	require.NoError(t, org_manager_obj.InitFromConfig(&config_proto.Config{
+		GUI: &config_proto.GUIConfig{RedirectedOrgs: []*config_proto.OrgRedirection{
+			{OrgId: "ORED", OrgName: "Away"}}}}))
+	_, _, _, err = self.postTo(url, &gina, session,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	require.NoError(t, err)
+	_, _, body, err = self.postTo(url, &gina, session,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_vql",`+
+			`"arguments":{"query":"SELECT * FROM info()"}}}`)
+	require.NoError(t, err)
+	assert.Contains(t, body, "org Away (ORED) is served by another server", body)
 }
 
 func (self *MCPServiceTest) TestPortClash() {

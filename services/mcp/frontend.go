@@ -131,11 +131,22 @@ type FrontendOptions struct {
 	// Runs each user's VQL, in an org: LocalBackend in the frontend.
 	Backend func(user, org string) Backend
 
+	// Names the orgs where a user has a permission but not mcp, for
+	// the query tier (Settings.RequireMCP).
+	OrgsWithoutMCP func(user string) OrgsWithoutMCP
+
 	// Idle sessions are closed after this long.
 	SessionTimeout time.Duration
 
 	// Tool calls and refusals are logged here.
 	Logger *slog.Logger
+}
+
+func (self FrontendOptions) orgsWithoutMCP(user string) OrgsWithoutMCP {
+	if self.OrgsWithoutMCP == nil {
+		return nil
+	}
+	return self.OrgsWithoutMCP(user)
 }
 
 // NewFrontendHandler serves MCP at HTTPPath for the root org and at
@@ -163,6 +174,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 		if !ok {
 			server_opts := opts.Server
 			server_opts.Logger = logger.With("api_user", user, "org", org)
+			server_opts.OrgsWithoutMCP = opts.orgsWithoutMCP(user)
 			backend := opts.Backend(user, org)
 			h = sdk.NewStreamableHTTPHandler(
 				// Called for each new session: a fresh server, so
@@ -215,7 +227,7 @@ func NewFrontendHandler(opts FrontendOptions) http.Handler {
 			opts.Server.Tiers[TierQuery] {
 			check_ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 			warning, err := CheckQueryUserFor(check_ctx, opts.Backend(user, org),
-				opts.Server.AllowQueryWithCollect, ConfigSettings)
+				opts.Server.AllowQueryWithCollect, ConfigSettings, opts.orgsWithoutMCP(user))
 			cancel()
 			if err != nil {
 				refuse(rec, r, http.StatusForbidden, err.Error(), rejected)

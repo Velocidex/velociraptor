@@ -555,7 +555,7 @@ func (self *LocalToolsTest) TestQueryUserInAnotherOrg() {
 		&acl_proto.ApiClientACL{ReadResults: true, CollectClient: true}))
 
 	logging.ClearMemoryLogs()
-	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings)
+	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "collect_client in org SideOrg (OSIDE)")
 	// The check's own query is logged as the check, not as run_vql.
@@ -565,6 +565,6 @@ func (self *LocalToolsTest) TestQueryUserInAnotherOrg() {
 	// Without READ_RESULTS there, no query can move there.
 	require.NoError(t, services.SetPolicy(side_config, "api_user",
 		&acl_proto.ApiClientACL{CollectClient: true}))
-	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings)
+	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings, nil)
 	assert.NoError(t, err)
 }

@@ -67,12 +67,15 @@ func TestParseTiersAndOptions(t *testing.T) {
 	assert.Equal(t, uint64(600), opts.CollectTimeout)
 }
 
+// noOrgsWithoutMCP is a user with mcp in every org it is in.
+func noOrgsWithoutMCP(context.Context) ([]string, error) { return nil, nil }
+
 // A query user with more than the api role is refused in the config's
 // terms too.
 func TestQueryUserRefusalNamesConfig(t *testing.T) {
 	api := newFake()
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, CollectClient: true}
-	_, err := CheckQueryUserFor(context.Background(), fakeBackendFor(api), false, ConfigSettings)
+	_, err := CheckQueryUserFor(context.Background(), fakeBackendFor(api), false, ConfigSettings, noOrgsWithoutMCP)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "MCP.enable query: user mcp-test has more than the api role")
 	assert.Contains(t, err.Error(), "Give users of the query tier only the api role")

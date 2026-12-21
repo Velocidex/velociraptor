@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -143,6 +144,101 @@ func TestCheckQueryUserLooksAtEveryOrg(t *testing.T) {
 	api.orgErr["O2"] = nil
 	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
 	require.NoError(t, err)
+}
+
+// In the frontend's MCP service the MCP permission is granted per org,
+// so the query tier needs it in every org where the user has a
+// permission: run_vql can act in any of them. allow_query_with_collect
+// doesn't waive that. velociraptor mcp has no MCP permission to check.
+func TestQueryTierNeedsMCPInEveryOrg(t *testing.T) {
+	ctx := context.Background()
+	api := newFake()
+	var missing []string
+	orgs := func(ctx context.Context) ([]string, error) { return missing, nil }
+	missing = []string{"Second (O1)"}
+
+	for _, allow := range []bool{false, true} {
+		_, err := CheckQueryUserFor(ctx, fakeBackendFor(api), allow, ConfigSettings, orgs)
+		require.ErrorContains(t, err, "MCP.enable query: user can act in org "+
+			"Second (O1) from run_vql (query(org_id=...), hunt(org_id=[...]), "+
+			"collect_client(org_id=...)), but has no MCP permission there.")
+	}
+	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
+	require.NoError(t, err)
+	assert.Empty(t, warning)
+
+	// run_vql checks again, with allow_query_with_collect too.
+	s := newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "run_vql is refused: MCP.enable query: user can act in org Second (O1)")
+
+	// Each run_vql asks again: a grant made or taken away counts at
+	// once, in a session already open.
+	missing = nil
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+	missing = []string{"Second (O1)"}
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "run_vql is refused")
+
+	missing = nil
+	warning, err = CheckQueryUserFor(ctx, fakeBackendFor(api), false, ConfigSettings, orgs)
+	require.NoError(t, err)
+	assert.Empty(t, warning)
+}
+
+// If the orgs without mcp can't be found, the check fails, with
+// allow_query_with_collect and a user with more than the api role too:
+// the session starts with a warning that says why, and run_vql refuses
+// until they can.
+func TestQueryTierMCPCheckFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	api := newFake()
+	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true,
+		CollectClient: true, Mcp: true}
+	fail := true
+	orgs := func(ctx context.Context) ([]string, error) {
+		if fail {
+			return nil, errors.New("boom")
+		}
+		return nil, nil
+	}
+
+	warning, err := CheckQueryUserFor(ctx, fakeBackendFor(api), true, ConfigSettings, orgs)
+	require.NoError(t, err)
+	assert.Contains(t, warning, "could not check what the user may do, so run_vql runs no query until it can")
+	assert.Contains(t, warning, "checking the MCP permission in other orgs: boom")
+
+	s := newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "boom")
+
+	// With no way to check, run_vql refuses too.
+	s = newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "no check of the MCP permission in other orgs")
+
+	fail = false
+	s = newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+
+	// allow_query_with_collect waives the api role check, and its
+	// failures: only the MCP permission is checked.
+	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true, Mcp: true}
+	api.orgs = []*api_proto.OrgRecord{{Id: "O1", Name: "Second"}}
+	api.orgErr = map[string]error{"O1": status.Error(codes.Internal, "boom")}
+	s = newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+	warning, err = CheckQueryUserFor(ctx, fakeBackendFor(api), true, ConfigSettings, orgs)
+	require.NoError(t, err)
+	assert.Empty(t, warning)
 }
 
 // A server that answers without the user's permissions can't pass the

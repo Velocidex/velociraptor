@@ -112,7 +112,9 @@ var errNoPermissions = errors.New("the server did not say what this user may do,
 // that org apply. It returns what is wrong with running the query
 // tier as this user, or "" if nothing is. An org that won't say (a
 // refusal) or is gone is left out; any other failure is an error.
-func askQueryUser(ctx context.Context, backend Backend, names Settings) (string, error) {
+func askQueryUser(ctx context.Context, backend Backend, names Settings) (
+	problem string, err error) {
+
 	result, err := backend("").Function(ctx, "whoami", args())
 	if err != nil {
 		return "", err
@@ -175,6 +177,39 @@ func askQueryUser(ctx context.Context, backend Backend, names Settings) (string,
 		"limits of the collect, hunt and server tools",
 		names.EnableQuery, names.User, username, strings.Join(found, "; ")), nil
 }
+
+// askMCPOrgs, with names.RequireMCP, returns as no_mcp the orgs where
+// the user has a permission but not mcp: run_vql can act in any org
+// the user has a permission in (query(org_id=...), hunt(org_id=[...]),
+// collect_client(org_id=...)). That is no matter of the api role, so
+// allow_query_with_collect doesn't waive it: a user granted MCP in
+// one org must not act in another through run_vql. If those orgs
+// can't be found, the check fails.
+func askMCPOrgs(ctx context.Context, names Settings,
+	orgs_without_mcp OrgsWithoutMCP) (no_mcp string, err error) {
+	if !names.RequireMCP {
+		return "", nil
+	}
+	if orgs_without_mcp == nil {
+		return "", errors.New("no check of the MCP permission in other orgs")
+	}
+	missing, err := orgs_without_mcp(ctx)
+	if err != nil {
+		return "", fmt.Errorf("checking the MCP permission in other orgs: %w", err)
+	}
+	if len(missing) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%s: %s can act in org %s from run_vql "+
+		"(query(org_id=...), hunt(org_id=[...]), collect_client(org_id=...)), "+
+		"but has no MCP permission there. Grant mcp in those orgs, or "+
+		"take the user out of them",
+		names.EnableQuery, names.User, strings.Join(missing, ", ")), nil
+}
+
+// OrgsWithoutMCP names, as "name (id)", the orgs where the user has a
+// permission but not mcp.
+type OrgsWithoutMCP func(ctx context.Context) ([]string, error)
 
 // userPolicy is a user's effective permissions, with its roles
 // applied, in the caller's org, and that org's ID.
@@ -258,16 +293,29 @@ func queryUserAdvice(names Settings) string {
 // passes, and the operator should know why before then.
 func CheckQueryUser(ctx context.Context, backend Backend, allow bool) (
 	warning string, err error) {
-	return CheckQueryUserFor(ctx, backend, allow, CLISettings)
+	return CheckQueryUserFor(ctx, backend, allow, CLISettings, nil)
 }
 
 // CheckQueryUserFor is CheckQueryUser, naming the settings as names
 // does.
 func CheckQueryUserFor(ctx context.Context, backend Backend, allow bool,
-	names Settings) (warning string, err error) {
+	names Settings, orgs_without_mcp OrgsWithoutMCP) (warning string, err error) {
+	no_mcp, mcp_err := askMCPOrgs(ctx, names, orgs_without_mcp)
 	problem, err := askQueryUser(ctx, backend, names)
+	if allow {
+		// allow waives the api role check, and its failures, but
+		// not the MCP permission.
+		err = nil
+	}
+	if mcp_err != nil {
+		err = mcp_err
+	}
 	switch {
-	case err != nil && (allow || ctx.Err() != nil || isTransportError(err)):
+	case no_mcp != "":
+		return "", errors.New(no_mcp)
+	case problem != "" && !allow:
+		return "", fmt.Errorf("%s%s", problem, queryUserAdvice(names))
+	case err != nil && (ctx.Err() != nil || isTransportError(err)):
 		return "", nil
 	case err != nil:
 		return fmt.Sprintf("warning: %s: could not check what the %s "+
@@ -275,10 +323,8 @@ func CheckQueryUserFor(ctx context.Context, backend Backend, allow bool,
 			status.Convert(err).Message()), nil
 	case problem == "":
 		return "", nil
-	case allow:
-		return "warning: " + problem + " (allowed by " + names.Allow + ").", nil
 	}
-	return "", fmt.Errorf("%s%s", problem, queryUserAdvice(names))
+	return "warning: " + problem + " (allowed by " + names.Allow + ").", nil
 }
 
 // queryUserRecheck is how long run_vql keeps the server's answer: a
@@ -289,6 +335,18 @@ var queryUserRecheck = 5 * time.Minute
 // the server has said what the API user may do. The answer is kept
 // for queryUserRecheck; a failed ask is tried again on the next call.
 func (self *Server) checkQueryUser(ctx context.Context) error {
+	names := self.opts.Settings
+	// The frontend checks the MCP permission on every request, so a
+	// grant taken away takes effect at once: the other orgs are
+	// checked as often. The check reads the ACLs, so it is cheap.
+	no_mcp, err := askMCPOrgs(ctx, names, self.opts.OrgsWithoutMCP)
+	if err != nil {
+		return err
+	}
+	if no_mcp != "" {
+		return fmt.Errorf("run_vql is refused: %s", no_mcp)
+	}
+
 	if self.opts.AllowQueryWithCollect {
 		return nil
 	}
@@ -297,7 +355,6 @@ func (self *Server) checkQueryUser(ctx context.Context) error {
 	if !self.query_user.checked.IsZero() && time.Since(self.query_user.checked) < queryUserRecheck {
 		return self.query_user.err
 	}
-	names := self.opts.Settings
 	problem, err := askQueryUser(ctx, self.backend, names)
 	if errors.Is(err, errNoPermissions) {
 		return fmt.Errorf("run_vql is refused: %w%s", err, queryUserAdvice(names))

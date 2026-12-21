@@ -42,7 +42,9 @@ import (
 	"time"
 
 	"github.com/Velocidex/ordereddict"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"www.velocidex.com/golang/velociraptor/acls"
+	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/crypto"
@@ -123,6 +125,7 @@ func StartMCPService(
 			// Each user's VQL runs in this process, as that user,
 			// checked by the same ACLs as a notebook.
 			Backend:        mcp_service.LocalBackend,
+			OrgsWithoutMCP: mcpOrgsWithout,
 			SessionTimeout: session_timeout,
 			Logger: slog.New(slog.NewTextHandler(
 				&mcpLogWriter{logger: logger}, nil)).With("service", "mcp"),
@@ -250,6 +253,68 @@ func mcpCAPool(config_obj *config_proto.Config) (*x509.CertPool, error) {
 		return nil, errors.New("MCP service: no CA certificate in Client.ca_certificate")
 	}
 	return pool, nil
+}
+
+// mcpOrgsWithout names the orgs where user has a permission but not
+// mcp. The query tier can act in all of them from run_vql, so it needs
+// mcp in each. An org that can't be checked, or is redirected to
+// another server, fails the check.
+func mcpOrgsWithout(user string) mcp_service.OrgsWithoutMCP {
+	return func(ctx context.Context) ([]string, error) {
+		org_manager, err := services.GetOrgManager()
+		if err != nil {
+			return nil, err
+		}
+		missing := []string{}
+		for _, org := range org_manager.ListOrgs() {
+			// run_vql can reach a redirected org, but the user's
+			// permissions there are on the other server.
+			if org.Redirected {
+				return nil, fmt.Errorf("org %v (%v) is served by another "+
+					"server, where this one can't check the MCP permission. "+
+					"The query tier can't run on a server with redirected orgs",
+					org.Name, org.Id)
+			}
+			org_config, err := org_manager.GetOrgConfig(org.Id)
+			if err != nil {
+				return nil, fmt.Errorf("org %v (%v): %w", org.Name, org.Id, err)
+			}
+			policy, err := services.GetEffectivePolicy(org_config, user)
+			if errors.Is(err, utils.NotFoundError) {
+				// Not a user of this org.
+				continue
+			}
+			if err != nil {
+				return nil, fmt.Errorf("org %v (%v): %w", org.Name, org.Id, err)
+			}
+			if !anyPermission(policy) {
+				continue
+			}
+			ok, err := services.CheckAccess(org_config, user, acls.MCP)
+			if err != nil {
+				return nil, fmt.Errorf("org %v (%v): %w", org.Name, org.Id, err)
+			}
+			if !ok {
+				missing = append(missing, fmt.Sprintf("%v (%v)",
+					org.Name, utils.NormalizedOrgId(org.Id)))
+			}
+		}
+		return missing, nil
+	}
+}
+
+// anyPermission is true if the policy grants any permission.
+func anyPermission(policy *acl_proto.ApiClientACL) bool {
+	found := false
+	policy.ProtoReflect().Range(func(
+		field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		if field.Kind() == protoreflect.BoolKind && value.Bool() {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }
 
 // mcpIdentify finds the user a request's client certificate is pinned

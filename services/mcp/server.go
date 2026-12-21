@@ -97,6 +97,10 @@ type Options struct {
 	// How refusals name the settings: CLISettings unless set.
 	Settings Settings
 
+	// Names the orgs where the user has a permission but not mcp,
+	// for Settings.RequireMCP.
+	OrgsWithoutMCP OrgsWithoutMCP
+
 	// Where to log one line per tool call. Never stdout: stdio
 	// carries the protocol.
 	Logger *slog.Logger
@@ -155,6 +159,11 @@ type Settings struct {
 	// a tier that collects, and for a user with more than the api
 	// role.
 	SeparateTiers, APIRoleUser string
+
+	// The query tier needs the MCP permission in every org where the
+	// user has any permission, through Options.OrgsWithoutMCP: only
+	// the frontend's MCP service has the permission.
+	RequireMCP bool
 }
 
 // CLISettings are the flags of velociraptor mcp.
@@ -181,6 +190,7 @@ var ConfigSettings = Settings{
 		"velociraptor mcp and an API user that has only the api role",
 	APIRoleUser: "Give users of the query tier only the api role " +
 		"(config api_client --role api)",
+	RequireMCP: true,
 }
 
 // CheckTiers refuses the query tier together with a tier that can

@@ -363,7 +363,16 @@ velociraptor --config server.config.yaml acl grant agent-alice \
 Add `collect_client`, `start_hunt` or `collect_server` as in
 [Create an API user](#1-create-an-api-user) for the tiers you enable.
 For the query tier, the user must hold only the `api` role, plus
-`mcp`, unless `allow_query_with_collect` is set.
+`mcp`, unless `allow_query_with_collect` is set. The user also needs
+`mcp` in every other org where it has any permission, since `run_vql`
+can act there: `query(org_id=...)` where it can read results,
+`hunt(org_id=[...])` where it can start hunts. Until it has it, the
+session is refused with a message naming those orgs, and
+`allow_query_with_collect` doesn't change that. `run_vql` checks again
+before each query, so taking `mcp` away in one of those orgs takes
+effect in sessions already open. A redirected org
+(`GUI.redirected_orgs`) keeps its permissions on another server, so
+the query tier refuses every query on a server that has one.
 
 To grant the permission in another org, use the org's user settings
 in the GUI, or VQL on the server:
@@ -461,6 +470,8 @@ send it to sign in with OAuth.
 | A certificate name or trust error | The URL's host isn't `Frontend.hostname`, or `NODE_EXTRA_CA_CERTS` is missing | Connect by `Frontend.hostname`, or set `Frontend.tls_certificate_filename` |
 | `the client certificate is not the one issued to its user` | A replaced certificate, one not issued by `config api_client`, or a user with no certificate from it, such as one made in the GUI | Issue one with `config api_client` |
 | `user ... does not have the MCP permission in org ...` | No `mcp` in that org, or no such org | Step 2 |
+| `MCP.enable query: user can act in org ... from run_vql` | The query tier is on, and the user has a permission in another org where it has no `mcp` | Grant `mcp` in those orgs (Step 2), or take the user out of them |
+| `run_vql`: `org ... is served by another server` | The server has a redirected org, where it can't check `mcp` | Leave the query tier out of `MCP.enable` on that server |
 | `user ... is locked` | The user's record is locked | Unlock the user |
 | `PermissionDenied ...` in a tool's result | The user lacks the permission for that call | Grant it, or leave the tier out |
 
