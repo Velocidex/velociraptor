@@ -10,21 +10,26 @@ Like the LSP server (`services/lsp`), the MCP server consists of two
 components:
 
 1. The `velociraptor mcp` command, which runs locally next to the AI
-   client and talks to it using the MCP protocol over stdin/stdout,
-   or runs on another host and serves it over HTTPS
-   ([Serving over HTTPS](#serving-over-https)).
+   client and talks to it using the MCP protocol over stdin/stdout.
+   (It can also serve MCP over HTTPS with `--listen`, which is
+   deprecated: see [Serving over HTTPS](#serving-over-https).)
 2. The Velociraptor API server.
 
 The server can also serve MCP itself, over mutual TLS, with each
 agent's calls made as its own Velociraptor user
 ([Serving from the Velociraptor server](#serving-from-the-velociraptor-server)).
 
-Every tool call is translated into calls on the Velociraptor API, made
-as the API user in the API client config. The server enforces that
-user's permissions and writes its audit records, so what a model can
-do is exactly what its API user can do. A watchdog (shared with the
-LSP server, `grpc_client.WatchedAPIClient`) reconnects when the API
-server stops answering.
+Every tool call runs as VQL: each tool calls VQL plugins and
+functions, such as `clients()`, `collect_client()` or `hunt()`, the
+same ones artifacts, notebooks and pyvelociraptor use.
+`velociraptor mcp` sends that VQL to the API's query endpoint, as the
+API user in the API client config; when the server serves MCP itself,
+the VQL runs in the server as the agent's own user. Either way each
+plugin and function checks that user's permissions and writes its
+audit records, so what a model can do is exactly what its user can
+do. A watchdog (shared with the LSP server,
+`grpc_client.WatchedAPIClient`) reconnects `velociraptor mcp` when the
+API server stops answering.
 
 Unlike the LSP server, `velociraptor mcp` will not run with a server
 config as the superuser: it requires an API client config, so that
@@ -35,21 +40,28 @@ user.
 
 | Tier | Enabled by | Tools | Permissions needed |
 |---|---|---|---|
-| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results`, `validate_vql`, `get_policy` | `reader` role |
-| collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `reader` role plus `collect_client` |
-| hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `reader` role plus `collect_client`, and `start_hunt` to start hunts |
-| query | `--enable query` | `run_vql` | `reader` role plus `any_query`, on its own API user |
-| server | `--enable server` | `collect_server_artifact` | `reader` role plus `collect_server` and each artifact's required permissions, on its own API user |
+| read | always | `find_clients`, `get_client`, `list_artifacts`, `get_artifact`, `list_collections`, `get_collection`, `get_results`, `list_hunts`, `get_hunt`, `get_hunt_flows`, `get_hunt_results`, `validate_vql`, `get_policy` | `read_results` |
+| collect | `--enable collect` | `collect_artifact`, `cancel_collection` | `read_results` plus `collect_client` |
+| hunt | `--enable hunt` | `create_hunt`, `start_hunt`, `stop_hunt` | `read_results` plus `collect_client`, and `start_hunt` to start hunts |
+| query | `--enable query` | `run_vql` | `any_query` and `read_results` only (the `api` role), on its own user |
+| server | `--enable server` | `collect_server_artifact` | `read_results` plus `collect_server` and each artifact's required permissions, on its own user |
 
-A call works only if both allow it: this server's flags (its tiers,
-confirmations and limits) and the API user's permissions, which the
+`velociraptor mcp` also needs `any_query` for every tier, since it
+sends every tool's VQL to the API's query endpoint: give its API user
+the `api` role, which has `any_query` and `read_results`. When the
+server serves MCP itself, the `reader` role is enough for the read
+tier, and `run_vql` alone needs `any_query`.
+
+A call works only if both allow it: the MCP's settings (its tiers,
+confirmations and limits, from the flags of `velociraptor mcp` or the
+server config's `MCP` section) and the user's permissions, which the
 Velociraptor server checks on every call. `get_policy` shows both
 halves, so the model, or the person reading along, can see why a tool
 is missing or a call was refused: which tiers are on, whether forcing
 a collection and starting a hunt ask the user, whether the query tier
 may run as a user that can collect, the limits on pages, replies and
-collections, and the API user's roles and permissions as the server
-gives them. If the server can't be asked, it still gives this server's
+collections, and the user's roles and permissions as the server
+gives them. If the server can't be asked, it still gives the MCP's
 own settings, with a note saying so.
 
 `collect_artifact` and `create_hunt` take client artifacts only: a
@@ -93,7 +105,7 @@ that cannot ask, or a user who declines, means the hunt stays paused.
 `--start_hunt_without_confirmation` skips the question, for unattended
 agents only.
 
-`validate_vql` checks VQL through the LSP endpoint without running it.
+`validate_vql` checks VQL with `vql_check()` without running it.
 `run_vql` runs VQL on the server like a notebook cell: it validates
 the query first and refuses one with errors, then returns at most
 `--page_rows` rows and stops the query there. The server stops a query
@@ -195,11 +207,13 @@ commands as you can read a 0600 file as you. To keep the key out of
 its reach, run `velociraptor mcp` on another host: over SSH (set the
 client's command to `ssh mcp-host velociraptor --api_config ... mcp
 ...`; a `command=` entry in that host's `authorized_keys` pins the
-SSH key to that one command, tiers included), or over HTTPS with a
-bearer token (see [Serving over HTTPS](#serving-over-https)). Either
-way, whatever lets the agent reach the MCP (the SSH key, or the bearer
-token) needs the same care: an agent that can use it directly can
-answer its own confirmations.
+SSH key to that one command, tiers included), or let the server serve
+MCP itself (see
+[Serving from the Velociraptor server](#serving-from-the-velociraptor-server)),
+where no API key leaves the server. Either way, whatever lets the
+agent reach the MCP (the SSH key, or the client certificate) needs
+the same care: an agent that can use it directly can answer its own
+confirmations.
 
 ### One person or many agents
 
@@ -575,8 +589,10 @@ certificates and permissions are also written to the audit log: up to
 
 ## Tests
 
-`go test ./services/mcp/` runs the tools against a fake API, and over
-the MCP protocol through an in-memory transport and over HTTP. The tool list is a
+`go test ./services/mcp/` runs the tools against a fake VQL backend,
+over the MCP protocol through an in-memory transport and over HTTP,
+and in process against a test server's real VQL plugins and
+functions (`local_test.go`). The tool list is a
 golden fixture (`fixtures/TestToolList.golden`): update it with
 `-update` when a tool changes on purpose.
 
