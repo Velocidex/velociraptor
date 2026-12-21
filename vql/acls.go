@@ -111,6 +111,10 @@ func CheckAccessWithArgs(scope vfilter.Scope, permissions acls.ACL_PERMISSION,
 
 // Get the principal that is running the query if possible.
 func GetPrincipal(scope vfilter.Scope) string {
+	if scope == nil {
+		return ""
+	}
+
 	manager_any, pres := scope.GetContext(ACL_MANAGER_VAR)
 	if !pres {
 		return ""

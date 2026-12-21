@@ -101,7 +101,8 @@ func (self _PEDumpFunction) Call(
 	var memory_buffer *utils.MemoryBuffer
 
 	if arg.InMemory == 0 {
-		tmpfile, err = utils_tempfile.TempFile("tmp*exe")
+		principal := vql_subsystem.GetPrincipal(scope)
+		tmpfile, err = utils_tempfile.TempFileForPrincipal("tmp*exe", principal)
 		if err != nil {
 			scope.Log("pe_dump: %v", err)
 			return false

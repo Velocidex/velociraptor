@@ -72,7 +72,9 @@ func (self *TempfileFunction) Call(ctx context.Context,
 		permissions = 0400
 	}
 
-	tmpfile, err := utils_tempfile.TempFile("tmp*" + arg.Extension)
+	principal := vql_subsystem.GetPrincipal(scope)
+	tmpfile, err := utils_tempfile.TempFileForPrincipal(
+		"tmp*"+arg.Extension, principal)
 	if err != nil {
 		scope.Log("tempfile: %v", err)
 		return false
@@ -153,7 +155,8 @@ func (self *TempdirFunction) Call(ctx context.Context,
 		return false
 	}
 
-	dir, err := utils_tempfile.TempDir("tmp")
+	principal := vql_subsystem.GetPrincipal(scope)
+	dir, err := utils_tempfile.TempDirForPrincipal("tmp", principal)
 	if err != nil {
 		scope.Log("tempdir: %v", err)
 		return false

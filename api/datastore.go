@@ -194,7 +194,7 @@ func CheckDataStorePermissions(
 
 	// If the user is allowed to impersonate another user, then we
 	// need to check the other user's permission.
-	err = checkToken(token, filename, alternative_permissions)
+	err = checkToken(token, filename, alternative_permissions, user_name)
 	if err != nil {
 		return nil, "", err
 	}
@@ -218,7 +218,8 @@ func CheckDataStorePermissions(
 func checkToken(
 	token *acl_proto.ApiClientACL,
 	filename api.FSPathSpec,
-	alternate_permissions []acls.ACL_PERMISSION) error {
+	alternate_permissions []acls.ACL_PERMISSION,
+	principal string) error {
 
 	// Users with the DATASTORE_ACCESS permission can access anywhere
 	// in the datastore.
@@ -229,7 +230,7 @@ func checkToken(
 
 	// Other permissions can only access areas which are allowed
 	if filename != nil {
-		err = file_store.IsFileAccessible(filename)
+		err = file_store.IsFileAccessible(filename, principal)
 		if err != nil {
 			return err
 		}

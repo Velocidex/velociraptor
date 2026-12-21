@@ -73,7 +73,7 @@ func GetTable(
 		result, err = getEventTable(ctx, config_obj, in)
 
 	case "STACK":
-		result, err = getStackTable(ctx, config_obj, in)
+		result, err = getStackTable(ctx, config_obj, in, principal)
 
 	case "USER_MESSAGES":
 		result, err = getUserMessages(ctx, in, principal)
@@ -186,7 +186,8 @@ func getTable(
 func getStackTable(
 	ctx context.Context,
 	config_obj *config_proto.Config,
-	in *api_proto.GetTableRequest) (
+	in *api_proto.GetTableRequest,
+	principal string) (
 	*api_proto.GetTableResponse, error) {
 
 	if in.Rows == 0 {
@@ -206,7 +207,7 @@ func getStackTable(
 		utils.FilterSlice(in.StackPath, "")...).
 		SetType(api.PATH_TYPE_FILESTORE_JSON)
 
-	err := file_store_accessor.IsFileAccessible(path_spec)
+	err := file_store_accessor.IsFileAccessible(path_spec, principal)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +328,7 @@ func GetPathSpec(
 	}
 
 	// Make sure users are actually allowed to read from this area.
-	err = file_store_accessor.IsFileAccessible(res)
+	err = file_store_accessor.IsFileAccessible(res, principal)
 	if err != nil {
 		return nil, err
 	}

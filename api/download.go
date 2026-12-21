@@ -244,7 +244,7 @@ func vfsFileDownloadHandler(
 			var reader_at = utils.MakeReaderAtter(file)
 			var total_size int
 
-			index, err := getIndex(org_config_obj, path_spec)
+			index, err := getIndex(org_config_obj, path_spec, principal)
 
 			// If the file is sparse, we use the sparse reader.
 			if err == nil && request.Padding && len(index.Ranges) > 0 {
@@ -386,7 +386,7 @@ func checkUserFilestoreAllowed(
 		return utils.PermissionDenied
 	}
 
-	err = file_store_accessor.IsFileAccessible(path_spec)
+	err = file_store_accessor.IsFileAccessible(path_spec, principal)
 	if err != nil {
 		return utils.NotFoundError
 	}
@@ -880,7 +880,7 @@ func (self *ApiServer) vfsGetBuffer(
 	}
 
 	// Try to get the index if it is there.
-	index, err := getIndex(config_obj, vfs_path)
+	index, err := getIndex(config_obj, vfs_path, principal)
 
 	// If the file is sparse, we use the sparse reader.
 	if err == nil && padding && len(index.Ranges) > 0 {
@@ -903,11 +903,13 @@ func (self *ApiServer) vfsGetBuffer(
 	return result, nil
 }
 
-func getIndex(config_obj *config_proto.Config,
-	vfs_path api.FSPathSpec) (*actions_proto.Index, error) {
+func getIndex(
+	config_obj *config_proto.Config,
+	vfs_path api.FSPathSpec,
+	principal string) (*actions_proto.Index, error) {
 	index := &actions_proto.Index{}
 
-	err := file_store_accessor.IsFileAccessible(vfs_path)
+	err := file_store_accessor.IsFileAccessible(vfs_path, principal)
 	if err != nil {
 		return nil, err
 	}
