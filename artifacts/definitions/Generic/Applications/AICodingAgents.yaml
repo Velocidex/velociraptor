@@ -1,0 +1,215 @@
+name: Generic.Applications.AICodingAgents
+description: |
+  Inventories local AI coding agent artifacts and parses configured
+  Model Context Protocol (MCP) servers across Windows, macOS, and
+  Linux user profiles.
+
+  AI coding harnesses execute shell commands, edit files, and connect
+  to local or remote MCP tool servers on behalf of the user. During
+  incident response or posture review, analysts need a single table
+  showing which harnesses have artifacts on disk and which MCP servers
+  are configured without exposing stored credentials.
+
+  This artifact provides two sources:
+
+  * `MCPServers`: parses JSON MCP definitions (`mcpServers`,
+    project-scoped `projects.<path>.mcpServers` in Claude Code, and
+    `mcp` in OpenCode). Only the key names of `env` and `headers`
+    maps are emitted (`EnvKeys`, `HeaderKeys`); their values are
+    intentionally omitted so API keys and bearer tokens are not
+    returned in query results.
+  * `Artifacts`: lists configuration, history, session database, and
+    MCP config files matching `ArtifactGlobs` with file size and
+    modification time.
+
+reference:
+  - https://docs.anthropic.com/en/docs/claude-code/overview
+  - https://modelcontextprotocol.io/docs/learn/architecture
+
+author: h4sec
+
+type: CLIENT
+
+parameters:
+  - name: MCPConfigGlobs
+    type: csv
+    description: CSV of Agent and Glob pairs pointing to JSON MCP configuration files.
+    default: |
+      Agent,Glob
+      Claude Code,C:/Users/*/.claude.json
+      Claude Code,/home/*/.claude.json
+      Claude Code,/Users/*/.claude.json
+      Claude Code,/root/.claude.json
+      Cursor,C:/Users/*/.cursor/mcp.json
+      Cursor,/home/*/.cursor/mcp.json
+      Cursor,/Users/*/.cursor/mcp.json
+      Cursor,/root/.cursor/mcp.json
+      Windsurf,C:/Users/*/.codeium/windsurf/mcp_config.json
+      Windsurf,/home/*/.codeium/windsurf/mcp_config.json
+      Windsurf,/Users/*/.codeium/windsurf/mcp_config.json
+      Gemini CLI,C:/Users/*/.gemini/settings.json
+      Gemini CLI,/home/*/.gemini/settings.json
+      Gemini CLI,/Users/*/.gemini/settings.json
+      Kiro,C:/Users/*/.kiro/settings/mcp.json
+      Kiro,/home/*/.kiro/settings/mcp.json
+      Kiro,/Users/*/.kiro/settings/mcp.json
+      Cline,C:/Users/*/AppData/Roaming/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json
+      Cline,/home/*/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json
+      Cline,/Users/*/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json
+      Roo Code,C:/Users/*/AppData/Roaming/Code/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json
+      Roo Code,/home/*/.config/Code/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json
+      Roo Code,/Users/*/Library/Application Support/Code/User/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json
+      OpenCode,C:/Users/*/.config/opencode/opencode.json
+      OpenCode,/home/*/.config/opencode/opencode.json
+      OpenCode,/Users/*/.config/opencode/opencode.json
+  - name: ArtifactGlobs
+    type: csv
+    description: CSV of Agent, Kind, and Glob patterns to inventory on disk.
+    default: |
+      Agent,Kind,Glob
+      Claude Code,history,C:/Users/*/.claude/history.jsonl
+      Claude Code,history,/home/*/.claude/history.jsonl
+      Claude Code,history,/Users/*/.claude/history.jsonl
+      Claude Code,history,/root/.claude/history.jsonl
+      Claude Code,settings,C:/Users/*/.claude/settings*.json
+      Claude Code,settings,/home/*/.claude/settings*.json
+      Claude Code,settings,/Users/*/.claude/settings*.json
+      Claude Code,settings,/root/.claude/settings*.json
+      Cursor,session_db,C:/Users/*/AppData/Roaming/Cursor/User/globalStorage/state.vscdb
+      Cursor,session_db,/home/*/.config/Cursor/User/globalStorage/state.vscdb
+      Cursor,session_db,/Users/*/Library/Application Support/Cursor/User/globalStorage/state.vscdb
+      Cursor,session_db,C:/Users/*/.cursor/chats/*/*/store.db
+      Cursor,session_db,/home/*/.cursor/chats/*/*/store.db
+      Cursor,session_db,/Users/*/.cursor/chats/*/*/store.db
+      OpenAI Codex,config,C:/Users/*/.codex/config.toml
+      OpenAI Codex,config,/home/*/.codex/config.toml
+      OpenAI Codex,config,/Users/*/.codex/config.toml
+      OpenAI Codex,history,C:/Users/*/.codex/history.jsonl
+      OpenAI Codex,history,/home/*/.codex/history.jsonl
+      OpenAI Codex,history,/Users/*/.codex/history.jsonl
+      OpenCode,session_db,C:/Users/*/.local/share/opencode/opencode.db
+      OpenCode,session_db,/home/*/.local/share/opencode/opencode.db
+      OpenCode,session_db,/Users/*/.local/share/opencode/opencode.db
+      Goose,config,C:/Users/*/AppData/Roaming/Block/goose/config/config.yaml
+      Goose,config,/home/*/.config/goose/config.yaml
+      Goose,config,/Users/*/.config/goose/config.yaml
+      Continue,config,C:/Users/*/.continue/config.yaml
+      Continue,config,/home/*/.continue/config.yaml
+      Continue,config,/Users/*/.continue/config.yaml
+      Zed,config,C:/Users/*/AppData/Roaming/Zed/settings.json
+      Zed,config,/home/*/.config/zed/settings.json
+      Zed,config,/Users/*/.config/zed/settings.json
+      Aider,history,C:/Users/*/.aider.chat.history.md
+      Aider,history,/home/*/.aider.chat.history.md
+      Aider,history,/Users/*/.aider.chat.history.md
+      Amp,config,C:/Users/*/.config/amp/settings.json
+      Amp,config,/home/*/.config/amp/settings.json
+      Amp,config,/Users/*/.config/amp/settings.json
+      OpenClaw,config,C:/Users/*/.openclaw/*.json
+      OpenClaw,config,/home/*/.openclaw/*.json
+      OpenClaw,config,/Users/*/.openclaw/*.json
+  - name: Accessor
+    description: Accessor used to read files. Defaults to `auto`.
+    default: auto
+
+export: |
+  LET ExtractAgentUser(Path) = parse_string_with_regex(
+      string=Path,
+      regex='''(?:/home/|/Users/|[\\/]Users[\\/])(?P<User>[^\\/]+)[\\/]''').User ||
+    if(condition=Path =~ '''^/root/''', then="root", else="")
+
+  LET ObjKeys(Obj) = SELECT _key FROM items(item=Obj) ORDER BY _key
+
+  LET SortedKeys(Obj) = if(
+      condition=Obj,
+      then=join(array=ObjKeys(Obj=Obj)._key, sep=","),
+      else="")
+
+  LET FormatArgs(Arr) = join(
+      array=if(condition=Arr, then=Arr, else=[]),
+      sep=" ")
+
+  LET InferTransport(Cfg) = Cfg.type ||
+    if(condition=Cfg.command, then="stdio",
+       else=if(condition=Cfg.url, then="http", else=""))
+
+  LET EmitMCPServers(Agent, Scope, Project, Servers, User, Source) = SELECT
+      Agent,
+      Scope,
+      Project,
+      _key AS ServerName,
+      InferTransport(Cfg=_value) AS Transport,
+      if(condition=_value.command,
+         then=if(condition=format(format="%T", args=_value.command) = "string",
+                 then=_value.command,
+                 else=join(array=_value.command, sep=" ")),
+         else="") AS Command,
+      FormatArgs(Arr=_value.args) AS Args,
+      _value.url || "" AS URL,
+      SortedKeys(Obj=_value.env) AS EnvKeys,
+      SortedKeys(Obj=_value.headers) AS HeaderKeys,
+      User,
+      Source
+    FROM items(item=Servers)
+    WHERE _value
+
+sources:
+  - name: MCPServers
+    query: |
+      SELECT * FROM foreach(
+        row=MCPConfigGlobs,
+        query={
+          SELECT * FROM foreach(
+            row={
+              SELECT OSPath,
+                     Agent,
+                     parse_json(data=read_file(filename=OSPath, accessor=Accessor)) AS Parsed,
+                     ExtractAgentUser(Path=OSPath.String) AS User
+              FROM glob(globs=Glob, accessor=Accessor)
+              WHERE NOT IsDir
+            },
+            query={
+              SELECT * FROM chain(
+                a={
+                  SELECT * FROM EmitMCPServers(
+                    Agent=Agent,
+                    Scope="user",
+                    Project="",
+                    Servers=if(condition=Parsed.mcpServers, then=Parsed.mcpServers, else=Parsed.mcp),
+                    User=User,
+                    Source=OSPath)
+                },
+                b={
+                  SELECT * FROM foreach(
+                    row={
+                      SELECT _key AS ProjectPath, _value.mcpServers AS ProjServers
+                      FROM items(item=Parsed.projects)
+                      WHERE _value.mcpServers
+                    },
+                    query={
+                      SELECT * FROM EmitMCPServers(
+                        Agent=Agent,
+                        Scope="project",
+                        Project=ProjectPath,
+                        Servers=ProjServers,
+                        User=User,
+                        Source=OSPath)
+                    })
+                })
+            })
+        })
+
+  - name: Artifacts
+    query: |
+      SELECT * FROM foreach(
+        row=ArtifactGlobs,
+        query={
+          SELECT Agent,
+                 Kind,
+                 ExtractAgentUser(Path=OSPath.String) AS User,
+                 Size,
+                 Mtime,
+                 OSPath
+          FROM glob(globs=Glob, accessor=Accessor)
+          WHERE NOT IsDir
+        })
