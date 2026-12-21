@@ -1,0 +1,185 @@
+Query: LET X <= format(format=RemappingTemplate, args=[srcDir + '/artifacts/testdata/files/Local Storage.zip'])
+Output: []
+
+Query: LET _ <= remap(config=X, clear=TRUE)
+Output: []
+
+Query: SELECT OSPath, Status, Type, Origin, Key, Value, Sequence, File, Offset FROM Artifact.Generic.Applications.Chrome.LocalStorage(Accessor="ntfs") ORDER BY Key
+Output: [
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "empty",
+  "Value": "",
+  "Sequence": 7,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "fold_case",
+  "Value": "Å¿",
+  "Sequence": 6,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "latin1_pair",
+  "Value": "Â£",
+  "Sequence": 5,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Profile 1\\Local Storage\\leveldb",
+  "Status": "Indeterminate",
+  "Type": "Value",
+  "Origin": "https://portal.test",
+  "Key": "live_key",
+  "Value": "ok",
+  "Sequence": 2,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "price_£",
+  "Value": "£12,500",
+  "Sequence": 4,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Profile 1\\Local Storage\\leveldb",
+  "Status": "Indeterminate",
+  "Type": "Value",
+  "Origin": "https://portal.test",
+  "Key": "revoked",
+  "Value": "old_token",
+  "Sequence": 1,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "theme",
+  "Value": "dark",
+  "Sequence": 3,
+  "File": "000002.log",
+  "Offset": 0
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "user",
+  "Value": "alice",
+  "Sequence": 8,
+  "File": "000002.log",
+  "Offset": 0
+ }
+]
+
+Query: SELECT Status, Type, Origin, Key, Value, Sequence FROM Artifact.Generic.Applications.Chrome.LocalStorage( Accessor="ntfs", OriginRegex="example\\.com$", IncludeHistorical=TRUE) ORDER BY Sequence
+Output: [
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "theme",
+  "Value": "dark",
+  "Sequence": 3
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "price_£",
+  "Value": "£12,500",
+  "Sequence": 4
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "latin1_pair",
+  "Value": "Â£",
+  "Sequence": 5
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "fold_case",
+  "Value": "Å¿",
+  "Sequence": 6
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "empty",
+  "Value": "",
+  "Sequence": 7
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "user",
+  "Value": "alice",
+  "Sequence": 8
+ },
+ {
+  "Status": "Deleted",
+  "Type": "Value",
+  "Origin": "https://example.com",
+  "Key": "ephemeral",
+  "Value": "secret_deleted",
+  "Sequence": 9
+ },
+ {
+  "Status": "Deleted",
+  "Type": "Deletion",
+  "Origin": "https://example.com",
+  "Key": "ephemeral",
+  "Value": "",
+  "Sequence": 10
+ }
+]
+
+Query: SELECT Origin, Key, Value FROM Artifact.Generic.Applications.Chrome.LocalStorage( Accessor="ntfs", KeyRegex="^(price_|fold_case|user)") ORDER BY Key
+Output: [
+ {
+  "Origin": "https://example.com",
+  "Key": "fold_case",
+  "Value": "Å¿"
+ },
+ {
+  "Origin": "https://example.com",
+  "Key": "price_£",
+  "Value": "£12,500"
+ },
+ {
+  "Origin": "https://example.com",
+  "Key": "user",
+  "Value": "alice"
+ }
+]
+

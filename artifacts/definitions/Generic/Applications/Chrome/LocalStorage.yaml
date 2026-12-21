@@ -1,0 +1,149 @@
+name: Generic.Applications.Chrome.LocalStorage
+description: |
+  Extracts key-value local storage entries from Chromium-based
+  browsers (Chrome, Brave, Edge, and Chromium).
+
+  Chromium stores web origin local storage data inside a LevelDB
+  directory (`Local Storage/leveldb`). Each user entry encodes its
+  key as `_<Origin>\x00<Encoding><Key>` and its value as
+  `<Encoding><Value>`, where the leading encoding byte is `0x00` for
+  `UTF-16LE` or `0x01` for `ISO-8859-1` (Latin-1).
+
+  This artifact reads the LevelDB store in place without modifying
+  the directory or acquiring a lock. Enable `IncludeHistorical` to
+  recover deleted, superseded, and orphaned entries in addition to
+  active values.
+
+type: CLIENT
+
+parameters:
+- name: LocalStorageGlobs
+  type: csv
+  default: |
+    Glob
+    C:/Users/*/AppData/Local/Google/Chrome/User Data/*/Local Storage/leveldb
+    C:/Users/*/AppData/Local/BraveSoftware/Brave*/User Data/*/Local Storage/leveldb
+    C:/Users/*/AppData/Local/Microsoft/Edge/User Data/*/Local Storage/leveldb
+    C:/Users/*/AppData/Local/Chromium/User Data/*/Local Storage/leveldb
+    /home/*/.config/google-chrome/*/Local Storage/leveldb
+    /home/*/.config/chromium/*/Local Storage/leveldb
+    /home/*/.config/BraveSoftware/Brave-Browser/*/Local Storage/leveldb
+    /home/*/.config/microsoft-edge/*/Local Storage/leveldb
+    /Users/*/Library/Application Support/Google/Chrome/*/Local Storage/leveldb
+    /Users/*/Library/Application Support/BraveSoftware/Brave*/*/Local Storage/leveldb
+    /Users/*/Library/Application Support/Microsoft Edge/*/Local Storage/leveldb
+    /Users/*/Library/Application Support/Chromium/*/Local Storage/leveldb
+
+- name: Accessor
+  description: The accessor to use when reading Local Storage directories.
+- name: IncludeHistorical
+  type: bool
+  description: Recover deleted, superseded, and orphaned entries in addition to active records.
+- name: OriginRegex
+  type: regex
+  default: .
+  description: Filter extracted rows by origin URL.
+- name: KeyRegex
+  type: regex
+  default: .
+  description: Filter extracted rows by decoded storage key.
+- name: MaxRecords
+  type: int
+  default: 200000
+  description: Maximum LevelDB records scanned per Local Storage directory (0 means unlimited).
+- name: AlsoUpload
+  type: bool
+  description: If selected, upload the Local Storage LevelDB directory files.
+
+sources:
+- precondition:
+    SELECT * FROM info() WHERE version(plugin="leveldb") >= 2
+
+  query: |
+    -- ISO-8859-1 bytes 0x00..0xFF map 1:1 to Unicode code points U+0000..U+00FF
+    -- (UTF-16LE [byte, 0x00]); pure-ASCII inputs take the case-exact fast path.
+    LET DecodeLatin1(Raw) = if(
+      condition=Raw,
+      then=if(
+        condition=Raw =~ "(?-i)^[\x00-\x7f]*$",
+        then=Raw,
+        else=utf16(
+          string=unhex(
+            string=regex_replace(
+              source=encode(string=Raw, type="hex"),
+              re="(..)",
+              replace="${1}00")))),
+      else="")
+
+    LET DecodePrefixed(Enc, Body) = if(
+      condition=Enc = "\x00",
+      then=utf16(string=Body),
+      else=if(
+        condition=Enc = "\x01",
+        then=DecodeLatin1(Raw=Body),
+        else=""))
+
+    LET RawEntries(OSPath) = SELECT Status,
+           Type,
+           Value AS RawValue,
+           Sequence,
+           File,
+           Offset,
+           parse_string_with_regex(
+             string=Key,
+             regex='(?s)^_(?P<Origin>[^\x00]+)\x00(?P<KeyEnc>[\x00\x01])(?P<RawKey>.*)$') AS ParsedKey
+    FROM leveldb(
+      file=OSPath,
+      accessor=Accessor,
+      active_only=if(condition=IncludeHistorical, then=FALSE, else=TRUE),
+      max_records=MaxRecords)
+    WHERE (IncludeHistorical OR Type = "Value")
+      AND ParsedKey.Origin
+      AND ParsedKey.Origin =~ OriginRegex
+
+    LET KeyFiltered(OSPath) = SELECT OSPath,
+           Status,
+           Type,
+           ParsedKey.Origin AS Origin,
+           DecodePrefixed(
+             Enc=ParsedKey.KeyEnc,
+             Body=ParsedKey.RawKey) AS Key,
+           parse_string_with_regex(
+             string=RawValue,
+             regex='(?s)^(?P<ValEnc>[\x00\x01])(?P<ValBody>.*)$') AS ParsedVal,
+           Sequence,
+           File,
+           Offset
+    FROM RawEntries(OSPath=OSPath)
+    WHERE Key =~ KeyRegex
+
+    LET DecodedEntries(OSPath) = SELECT OSPath,
+           Status,
+           Type,
+           Origin,
+           Key,
+           DecodePrefixed(
+             Enc=ParsedVal.ValEnc,
+             Body=ParsedVal.ValBody) AS Value,
+           Sequence,
+           File,
+           Offset
+    FROM KeyFiltered(OSPath=OSPath)
+
+    LET hits = SELECT OSPath
+    FROM glob(globs=LocalStorageGlobs.Glob, accessor=Accessor)
+    WHERE IsDir
+
+    SELECT * FROM foreach(row={
+      SELECT OSPath,
+             if(condition=AlsoUpload, then={
+               SELECT upload(file=OSPath, accessor=Accessor) AS Upload
+               FROM glob(globs="*", root=OSPath, accessor=Accessor)
+               WHERE NOT IsDir
+             }) AS Upload
+      FROM hits
+      WHERE log(message="Processing %v", args=OSPath)
+    }, query={
+      SELECT *
+      FROM DecodedEntries(OSPath=OSPath)
+    })
