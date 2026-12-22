@@ -30,6 +30,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"www.velocidex.com/golang/velociraptor/acls"
@@ -513,10 +514,14 @@ type relayVQL struct {
 	timeout uint64
 }
 
-// relayBatchRows is how many rows the server puts in one message. A deep
-// page reads every row before it, which in one message would pass
-// gRPC's 4 MB limit.
+// relayBatchRows is how many rows the server puts in one message: a deep
+// page reads every row before it.
 const relayBatchRows = 100
+
+// relayMaxMessage is the largest message the relay takes. gRPC's
+// default is 4 MB, which a batch of wide rows, or one hunt with a large
+// artifact, can pass. The replies are cut to size later.
+const relayMaxMessage = 256 * 1024 * 1024
 
 func NewRelayVQL(get_api func() api_proto.APIClient, org_id string,
 	timeout uint64) VQLCaller {
@@ -548,7 +553,8 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 				Key: item.Key, Value: utils.ToString(item.Value)})
 		}
 	}
-	stream, err := self.get_api().Query(ctx, request)
+	stream, err := self.get_api().Query(ctx, request,
+		grpc.MaxCallRecvMsgSize(relayMaxMessage))
 	if err != nil {
 		return nil, nil, relayError(err)
 	}
@@ -621,7 +627,8 @@ func (self relayVQL) Query(ctx context.Context, query string,
 	if limits.MaxRows > 0 {
 		request.MaxRow = uint64(limits.MaxRows)
 	}
-	stream, err := self.get_api().Query(ctx, request)
+	stream, err := self.get_api().Query(ctx, request,
+		grpc.MaxCallRecvMsgSize(relayMaxMessage))
 	if err != nil {
 		return nil, nil, relayError(err)
 	}

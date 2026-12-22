@@ -316,7 +316,7 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	// clients() has no offset: read every client up to one past the
 	// end of this page, which says if more follow, and slice it here.
 	rows, err := self.vql().Plugin(ctx, "clients",
-		args().Set("search", query), int(in.StartRow+limit+1))
+		args().Set("search", clientSearch(query)), int(in.StartRow+limit+1))
 	if err != nil {
 		return FindClientsOut{}, err
 	}
@@ -346,6 +346,22 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Clients),
 		len(items), more, out.Total, out.Note, "client")
 	return out, nil
+}
+
+// clientSearch makes a plain word search labels as well as hostnames, as
+// the GUI does: clients() takes it as a hostname only. A search with
+// an operator, a client ID or a keyword stays as it is.
+func clientSearch(query string) string {
+	if query == "all" || strings.Contains(query, ":") ||
+		strings.HasPrefix(strings.ToLower(query), "c.") {
+		return query
+	}
+	for i, word := range strings.Fields(query) {
+		if word == "AND" || word == "OR" || word == "NOT" && i == 0 {
+			return query
+		}
+	}
+	return fmt.Sprintf("host:%s OR label:%s", query, query)
 }
 
 // find_clients reads every client up to the end of the page it
@@ -794,6 +810,12 @@ func (self *Server) getCollection(ctx context.Context, in CollectionIn) (
 	return out, nil
 }
 
+// isNoResultSet is true for what flow_results() logs when nothing was
+// stored (result_sets.NewResultSetReader).
+func isNoResultSet(err error) bool {
+	return isLogged(err) && strings.HasSuffix(err.Error(), ": Not found")
+}
+
 func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	ResultsOut, error) {
 	rows := in.Rows
@@ -812,8 +834,9 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		Set("artifact", in.Artifact).
 		Set("start_row", in.StartRow), int(rows+1))
 	// A collection with no stored rows has no result set, which
-	// flow_results() logs: explainNoRows says why below.
-	if err != nil && !(isLogged(err) && in.StartRow == 0) {
+	// flow_results() logs: explainNoRows says why below. Any other
+	// error is a failed read, not an empty result set.
+	if err != nil && !(isNoResultSet(err) && in.StartRow == 0) {
 		return ResultsOut{}, err
 	}
 	read, more := pageOf(read, int(rows))

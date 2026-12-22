@@ -541,6 +541,116 @@ SELECT collect_client(client_id="C.1", artifacts="Test.Client.Pslist") AS Flow F
 	assert.ErrorContains(t, err, "has more than the api role")
 }
 
+// A plain word finds clients by label as well as by hostname.
+func (self *LocalToolsTest) TestFindClientsByLabel() {
+	t := self.T()
+	labeler := services.GetLabeler(self.ConfigObj)
+	for client_id, label := range map[string]string{
+		"C.1": "production", "C.2": "alpha", "C.3": "Do NOT Touch"} {
+		require.NoError(t, labeler.SetClientLabel(
+			self.Ctx, self.ConfigObj, client_id, label))
+	}
+	for query, expected := range map[string][]string{
+		"production":                 {"C.1"},
+		"prod*":                      {"C.1"},
+		"beta":                       {"C.2"},
+		"alpha":                      {"C.1", "C.2"},
+		"Do NOT Touch":               {"C.3"},
+		"label:production":           {"C.1"},
+		"host:production":            {},
+		"C.3":                        {"C.3"},
+		"all":                        {"C.1", "C.2", "C.3"},
+		"alpha AND label:production": {"C.1"},
+		"NOT label:production":       {"C.2", "C.3"},
+		"beta OR host:gamma":         {"C.2", "C.3"},
+	} {
+		found, err := self.server("admin").findClients(self.Ctx, FindClientsIn{Query: query})
+		require.NoError(t, err, query)
+		ids := []string{}
+		for _, c := range found.Clients {
+			ids = append(ids, c.ClientID)
+		}
+		assert.ElementsMatch(t, expected, ids, query)
+	}
+}
+
+// A bool parameter means the same however it is written.
+func (self *LocalToolsTest) TestBoolParameters() {
+	t := self.T()
+	self.LoadArtifacts(`
+name: Test.Bool
+parameters:
+- name: Flag
+  type: bool
+  default: Y
+- name: Word
+sources:
+- query: SELECT * FROM scope()
+`)
+	s := self.server("admin")
+	collect := func(value string) (string, error) {
+		out, err := s.collectArtifact(self.Ctx, CollectIn{
+			ClientID: "C.1", Artifact: "Test.Bool",
+			Parameters: map[string]string{"Flag": value, "Word": "yes"}})
+		if err != nil {
+			return "", err
+		}
+		f, err := s.fetchFlow(self.Ctx, "C.1", out.Collection.FlowID)
+		require.NoError(t, err)
+		got := map[string]string{}
+		for _, env := range f.GetRequest().GetSpecs()[0].GetParameters().GetEnv() {
+			got[env.Key] = env.Value
+		}
+		// Only a bool is rewritten.
+		assert.Equal(t, "yes", got["Word"])
+		return got["Flag"], nil
+	}
+	for value, expected := range map[string]string{
+		"Y": "Y", "yes": "Y", "ok": "Y", "TRUE": "Y", "N": "", "false": "", "": "",
+	} {
+		got, err := collect(value)
+		require.NoError(t, err, value)
+		assert.Equal(t, expected, got, value)
+	}
+	_, err := collect("maybe")
+	assert.ErrorContains(t, err, "Flag is a bool")
+}
+
+// failedResults is a server that can't read a stored result set.
+type failedResults struct {
+	VQLCaller
+	line string
+}
+
+func (self failedResults) Plugin(ctx context.Context, name string,
+	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, error) {
+	if name == "flow_results" {
+		return nil, &LoggedError{Line: self.line}
+	}
+	return self.VQLCaller.Plugin(ctx, name, args, max_rows)
+}
+
+// Failing to read the rows is an error, not an empty answer.
+func (self *LocalToolsTest) TestFailedReadIsNotEmpty() {
+	t := self.T()
+	s := self.server("admin")
+	started, err := s.collectArtifact(self.Ctx, CollectIn{
+		ClientID: "C.1", Artifact: "Test.Client.Pslist"})
+	require.NoError(t, err)
+
+	read := func(line string) error {
+		broken := self.server("admin")
+		broken.backend = func(org string) VQLCaller {
+			return failedResults{VQLCaller: s.backend(org), line: line}
+		}
+		_, err := broken.getResults(self.Ctx, ResultsIn{ClientID: "C.1",
+			FlowID: started.Collection.FlowID, Artifact: "Test.Client.Pslist"})
+		return err
+	}
+	assert.ErrorContains(t, read("flow_results: input/output error"), "input/output error")
+	assert.NoError(t, read("flow_results: Not found"))
+}
+
 // The user's own permissions apply: a reader can read but not collect.
 func (self *LocalToolsTest) TestPermissions() {
 	t := self.T()

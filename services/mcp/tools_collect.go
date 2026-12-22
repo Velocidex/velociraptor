@@ -184,17 +184,32 @@ func (self *Server) checkArtifact(ctx context.Context, name string,
 	return checkParameters(artifact, parameters)
 }
 
-// checkParameters makes sure the artifact has every named parameter.
+// checkParameters makes sure the artifact has every named parameter. It
+// rewrites each bool to Y or N: collect_client() and hunt() take
+// any word they don't know, yes among them, as off.
 func checkParameters(artifact *artifacts_proto.Artifact,
 	parameters map[string]string) error {
-	known := map[string]bool{}
+	types := map[string]string{}
 	for _, p := range artifact.GetParameters() {
-		known[p.GetName()] = true
+		types[p.GetName()] = p.GetType()
 	}
-	for p := range parameters {
-		if !known[p] {
+	for p, value := range parameters {
+		kind, known := types[p]
+		if !known {
 			return fmt.Errorf("artifact %s has no parameter %q (see get_artifact)",
 				artifact.GetName(), p)
+		}
+		if kind != "bool" {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "y", "yes", "true", "ok", "on", "1":
+			parameters[p] = "Y"
+		case "n", "no", "false", "off", "0", "":
+			parameters[p] = "N"
+		default:
+			return fmt.Errorf("artifact %s: parameter %s is a bool: give Y or N, not %q",
+				artifact.GetName(), p, value)
 		}
 	}
 	return nil

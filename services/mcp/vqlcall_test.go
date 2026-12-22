@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"strings"
 	"testing"
 
 	"github.com/Velocidex/ordereddict"
@@ -13,7 +15,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
@@ -250,6 +254,47 @@ func TestRelayTimeout(t *testing.T) {
 			context.Background(), "verify", nil)
 		assert.ErrorContains(t, err, "verify() gave no answer")
 	}
+}
+
+// wideAPI answers every query with one row of size bytes.
+type wideAPI struct {
+	api_proto.UnimplementedAPIServer
+	size int
+}
+
+func (self *wideAPI) Query(in *actions_proto.VQLCollectorArgs,
+	stream api_proto.API_QueryServer) error {
+	return stream.Send(&actions_proto.VQLResponse{
+		JSONLResponse: `{"Data":"` + strings.Repeat("x", self.size) + `"}` + "\n"})
+}
+
+// A message larger than gRPC's default limit of 4 MB still arrives.
+func TestRelayLargeMessage(t *testing.T) {
+	listener := bufconn.Listen(1024 * 1024)
+	server := grpc.NewServer()
+	api_proto.RegisterAPIServer(server, &wideAPI{size: 5 * 1024 * 1024})
+	go func() { _ = server.Serve(listener) }()
+	defer server.Stop()
+
+	conn, err := grpc.NewClient("passthrough:///wide",
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			return listener.DialContext(ctx)
+		}),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	defer conn.Close()
+
+	relay := NewRelayVQL(func() api_proto.APIClient {
+		return api_proto.NewAPIClient(conn)
+	}, "", 30)
+	rows, err := relay.Plugin(context.Background(), "clients", nil, 0)
+	require.NoError(t, err)
+	assert.Len(t, rows, 1)
+
+	rows, _, err = relay.Query(context.Background(), "SELECT * FROM info()", nil,
+		QueryLimits{MaxRows: 10})
+	require.NoError(t, err)
+	assert.Len(t, rows, 1)
 }
 
 // However many rows a call wants, they come in small batches: a gRPC
