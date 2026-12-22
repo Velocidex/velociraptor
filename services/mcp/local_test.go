@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package mcp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -489,6 +490,13 @@ func (self *LocalToolsTest) TestVQLTools() {
 	require.NoError(t, err)
 	assert.True(t, valid.Valid)
 	assert.Empty(t, valid.Diagnostics)
+
+	// A check that ran out of time doesn't pass the query.
+	past, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+	defer cancel()
+	_, err = self.server("api_user").validateVQL(past, ValidateVQLIn{
+		Query: "SELECT * FROM no_such_plugin()"})
+	assert.ErrorIs(t, err, context.DeadlineExceeded)
 
 	// The api role may run queries.
 	s := self.server("api_user")

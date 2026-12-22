@@ -241,6 +241,34 @@ func TestRelayTimeout(t *testing.T) {
 	result, err := relayTo(finished, "").Function(context.Background(), "hunt", nil)
 	require.NoError(t, err)
 	assert.NotNil(t, result)
+
+	// One that gave no row was cut short, and is not a success.
+	for _, parts := range [][]*actions_proto.VQLResponse{
+		{{Log: "collect: Timeout Error: Collection timed out after 55s"}}, nil,
+	} {
+		_, err = relayTo(&queryAPI{parts: parts}, "").Function(
+			context.Background(), "verify", nil)
+		assert.ErrorContains(t, err, "verify() gave no answer")
+	}
+}
+
+// However many rows a call wants, they come in small batches: a gRPC
+// message holds 4 MB.
+func TestRelayBatches(t *testing.T) {
+	for _, max_rows := range []int{0, 1, 5000} {
+		api := &queryAPI{parts: []*actions_proto.VQLResponse{
+			{JSONLResponse: `{"client_id":"C.1"}` + "\n"},
+			{JSONLResponse: `{"client_id":"C.2"}` + "\n"},
+		}}
+		rows, err := relayTo(api, "").Plugin(context.Background(), "clients", nil, max_rows)
+		require.NoError(t, err)
+		assert.Equal(t, uint64(relayBatchRows), api.request.MaxRow)
+		if max_rows == 1 {
+			assert.Len(t, rows, 1)
+		} else {
+			assert.Len(t, rows, 2)
+		}
+	}
 }
 
 // The relay sends every tool through the Query endpoint, which

@@ -115,6 +115,9 @@ func (self *Server) checkVQL(ctx context.Context, query string) (
 	if err != nil {
 		return nil, false, err
 	}
+	if result == nil {
+		return nil, false, errors.New("verify() gave no answer, so the query was not checked")
+	}
 	var found struct{ Errors, Warnings []verifyError }
 	if err := decodeJSON(result, &found); err != nil {
 		return nil, false, fmt.Errorf("reading the validation result: %w", err)

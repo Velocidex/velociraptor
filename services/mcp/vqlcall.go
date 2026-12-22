@@ -477,16 +477,27 @@ func (self localVQL) Function(ctx context.Context, name string,
 	if err != nil {
 		return nil, err
 	}
-	return functionResult(rows, logs)
+	return functionResult(ctx, name, rows, logs)
 }
 
-func functionResult(rows []*ordereddict.Dict, logs *callLogs) (any, error) {
+func functionResult(ctx context.Context, name string,
+	rows []*ordereddict.Dict, logs *callLogs) (any, error) {
 	var result any
 	if len(rows) > 0 {
 		result, _ = rows[0].Get("Result")
 	}
 	if err := logs.err(result == nil); err != nil {
 		return nil, err
+	}
+	// The query gives one row, even when the function returns nothing:
+	// without it, the call was cut short.
+	if len(rows) == 0 {
+		err := logs.timedOut(ctx)
+		if err == nil {
+			err = errors.New("the query ended early")
+		}
+		return nil, fmt.Errorf("%s() gave no answer, so it may or may not have run: %w",
+			name, err)
 	}
 	return result, nil
 }
@@ -501,6 +512,11 @@ type relayVQL struct {
 	// Seconds the server may run one call.
 	timeout uint64
 }
+
+// relayBatchRows is how many rows the server puts in one message. A deep
+// page reads every row before it, which in one message would pass
+// gRPC's 4 MB limit.
+const relayBatchRows = 100
 
 func NewRelayVQL(get_api func() api_proto.APIClient, org_id string,
 	timeout uint64) VQLCaller {
@@ -522,6 +538,7 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 		OrgId:   self.org_id,
 		Env:     []*actions_proto.VQLEnv{{Key: "Args", Value: encoded}},
 		Query:   []*actions_proto.VQLRequest{{Name: "mcp-" + name, VQL: query}},
+		MaxRow:  relayBatchRows,
 		MaxWait: 1,
 		Timeout: self.timeout,
 	}
@@ -530,11 +547,6 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 			request.Env = append(request.Env, &actions_proto.VQLEnv{
 				Key: item.Key, Value: utils.ToString(item.Value)})
 		}
-	}
-	// MaxRow is the server's batch size: a batch of exactly the rows
-	// wanted is sent as soon as they are there.
-	if max_rows > 0 {
-		request.MaxRow = uint64(max_rows)
 	}
 	stream, err := self.get_api().Query(ctx, request)
 	if err != nil {
@@ -674,5 +686,5 @@ func (self relayVQL) Function(ctx context.Context, name string,
 	if err != nil {
 		return nil, err
 	}
-	return functionResult(rows, logs)
+	return functionResult(ctx, name, rows, logs)
 }

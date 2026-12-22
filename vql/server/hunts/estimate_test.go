@@ -110,6 +110,20 @@ func (self *TestSuite) TestMetadataRegexList() {
 	assert.Equal(t, []string{"^eu", "prod$"}, metadata([]interface{}{"^eu", "prod$"}))
 	assert.Equal(t, []string{"^eu"}, metadata("^eu"))
 	assert.Equal(t, 1, len(metadata(nil)))
+
+	// No condition is dropped: the hunt would reach more clients.
+	assert.Equal(t, []string{"^eu", "5"}, metadata([]interface{}{"^eu", int64(5)}))
+	assert.Equal(t, []string{"5", "6"}, metadata([]interface{}{int64(5), int64(6)}))
+	for _, value := range []interface{}{
+		[]interface{}{},
+		[]interface{}{"^eu", nil},
+		[]interface{}{"^eu", vfilter.Null{}},
+		[]interface{}{"^eu", ordereddict.NewDict()},
+	} {
+		_, err := huntCondition(nil, nil, "", "",
+			ordereddict.NewDict().Set("site", value))
+		assert.Error(t, err)
+	}
 }
 
 // An estimate cut short is no answer, not a count that is too low.

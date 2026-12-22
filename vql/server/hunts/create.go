@@ -19,7 +19,9 @@ package hunts
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -513,13 +515,9 @@ func huntCondition(include_labels, exclude_labels []string,
 
 	if metadata != nil {
 		for _, item := range metadata.Items() {
-			// A list of regexes must all match.
-			regexes := []string{utils.ToString(item.Value)}
-			if !utils.IsNil(item.Value) {
-				list := utils.ConvertToStringSlice(item.Value)
-				if len(list) > 0 {
-					regexes = list
-				}
+			regexes, err := metadataRegexes(item.Value)
+			if err != nil {
+				return nil, fmt.Errorf("metadata %v: %w", item.Key, err)
 			}
 			for _, regex := range regexes {
 				condition.Metadata = append(condition.Metadata,
@@ -531,4 +529,29 @@ func huntCondition(include_labels, exclude_labels []string,
 		}
 	}
 	return condition, nil
+}
+
+// metadataRegexes is the regexes a metadata key must match: one, or
+// every one in a list. A list item that is no regex is an error: without
+// it the hunt would reach more clients than asked.
+func metadataRegexes(value vfilter.Any) ([]string, error) {
+	list := reflect.Indirect(reflect.ValueOf(value))
+	_, is_bytes := value.([]byte)
+	if list.Kind() != reflect.Slice || is_bytes {
+		return []string{utils.ToString(value)}, nil
+	}
+	if list.Len() == 0 {
+		return nil, errors.New("the list of regexes is empty")
+	}
+	result := []string{}
+	for i := 0; i < list.Len(); i++ {
+		item := list.Index(i).Interface()
+		switch item.(type) {
+		case string, bool, int, int64, uint64, float64:
+			result = append(result, utils.ToString(item))
+		default:
+			return nil, fmt.Errorf("%v is not a regex", item)
+		}
+	}
+	return result, nil
 }
