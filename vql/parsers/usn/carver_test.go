@@ -52,7 +52,7 @@ func carve(args *ordereddict.Dict) ([]vfilter.Row, string) {
 	log_buffer := &bytes.Buffer{}
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	defer scope.Close()
 
 	rows := []vfilter.Row{}

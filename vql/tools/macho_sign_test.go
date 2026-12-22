@@ -123,7 +123,7 @@ func (self *RepackTestSuite) TestRepackMachO() {
 			ACLManager: acl_managers.NullACLManager{},
 		})
 		defer scope.Close()
-		scope.SetLogger(utils.WriteLogger{Writer: &logs})
+		scope.SetLogger(utils.NewWriteLogger(&logs))
 
 		dest := src + ".repacked"
 		result := RepackFunction{}.Call(self.Ctx, scope, ordereddict.NewDict().

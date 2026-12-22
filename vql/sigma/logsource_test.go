@@ -19,7 +19,7 @@ func (self *SigmaTestSuite) TestLogSourceIterator() {
 	ctx := context.Background()
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	defer scope.Close()
 
 	queries := []string{

@@ -63,7 +63,7 @@ func (self *MonitoringTestSuite) TestAddClientMonitoringNoPermissions() {
 	log_buffer := &strings.Builder{}
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: log_buffer})
+	scope.SetLogger(utils.NewWriteLogger(log_buffer))
 
 	sub_ctx, cancel := context.WithTimeout(self.Sm.Ctx, time.Second)
 	defer cancel()
@@ -110,7 +110,7 @@ func (self *MonitoringTestSuite) TestAddServerMonitoringNoPermissions() {
 	log_buffer := &strings.Builder{}
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: log_buffer})
+	scope.SetLogger(utils.NewWriteLogger(log_buffer))
 
 	sub_ctx, cancel := context.WithTimeout(self.Sm.Ctx, time.Second)
 	defer cancel()
@@ -130,7 +130,7 @@ func (self *MonitoringTestSuite) TestAddServerMonitoring() {
 	builder := services.ScopeBuilder{
 		Config:     self.ConfigObj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     utils.WriteLogger{Writer: log_buffer, Prefix: "vql: "},
+		Logger:     utils.NewWriteLoggerWithPrefix(log_buffer, "vql: "),
 		Env:        ordereddict.NewDict(),
 	}
 

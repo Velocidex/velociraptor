@@ -17,7 +17,7 @@ import (
 
 func TestDataFile(t *testing.T) {
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	rows := []types.Row{
 		ordereddict.NewDict().Set("X", 1),
@@ -63,7 +63,7 @@ func TestDataFile(t *testing.T) {
 
 func TestMergeSorter(t *testing.T) {
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	// Total of 8 rows
 	values := []uint64{1, 8, 2, 7, 3, 9, 12, 4}
@@ -97,7 +97,7 @@ func TestMergeSorter(t *testing.T) {
 
 func TestMergeSorterDesc(t *testing.T) {
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	// Total of 8 rows
 	values := []uint64{1, 8, 2, 7, 3, 9, 12, 4}
@@ -139,7 +139,7 @@ func TestMergeSorterNullValues(t *testing.T) {
 
 	for _, desc := range []bool{false, true} {
 		scope := vql_subsystem.MakeScope()
-		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+		scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 		input := make(chan types.Row)
 		sorter := MergeSorter{ChunkSize: 3}.Sort(

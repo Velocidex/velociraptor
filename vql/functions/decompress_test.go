@@ -28,7 +28,7 @@ func compressWith(t *testing.T, w io.WriteCloser, data string) {
 func TestDecompressFunctions(t *testing.T) {
 	ctx := context.Background()
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	defer scope.Close()
 
 	plain := `{"training_allowed": true}` + strings.Repeat(" ", 1000)

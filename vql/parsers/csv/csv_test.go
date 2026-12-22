@@ -68,7 +68,7 @@ func (self *CSVParserTestSuite) TestCSVParser() {
 		log_buffer := &strings.Builder{}
 
 		scope := vql_subsystem.MakeScope()
-		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+		scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 		defer scope.Close()
 

@@ -55,9 +55,9 @@ func makeReadOnlyTestScope(logBuf *bytes.Buffer) vfilter.Scope {
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, denyFilesystemWriteACLManager{})
 	if logBuf != nil {
-		scope.SetLogger(utils.WriteLogger{Writer: logBuf})
+		scope.SetLogger(utils.NewWriteLogger(logBuf))
 	} else {
-		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+		scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	}
 	return scope
 }
