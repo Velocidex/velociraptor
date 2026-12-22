@@ -345,10 +345,10 @@ MCP:
 The service presents the frontend's certificate
 (`Frontend.tls_certificate_filename`) if one is set, and otherwise one
 from the Velociraptor CA for `Frontend.hostname`: agents must connect
-by that name. `GUI.allowed_cidr`, if set, applies to the service too,
-by the connection's own address; a forwarded-for header is never
-trusted, since no proxy can sit in front of mutual TLS. The server's
-log shows `Launched MCP service on https://...`. With several
+by that name. `GUI.allowed_cidr`, if set, applies to the service as it
+does to the GUI. If `GUI.forwarded_proxy_header` is also set, the
+address comes from that header, and requests without it are refused.
+The server's log shows `Launched MCP service on https://...`. With several
 frontends, only the master serves MCP.
 
 ### 2. Issue a certificate to each agent
