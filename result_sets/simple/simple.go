@@ -373,25 +373,15 @@ func (self *ResultSetReaderImpl) SeekToRow(start int64) error {
 	}
 
 	if self.idx_fd == nil {
-		// There is no index file, we fallback to reading slowly.
-		// The reader reads ahead, so count the bytes of the rows
-		// skipped and seek the file to just after them, as the
-		// indexed path below does.
-		_, err := self.fd.Seek(0, io.SeekStart)
-		if err != nil {
-			return err
-		}
-		offset := int64(0)
+		// There is no index file, we fallback to reading slowly
 		reader := bufio.NewReaderSize(self.fd, constants.BLOCK_SIZE)
 		for i := int64(0); i < start; i++ {
-			line, err := reader.ReadBytes('\n')
+			_, err := reader.ReadBytes('\n')
 			if err != nil {
 				return err
 			}
-			offset += int64(len(line))
 		}
-		_, err = self.fd.Seek(offset, io.SeekStart)
-		return err
+		return nil
 	}
 
 	// Get the index entry for this row
@@ -662,10 +652,11 @@ func (self ResultSetFactory) NewResultSetReader(
 		}
 	}
 
-	if err != nil {
-		// No index, as in a result set an older server wrote:
-		// SeekToRow then reads rows to find its place.
-		idx_fd = nil
+	if os.IsNotExist(err) {
+		idx_fd = &NullReader{
+			Reader:    bytes.NewReader([]byte{}),
+			pathSpec_: log_path,
+		}
 	}
 
 	fd_stat, err := fd.Stat()

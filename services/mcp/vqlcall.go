@@ -65,6 +65,10 @@ type VQLCaller interface {
 	Plugin(ctx context.Context, name string, args *ordereddict.Dict,
 		max_rows int) ([]*ordereddict.Dict, error)
 
+	// Select is Plugin with WHERE, ORDER BY and columns.
+	Select(ctx context.Context, name string, args *ordereddict.Dict,
+		clauses Clauses, max_rows int) ([]*ordereddict.Dict, error)
+
 	// Function returns what the function returns.
 	Function(ctx context.Context, name string, args *ordereddict.Dict) (any, error)
 
@@ -75,6 +79,16 @@ type VQLCaller interface {
 	// is for the caller to judge.
 	Query(ctx context.Context, query string, env *ordereddict.Dict,
 		limits QueryLimits) ([]*ordereddict.Dict, []string, error)
+}
+
+// Clauses are the parts of a Select around the plugin. They go into
+// the query text, so they are fixed VQL: values from a tool's
+// arguments go in Env, as variables the clauses name.
+type Clauses struct {
+	Columns string // All columns when empty.
+	Where   string
+	OrderBy string
+	Env     *ordereddict.Dict
 }
 
 // QueryLimits bound a Query.
@@ -109,6 +123,23 @@ const decodedArgs = `parse_yaml(filename=Args, accessor="data")`
 
 func pluginQuery(name string) string {
 	return fmt.Sprintf("SELECT * FROM %s(`**`=%s)", name, decodedArgs)
+}
+
+func selectQuery(name string, clauses Clauses, max_rows int) string {
+	query := pluginQuery(name)
+	if clauses.Columns != "" {
+		query = "SELECT " + clauses.Columns + strings.TrimPrefix(query, "SELECT *")
+	}
+	if clauses.Where != "" {
+		query += " WHERE " + clauses.Where
+	}
+	if clauses.OrderBy != "" {
+		query += " ORDER BY " + clauses.OrderBy
+	}
+	if max_rows > 0 {
+		query += fmt.Sprintf(" LIMIT %d", max_rows)
+	}
+	return query
 }
 
 func functionQuery(name string) string {
@@ -292,14 +323,17 @@ func LocalBackend(principal, org_id string) Backend {
 }
 
 func (self localVQL) run(ctx context.Context, name, query string,
-	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, *callLogs, error) {
+	args, env *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, *callLogs, error) {
 	encoded, err := encodeArgs(name, args)
 	if err != nil {
 		return nil, nil, err
 	}
 	logs := &callLogs{name: name}
-	rows, err := self.eval(ctx, query,
-		ordereddict.NewDict().Set("Args", encoded), logs, max_rows, 0)
+	vars := ordereddict.NewDict().Set("Args", encoded)
+	if env != nil {
+		vars.MergeFrom(env)
+	}
+	rows, err := self.eval(ctx, query, vars, logs, max_rows, 0)
 	return rows, logs, err
 }
 
@@ -421,7 +455,13 @@ func (self localVQL) Query(ctx context.Context, query string,
 
 func (self localVQL) Plugin(ctx context.Context, name string,
 	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, error) {
-	rows, logs, err := self.run(ctx, name, pluginQuery(name), args, max_rows)
+	return self.Select(ctx, name, args, Clauses{}, max_rows)
+}
+
+func (self localVQL) Select(ctx context.Context, name string, args *ordereddict.Dict,
+	clauses Clauses, max_rows int) ([]*ordereddict.Dict, error) {
+	rows, logs, err := self.run(ctx, name, selectQuery(name, clauses, max_rows),
+		args, clauses.Env, max_rows)
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +473,7 @@ func (self localVQL) Plugin(ctx context.Context, name string,
 
 func (self localVQL) Function(ctx context.Context, name string,
 	args *ordereddict.Dict) (any, error) {
-	rows, logs, err := self.run(ctx, name, functionQuery(name), args, 1)
+	rows, logs, err := self.run(ctx, name, functionQuery(name), args, nil, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -468,7 +508,7 @@ func NewRelayVQL(get_api func() api_proto.APIClient, org_id string,
 }
 
 func (self relayVQL) run(ctx context.Context, name, query string,
-	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, *callLogs, error) {
+	args, env *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, *callLogs, error) {
 	encoded, err := encodeArgs(name, args)
 	if err != nil {
 		return nil, nil, err
@@ -484,6 +524,12 @@ func (self relayVQL) run(ctx context.Context, name, query string,
 		Query:   []*actions_proto.VQLRequest{{Name: "mcp-" + name, VQL: query}},
 		MaxWait: 1,
 		Timeout: self.timeout,
+	}
+	if env != nil {
+		for _, item := range env.Items() {
+			request.Env = append(request.Env, &actions_proto.VQLEnv{
+				Key: item.Key, Value: utils.ToString(item.Value)})
+		}
 	}
 	// MaxRow is the server's batch size: a batch of exactly the rows
 	// wanted is sent as soon as they are there.
@@ -606,7 +652,13 @@ func (self relayVQL) Query(ctx context.Context, query string,
 
 func (self relayVQL) Plugin(ctx context.Context, name string,
 	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, error) {
-	rows, logs, err := self.run(ctx, name, pluginQuery(name), args, max_rows)
+	return self.Select(ctx, name, args, Clauses{}, max_rows)
+}
+
+func (self relayVQL) Select(ctx context.Context, name string, args *ordereddict.Dict,
+	clauses Clauses, max_rows int) ([]*ordereddict.Dict, error) {
+	rows, logs, err := self.run(ctx, name, selectQuery(name, clauses, max_rows),
+		args, clauses.Env, max_rows)
 	if err != nil {
 		return nil, err
 	}
@@ -618,7 +670,7 @@ func (self relayVQL) Plugin(ctx context.Context, name string,
 
 func (self relayVQL) Function(ctx context.Context, name string,
 	args *ordereddict.Dict) (any, error) {
-	rows, logs, err := self.run(ctx, name, functionQuery(name), args, 1)
+	rows, logs, err := self.run(ctx, name, functionQuery(name), args, nil, 1)
 	if err != nil {
 		return nil, err
 	}

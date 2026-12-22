@@ -7,7 +7,6 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"google.golang.org/protobuf/proto"
 	"www.velocidex.com/golang/velociraptor/acls"
-	"www.velocidex.com/golang/velociraptor/artifacts"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/services"
@@ -276,11 +275,6 @@ type ArtifactsPluginArgs struct {
 	Names               []string `vfilter:"optional,field=names,doc=Artifact definitions to dump"`
 	IncludeDependencies bool     `vfilter:"optional,field=deps,doc=If true includes all dependencies as well."`
 	Sanitize            bool     `vfilter:"optional,field=sanitize,doc=If true we remove extra metadata."`
-
-	Search string `vfilter:"optional,field=search,doc=Only artifacts matching this search, as the GUI's artifact search takes it"`
-	Type   string `vfilter:"optional,field=type,doc=Only artifacts of this type (client, server, client_event, server_event or notebook)"`
-	Count  int64  `vfilter:"optional,field=count,doc=Return at most this many artifacts"`
-	Brief  bool   `vfilter:"optional,field=brief,doc=Only give each artifact's name, type and description"`
 }
 
 type ArtifactsPlugin struct{}
@@ -319,53 +313,33 @@ func (self ArtifactsPlugin) Call(
 			return
 		}
 
-		// No names means every artifact, or those the search and
-		// type match.
+		// No args means just dump all artifacts
 		if len(arg.Names) == 0 {
 			names, err := repository.List(ctx, config_obj)
 			if err != nil {
 				scope.Log("artifact_definitions: %v", err)
 				return
 			}
-			search := artifacts.NewArtifactSearch(arg.Search)
-			search.AddType(arg.Type)
-			filtered := arg.Search != "" || arg.Type != ""
-
-			var sent int64
 			for _, name := range names {
-				if arg.Count > 0 && sent >= arg.Count {
-					return
-				}
 				artifact, pres := repository.Get(ctx, config_obj, name)
 				if !pres {
 					continue
 				}
-				if filtered && !search.Match(artifact) {
-					continue
-				}
 
-				if arg.Brief {
-					artifact = &artifacts_proto.Artifact{
-						Name:        artifact.Name,
-						Type:        artifact.Type,
-						Description: artifact.Description,
-						BuiltIn:     artifact.BuiltIn,
-					}
-				} else {
-					// Clean up the artifact by removing internal fields.
-					artifact = proto.Clone(artifact).(*artifacts_proto.Artifact)
-					for _, source := range artifact.Sources {
-						if source.Query != "" && len(source.Queries) > 0 {
-							source.Queries = nil
-						}
+				// Clean up the artifact by removing internal fields.
+				artifact = proto.Clone(artifact).(*artifacts_proto.Artifact)
+				for _, source := range artifact.Sources {
+					if source.Query != "" && len(source.Queries) > 0 {
+						source.Queries = nil
 					}
 				}
 
-				select {
-				case <-ctx.Done():
-					return
-				case output_chan <- json.ConvertProtoToOrderedDict(artifact):
-					sent++
+				if pres {
+					select {
+					case <-ctx.Done():
+						return
+					case output_chan <- json.ConvertProtoToOrderedDict(artifact):
+					}
 				}
 			}
 			return
@@ -426,7 +400,6 @@ func (self ArtifactsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap)
 		Metadata: vql_subsystem.VQLMetadata().
 			ExecutionContext(vql_subsystem.MasterExecutionContext).
 			Permissions(acls.READ_RESULTS).Build(),
-		Version: 1,
 	}
 }
 

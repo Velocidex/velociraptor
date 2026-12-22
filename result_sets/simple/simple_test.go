@@ -103,47 +103,6 @@ func (self *ResultSetTestSuite) TestResultSetSimple() {
 	goldie.Assert(self.T(), "TestResultSets", json.MustMarshalIndent(result))
 }
 
-// A result set with no index (written by an older server) seeks by
-// reading rows, and the reader then starts at the row asked for.
-func (self *ResultSetTestSuite) TestSeekToRowWithoutAnIndex() {
-	path_manager := artifacts.NewArtifactPathManagerWithMode(
-		self.ConfigObj, self.client_id, self.flow_id,
-		"Generic.Client.Info/BasicInformation",
-		artifact_modes.MODE_CLIENT)
-
-	writer, err := result_sets.NewResultSetWriter(
-		self.file_store, path_manager.Path(),
-		json.DefaultEncOpts(), utils.SyncCompleter,
-		result_sets.TruncateMode)
-	assert.NoError(self.T(), err)
-	for i := int64(0); i < 50; i++ {
-		writer.Write(ordereddict.NewDict().Set("Row", i))
-	}
-	writer.Close()
-
-	assert.NoError(self.T(), self.file_store.Delete(path_manager.Path().
-		SetType(api.PATH_TYPE_FILESTORE_JSON_INDEX)))
-
-	for _, start := range []int64{1, 10, 49} {
-		rs_reader, err := result_sets.NewResultSetReader(
-			self.file_store, path_manager.Path())
-		assert.NoError(self.T(), err)
-
-		assert.NoError(self.T(), rs_reader.SeekToRow(start))
-		rows := []int64{}
-		for row := range rs_reader.Rows(self.Ctx) {
-			value, _ := row.GetInt64("Row")
-			rows = append(rows, value)
-		}
-		rs_reader.Close()
-
-		assert.Equal(self.T(), 50-int(start), len(rows), "start %d", start)
-		if len(rows) > 0 {
-			assert.Equal(self.T(), start, rows[0], "start %d", start)
-		}
-	}
-}
-
 func (self *ResultSetTestSuite) TestResultSetWriter() {
 	// Write some flow logs.
 	path_manager := paths.NewFlowPathManager(

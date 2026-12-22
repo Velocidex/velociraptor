@@ -308,7 +308,6 @@
 - name: artifact_definitions
   description: Dump artifact definitions from the internal repository.
   type: Plugin
-  version: 1
   args:
   - name: names
     type: string
@@ -320,25 +319,11 @@
   - name: sanitize
     type: bool
     description: If true we remove extra metadata.
-  - name: search
-    type: string
-    description: Only artifacts matching this search, as the GUI's artifact search
-      takes it
-  - name: type
-    type: string
-    description: Only artifacts of this type (client, server, client_event, server_event
-      or notebook)
-  - name: count
-    type: int64
-    description: Return at most this many artifacts
-  - name: brief
-    type: bool
-    description: Only give each artifact's name, type and description
   category: server
   metadata:
     File: vql/server/repository.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server.ArtifactsPlugin.Info
-    Line: "428"
+    Line: "402"
     execution: master
     permissions: READ_RESULTS
   platforms:
@@ -3906,14 +3891,11 @@
   - name: start_row
     type: int64
     description: Start reading the result set from this row
-  - name: count
-    type: int64
-    description: Maximum number of rows to return (default all)
   category: server
   metadata:
     File: vql/server/flows/results.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.FlowResultsPlugin.Info
-    Line: "608"
+    Line: "601"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
@@ -3930,7 +3912,7 @@
     Each flow record will include the creator of the flow, the request
     and metadata about the collection.
   type: Plugin
-  version: 4
+  version: 3
   args:
   - name: client_id
     type: string
@@ -3941,20 +3923,11 @@
     type: bool
     description: If specified we fetch just the basic summary of the flow. This is
       a bit faster.
-  - name: start_row
-    type: int64
-    description: Skip this many flows
-  - name: count
-    type: int64
-    description: Return at most this many flows
-  - name: newest_first
-    type: bool
-    description: List the newest flows first, as the GUI does
   category: server
   metadata:
     File: vql/server/flows/flows.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.FlowsPlugin.Info
-    Line: "169"
+    Line: "140"
     execution: master
     permissions: READ_RESULTS
   platforms:
@@ -15086,17 +15059,19 @@
   category: windows
 - name: verify
   description: |
-    verify an artifact
+    verify an artifact or a VQL query
 
-    This function will verify the artifact and flag any potential errors or warnings.
+    This function will verify the artifact or query and flag any potential errors or warnings.
   type: Function
-  version: 2
+  version: 3
   args:
   - name: artifact
     type: string
     description: The artifact to verify. This can be an artifact source in yaml or
       json or the name of an artifact
-    required: true
+  - name: query
+    type: string
+    description: Verify this VQL instead of an artifact
   - name: repository
     type: string
     description: The repository to use for verification, if not set, we default to
@@ -15108,7 +15083,7 @@
   metadata:
     File: vql/golang/verify.go
     Fn: www.velocidex.com/golang/velociraptor/vql/golang.VerifyFunction.Info
-    Line: "131"
+    Line: "145"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -15287,28 +15262,6 @@
   platforms:
   - darwin_amd64_cgo
   - linux_amd64_cgo
-  - windows_386_cgo
-  - windows_amd64_cgo
-- name: vql_check
-  description: 'Check VQL without running it: syntax, unknown plugins, functions and
-    artifacts, and their arguments.'
-  type: Function
-  args:
-  - name: query
-    type: string
-    description: The VQL to check
-    required: true
-  metadata:
-    File: services/lsp/vql_check.go
-    Fn: www.velocidex.com/golang/velociraptor/services/lsp.VQLCheckFunction.Info
-    Line: "113"
-    permissions: READ_RESULTS
-  platforms:
-  - darwin_amd64_cgo
-  - darwin_arm64_cgo
-  - linux_amd64_cgo
-  - linux_amd64_cgo_sumo
-  - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
 - name: watch_auditd

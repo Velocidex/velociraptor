@@ -168,17 +168,13 @@ func argStrings(a *ordereddict.Dict, name string) []string {
 	return s
 }
 
-// pageArgs cuts rows to start_row and count, as flows() and source() do.
+// pageArgs skips to start_row, as flow_results() does.
 func pageArgs(rows []*ordereddict.Dict, a *ordereddict.Dict) []*ordereddict.Dict {
 	start := argUint(a, "start_row")
 	if start >= uint64(len(rows)) {
 		return nil
 	}
-	rows = rows[start:]
-	if count := argUint(a, "count"); count > 0 && count < uint64(len(rows)) {
-		rows = rows[:count]
-	}
-	return rows
+	return rows[start:]
 }
 
 func (self fakeBackend) Plugin(ctx context.Context, name string,
@@ -194,6 +190,12 @@ func (self fakeBackend) Plugin(ctx context.Context, name string,
 		rows = rows[:max_rows]
 	}
 	return roundTripRows(rows), nil
+}
+
+// Select ignores the clauses: the fake API gives the rows they would.
+func (self fakeBackend) Select(ctx context.Context, name string,
+	a *ordereddict.Dict, clauses Clauses, max_rows int) ([]*ordereddict.Dict, error) {
+	return self.Plugin(ctx, name, a, max_rows)
 }
 
 func (self fakeBackend) plugin(ctx context.Context, name string,
@@ -221,9 +223,7 @@ func (self fakeBackend) plugin(ctx context.Context, name string,
 	case "artifact_definitions":
 		request := &api_proto.GetArtifactsRequest{Names: argStrings(a, "names")}
 		if len(request.Names) == 0 {
-			request.SearchTerm = argString(a, "search")
-			request.Type = argString(a, "type")
-			request.NumberOfResults = argUint(a, "count")
+			request.NumberOfResults = uint64(max_rows)
 		}
 		resp, err := self.api.GetArtifacts(ctx, request)
 		if err != nil {
@@ -259,7 +259,7 @@ func (self fakeBackend) plugin(ctx context.Context, name string,
 			}
 			rows = append(rows, protoRow(f))
 		}
-		return pageArgs(rows, a), nil
+		return rows, nil
 
 	case "flow_results":
 		resp, err := self.api.GetTable(ctx, &api_proto.GetTableRequest{
@@ -519,7 +519,7 @@ func (self fakeBackend) function(ctx context.Context, name string,
 		}
 		return mutation.HuntId, nil
 
-	case "vql_check":
+	case "verify":
 		request, _ := json.Marshal(map[string]string{"text": argString(a, "query")})
 		resp, err := self.api.LSP(ctx, &api_proto.LSPRequest{
 			Operation: lsp_client.ValidateOp, Json: string(request)})
@@ -530,15 +530,20 @@ func (self fakeBackend) function(ctx context.Context, name string,
 		if err := json.Unmarshal([]byte(resp.GetJson()), &found); err != nil {
 			return nil, err
 		}
-		result := []*ordereddict.Dict{}
+		errs, warnings := []*ordereddict.Dict{}, []*ordereddict.Dict{}
 		for _, d := range found {
-			result = append(result, ordereddict.NewDict().
-				Set("Line", d.Range.Start.Line+1).
-				Set("Column", d.Range.Start.Character+1).
-				Set("Severity", severityName(d.Severity)).
-				Set("Message", d.Message))
+			problem := ordereddict.NewDict().
+				Set("Message", d.Message).
+				Set("Pos", ordereddict.NewDict().Set("Pos", ordereddict.NewDict().
+					Set("Line", d.Range.Start.Line+1).
+					Set("Column", d.Range.Start.Character+1)))
+			if severityName(d.Severity) == "warning" {
+				warnings = append(warnings, problem)
+			} else {
+				errs = append(errs, problem)
+			}
 		}
-		return result, nil
+		return ordereddict.NewDict().Set("Errors", errs).Set("Warnings", warnings), nil
 
 	case "whoami":
 		user, err := self.api.GetUserUITraits(ctx, nil)

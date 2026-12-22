@@ -22,6 +22,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -425,6 +426,23 @@ func firstParagraph(s string) string {
 	return s
 }
 
+// artifactClauses finds the artifacts of a type with every word of the
+// search in their name or description. Like the GUI's list, it leaves
+// out hidden artifacts and those without sources.
+func artifactClauses(search, kind string) Clauses {
+	where := "lowcase(string=type) = Type AND sources AND NOT get(item=metadata, field='hidden')"
+	env := args().Set("Type", kind)
+	for i, word := range strings.Fields(search) {
+		if _, err := regexp.Compile(word); err != nil {
+			word = regexp.QuoteMeta(word)
+		}
+		name := fmt.Sprintf("Word%d", i)
+		where += fmt.Sprintf(" AND (name =~ %s OR description =~ %s)", name, name)
+		env.Set(name, word)
+	}
+	return Clauses{Columns: "name, type, description", Where: where, Env: env}
+}
+
 func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	ListArtifactsOut, error) {
 	kind := strings.ToLower(strings.TrimSpace(in.Type))
@@ -434,11 +452,8 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	// Ask for one more than the limit: there is no total, so that
 	// extra one is how we know more artifacts match.
 	limit := clamp(in.Limit, 30, 100)
-	rows, err := self.vql().Plugin(ctx, "artifact_definitions", args().
-		Set("search", in.Search).
-		Set("type", kind).
-		Set("brief", true).
-		Set("count", limit+1), limit+1)
+	rows, err := self.vql().Select(ctx, "artifact_definitions", args(),
+		artifactClauses(in.Search, kind), limit+1)
 	if err != nil {
 		return ListArtifactsOut{}, err
 	}
@@ -550,14 +565,14 @@ func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
 func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	ListCollectionsOut, error) {
 	limit := uint64(clamp(in.Limit, 20, 100))
-	rows, err := self.vql().Plugin(ctx, "flows", args().
-		Set("client_id", in.ClientID).
-		Set("newest_first", true).
-		Set("start_row", in.StartRow).
-		Set("count", limit+1), int(limit+1))
+	// Flow IDs encode the time, so they sort by age.
+	rows, err := self.vql().Select(ctx, "flows",
+		args().Set("client_id", in.ClientID),
+		Clauses{OrderBy: "session_id DESC"}, int(in.StartRow+limit+1))
 	if err != nil {
 		return ListCollectionsOut{}, err
 	}
+	rows = rows[min(int(in.StartRow), len(rows)):]
 	flows, err := decodeRows(rows, func() *flows_proto.ArtifactCollectorContext {
 		return &flows_proto.ArtifactCollectorContext{}
 	})
@@ -772,8 +787,7 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		Set("client_id", in.ClientID).
 		Set("flow_id", in.FlowID).
 		Set("artifact", in.Artifact).
-		Set("start_row", in.StartRow).
-		Set("count", rows+1), int(rows+1))
+		Set("start_row", in.StartRow), int(rows+1))
 	if err != nil {
 		return ResultsOut{}, err
 	}

@@ -14,7 +14,9 @@ func TestMCPPermissionNames(t *testing.T) {
 	assert.Equal(t, "MCP", MCP.String())
 	assert.Equal(t, MCP, GetPermission("MCP"))
 	assert.Equal(t, MCP, GetPermission("mcp"))
-	assert.Contains(t, ALL_PERMISSIONS, "MCP")
+
+	// Not a common permission: the GUI shows it only for users who have it.
+	assert.NotContains(t, ALL_PERMISSIONS, "MCP")
 
 	token := &acl_proto.ApiClientACL{}
 	require.NoError(t, SetTokenPermission(token, "mcp"))

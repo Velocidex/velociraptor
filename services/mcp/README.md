@@ -103,7 +103,7 @@ that cannot ask, or a user who declines, means the hunt stays paused.
 `--start_hunt_without_confirmation` skips the question, for unattended
 agents only.
 
-`validate_vql` checks VQL with `vql_check()` without running it.
+`validate_vql` checks VQL with `verify()` without running it.
 `run_vql` runs VQL on the server like a notebook cell: it validates
 the query first and refuses one with errors, then returns at most
 `--page_rows` rows and stops the query there. The server stops a query

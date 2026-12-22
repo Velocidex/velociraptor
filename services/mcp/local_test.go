@@ -167,6 +167,20 @@ func (self *LocalToolsTest) TestReadTools() {
 	assert.Equal(t, "Test.Client.Pslist", artifacts.Artifacts[0].Name)
 	assert.Equal(t, "Lists processes on the client.", artifacts.Artifacts[0].Description)
 
+	// Every word must match, in the name or the description, and an
+	// artifact with no sources is left out.
+	for search, expected := range map[string]int{
+		"pslist lists": 1, "pslist nothing": 0, "Test.Client.Pslist (": 0,
+		`x" OR TRUE`: 0} {
+		artifacts, err = s.listArtifacts(ctx, ListArtifactsIn{Search: search})
+		require.NoError(t, err)
+		assert.Len(t, artifacts.Artifacts, expected, search)
+	}
+	artifacts, err = s.listArtifacts(ctx, ListArtifactsIn{
+		Search: "Server.Audit.Logs", Type: "server_event"})
+	require.NoError(t, err)
+	assert.Empty(t, artifacts.Artifacts)
+
 	artifact, err := s.getArtifact(ctx, ArtifactIn{Name: "Test.Client.Pslist"})
 	require.NoError(t, err)
 	require.Len(t, artifact.Parameters, 1)
@@ -317,6 +331,32 @@ func (self *LocalToolsTest) TestHuntTools() {
 	assert.ErrorContains(t, err, "no hunt H.404")
 }
 
+func (self *LocalToolsTest) TestCollectionPages() {
+	t := self.T()
+	for _, id := range []string{"F.1", "F.3", "F.2"} {
+		self.CreateFlow("C.1", id)
+	}
+	s := self.server("reader")
+	page := func(start uint64) (ids []string, next uint64) {
+		out, err := s.listCollections(self.Ctx, ListCollectionsIn{
+			ClientID: "C.1", Limit: 2, StartRow: start})
+		require.NoError(t, err)
+		for _, c := range out.Collections {
+			ids = append(ids, c.FlowID)
+		}
+		return ids, out.NextStartRow
+	}
+
+	ids, next := page(0)
+	assert.Equal(t, []string{"F.3", "F.2"}, ids)
+	assert.Equal(t, uint64(2), next)
+	ids, next = page(next)
+	assert.Equal(t, []string{"F.1"}, ids)
+	assert.Equal(t, uint64(0), next)
+	ids, _ = page(9)
+	assert.Empty(t, ids)
+}
+
 func (self *LocalToolsTest) TestVQLTools() {
 	t := self.T()
 	ctx := self.Ctx
@@ -325,6 +365,24 @@ func (self *LocalToolsTest) TestVQLTools() {
 		Query: "SELECT * FROM no_such_plugin()"})
 	require.NoError(t, err)
 	assert.False(t, valid.Valid)
+	require.Len(t, valid.Diagnostics, 1)
+	assert.Equal(t, "Unknown plugin no_such_plugin()", valid.Diagnostics[0].Message)
+	assert.Equal(t, 1, valid.Diagnostics[0].Line)
+	assert.Equal(t, 15, valid.Diagnostics[0].Column)
+
+	// A syntax error says where it is too.
+	valid, err = self.server("api_user").validateVQL(ctx, ValidateVQLIn{
+		Query: "SELECT *\nFROM FROM info()"})
+	require.NoError(t, err)
+	assert.False(t, valid.Valid)
+	require.Len(t, valid.Diagnostics, 1)
+	assert.Equal(t, 2, valid.Diagnostics[0].Line)
+
+	valid, err = self.server("api_user").validateVQL(ctx, ValidateVQLIn{
+		Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+	assert.True(t, valid.Valid)
+	assert.Empty(t, valid.Diagnostics)
 
 	// The api role may run queries.
 	s := self.server("api_user")

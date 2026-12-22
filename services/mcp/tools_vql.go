@@ -81,8 +81,7 @@ func (self RunVQLOut) deniedCalls() []string {
 
 // ------------------------------------------------------------- Tools
 
-// validate_vql runs nothing, so it is in the read tier: the LSP
-// endpoint only needs READ_RESULTS.
+// validate_vql runs nothing, so it is in the read tier.
 func (self *Server) addVQLReadTools(server *sdk.Server) {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "validate_vql",
@@ -108,39 +107,51 @@ func (self *Server) addQueryTools(server *sdk.Server) {
 
 // ---------------------------------------------------- Implementations
 
-// checkVQL validates a query with vql_check(), which runs the same
-// checks as the GUI's editor. ok is false if any diagnostic is an
-// error.
+// checkVQL validates a query with verify(), which runs the same checks
+// as the GUI's editor. ok is false if there is any error.
 func (self *Server) checkVQL(ctx context.Context, query string) (
 	diagnostics []VQLDiagnostic, ok bool, err error) {
-	result, err := self.vql().Function(ctx, "vql_check", args().Set("query", query))
+	result, err := self.vql().Function(ctx, "verify", args().Set("query", query))
 	if err != nil {
 		return nil, false, err
 	}
-	var found []struct {
-		Line     int    `json:"Line"`
-		Column   int    `json:"Column"`
-		Severity string `json:"Severity"`
-		Message  string `json:"Message"`
-	}
+	var found struct{ Errors, Warnings []verifyError }
 	if err := decodeJSON(result, &found); err != nil {
 		return nil, false, fmt.Errorf("reading the validation result: %w", err)
 	}
 
-	ok = true
 	diagnostics = []VQLDiagnostic{}
-	for _, d := range found {
-		if d.Severity == "error" {
-			ok = false
-		}
-		diagnostics = append(diagnostics, VQLDiagnostic{
-			Line:     d.Line,
-			Column:   d.Column,
-			Severity: d.Severity,
-			Message:  d.Message,
-		})
+	for _, e := range found.Errors {
+		diagnostics = append(diagnostics, e.diagnostic("error"))
 	}
-	return diagnostics, ok, nil
+	for _, e := range found.Warnings {
+		diagnostics = append(diagnostics, e.diagnostic("warning"))
+	}
+	return diagnostics, len(found.Errors) == 0, nil
+}
+
+// verifyError is one of verify()'s errors or warnings
+// (launcher.VerifierError).
+type verifyError struct {
+	Message string
+	Args    []any
+	Pos     struct {
+		Pos struct{ Line, Column int }
+	}
+}
+
+func (self verifyError) diagnostic(severity string) VQLDiagnostic {
+	message := self.Message
+	if len(self.Args) > 0 {
+		message = fmt.Sprintf(message, self.Args...)
+	}
+	return VQLDiagnostic{
+		// An error with no position is about the whole query.
+		Line:     max(self.Pos.Pos.Line, 1),
+		Column:   max(self.Pos.Pos.Column, 1),
+		Severity: severity,
+		Message:  message,
+	}
 }
 
 func (self *Server) validateVQL(ctx context.Context, in ValidateVQLIn) (

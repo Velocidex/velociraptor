@@ -79,8 +79,8 @@ func StartMCPService(
 		return err
 	}
 
-	// Without pinning, any certificate from the CA passes for the
-	// user it names, and every client config carries one.
+	// Pinning lets in only the certificate last issued to the user, so
+	// issuing a new one cuts off a lost one.
 	if pinningDisabled(config_obj) {
 		return errors.New("MCP service: needs API certificate pinning, " +
 			"but Security.disable_api_certificate_pinning is set")
@@ -118,7 +118,7 @@ func StartMCPService(
 		session_timeout = time.Duration(cfg.SessionTimeout) * time.Second
 	}
 
-	handler := mcpIpFilter(config_obj, mcp_service.NewFrontendHandler(
+	handler := ipFilter(config_obj, mcp_service.NewFrontendHandler(
 		mcp_service.FrontendOptions{
 			Server:   opts,
 			Identify: mcpIdentify(config_obj, ca_pool),
@@ -395,12 +395,9 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 		return "", fmt.Errorf("no user %v", name)
 	}
 
-	// VerifyFingerprint lets in a user with no pinned certificate,
-	// such as one made in the GUI, on any certificate from the CA
-	// with that name, and every client config carries one of those.
-	// This port is new and meant to be reached, so it requires the
-	// pin config api_client sets, of the length VerifyFingerprint
-	// compares. (The service doesn't start with pinning off.)
+	// VerifyFingerprint doesn't check a user with no pinned
+	// certificate, such as one made in the GUI. This service needs the
+	// pin that config api_client sets.
 	if len(record.CertificateFingerprint) != sha256.Size {
 		return "", errors.New("the client certificate is not the one issued to its user")
 	}
@@ -472,36 +469,6 @@ func mcpAudit(r *http.Request, config_obj *config_proto.Config,
 		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
 		logger.Error("MCP audit: %v %v %v", operation, user, r.RemoteAddr)
 	}
-}
-
-// mcpIpFilter applies GUI.allowed_cidr to the connection's own
-// address. Unlike the GUI's filter it ignores forwarded-for headers:
-// mutual TLS ends here, so no proxy sits in front to set one, and
-// anyone else can.
-func mcpIpFilter(config_obj *config_proto.Config, parent http.Handler) http.Handler {
-	if config_obj.GUI == nil || len(config_obj.GUI.AllowedCidr) == 0 {
-		return parent
-	}
-	ranges := []*net.IPNet{}
-	for _, cidr := range config_obj.GUI.AllowedCidr {
-		_, cidr_net, err := net.ParseCIDR(cidr)
-		if err == nil {
-			ranges = append(ranges, cidr_net)
-		}
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		ip := net.ParseIP(host)
-		if err == nil && ip != nil {
-			for _, cidr := range ranges {
-				if cidr.Contains(ip) {
-					parent.ServeHTTP(w, r)
-					return
-				}
-			}
-		}
-		http.Error(w, "rejected", http.StatusUnauthorized)
-	})
 }
 
 // mcpLogWriter passes the MCP service's log lines to the frontend log.

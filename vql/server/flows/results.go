@@ -485,7 +485,6 @@ type FlowResultsPluginArgs struct {
 	FlowId   string `vfilter:"required,field=flow_id,doc=The hunt id to read."`
 	ClientId string `vfilter:"required,field=client_id,doc=The client id to extract"`
 	StartRow int64  `vfilter:"optional,field=start_row,doc=Start reading the result set from this row"`
-	Count    int64  `vfilter:"optional,field=count,doc=Maximum number of rows to return (default all)"`
 }
 
 type FlowResultsPlugin struct{}
@@ -569,7 +568,6 @@ func (self FlowResultsPlugin) Call(
 			scope.Log("flow_results: %v", err)
 			return
 		}
-		defer rs_reader.Close()
 
 		if arg.StartRow > 0 {
 			err = rs_reader.SeekToRow(arg.StartRow)
@@ -582,22 +580,7 @@ func (self FlowResultsPlugin) Call(
 			}
 		}
 
-		// With count, this returns before the reader is done: stop
-		// it, and wait for it to end before the deferred Close.
-		rows_ctx, cancel := context.WithCancel(ctx)
-		rows := rs_reader.Rows(rows_ctx)
-		defer func() {
-			cancel()
-			for range rows {
-			}
-		}()
-
-		count := int64(0)
-		for row := range rows {
-			if arg.Count > 0 && count >= arg.Count {
-				return
-			}
-			count++
+		for row := range rs_reader.Rows(ctx) {
 			select {
 			case <-ctx.Done():
 				return

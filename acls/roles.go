@@ -36,7 +36,6 @@ var (
 		"PREPARE_RESULTS",
 		"DELETE_RESULTS",
 		"DATASTORE_ACCESS",
-		"MCP",
 	}
 )
 

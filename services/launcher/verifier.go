@@ -2,10 +2,12 @@ package launcher
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 
+	"github.com/alecthomas/participle/v2"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/artifacts/assets"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
@@ -778,6 +780,31 @@ func (self *VerifierError) Error() string {
 	suffix := fmt.Sprintf(self.Message, self.Args...)
 
 	return prefix + suffix
+}
+
+// NewVerifierError makes an error VerifyVQL gave into a VerifierError.
+// Syntax errors carry the position of the offending token.
+func NewVerifierError(err error) *VerifierError {
+	res, ok := err.(*VerifierError)
+	if ok {
+		return res
+	}
+
+	res = &VerifierError{
+		Name:    GENERIC_ERROR,
+		Message: err.Error(),
+	}
+
+	var parse_err participle.Error
+	if errors.As(err, &parse_err) {
+		pos := parse_err.Position()
+		res.Pos = vfilter.RangePosition{Pos: pos, EndPos: pos}
+
+		// The unadorned message is cleaner than the wrapped string
+		// which contains a source snippet.
+		res.Message = parse_err.Message()
+	}
+	return res
 }
 
 func hasArg(args []vfilter.ArgDesc, name string) bool {
