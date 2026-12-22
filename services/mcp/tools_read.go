@@ -36,7 +36,7 @@ import (
 // ------------------------------------------------------------ Inputs
 
 type FindClientsIn struct {
-	Query    string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a hostname, a client ID, label:<name>, host:<name>, or all. Defaults to all."`
+	Query    string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a word from a hostname or label, a client ID, label:<name>, label:none for clients without labels, host:<name>, or all. Defaults to all."`
 	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of clients to return (default 20, at most 100)."`
 	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First client to return (default 0). Use next_start_row from the previous page."`
 }
@@ -762,7 +762,7 @@ func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
 		Set("flow_id", flow_id), 1)
 	if len(rows) == 0 {
 		// An unknown flow gives no rows and logs nothing, and an
-		// unknown client is logged. Anything else is the error.
+		// unknown client is logged. Anything else logged is the error.
 		if err != nil && !(isLogged(err) && strings.HasSuffix(err.Error(), ": NotFoundError")) {
 			return nil, err
 		}
@@ -869,6 +869,12 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 			out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
 				"The collection is still %s: more rows may arrive, and total_rows is the count so far.",
 				state))
+		} else if out.TotalRows != nil && len(f.GetArtifactsWithResults()) == 1 &&
+			uint64(*out.TotalRows) < f.GetTotalCollectedRows() {
+			out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
+				"The collection returned %d rows, more than are stored. If it finished "+
+					"moments ago the rest may still be being written: read again in a few seconds.",
+				f.GetTotalCollectedRows()))
 		}
 	}
 	return out, nil
@@ -949,8 +955,12 @@ func (self *Server) explainNoRows(ctx context.Context, in ResultsIn,
 	have := f.GetArtifactsWithResults()
 	for _, name := range have {
 		if name == in.Artifact && missing {
+			// Servers with several frontends write results a little
+			// after the collection shows as finished.
 			return "", fmt.Errorf("collection %s returned results for %s, but the server "+
-				"no longer has them: this does not mean the host is clean", in.FlowID, name)
+				"has no stored rows for it. If it finished moments ago they may still be "+
+				"being written: call get_results again in a few seconds. Otherwise they were "+
+				"deleted or lost. This does not mean the host is clean", in.FlowID, name)
 		}
 		if name == in.Artifact {
 			return "No rows in this result set.", nil

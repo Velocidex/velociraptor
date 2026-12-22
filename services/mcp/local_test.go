@@ -36,6 +36,7 @@ import (
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
@@ -696,16 +697,24 @@ func (self *LocalToolsTest) TestFailedReadIsNotEmpty() {
 		paths.NewFlowPathManager("C.1", "F.LOST").Path(),
 		&flows_proto.ArtifactCollectorContext{
 			ClientId: "C.1", SessionId: "F.LOST",
-			State:                flows_proto.ArtifactCollectorContext_FINISHED,
-			Request:              &flows_proto.ArtifactCollectorArgs{ClientId: "C.1"},
-			ArtifactsWithResults: []string{"Test.Client.Pslist"}}))
+			State:   flows_proto.ArtifactCollectorContext_FINISHED,
+			Request: &flows_proto.ArtifactCollectorArgs{ClientId: "C.1"},
+			QueryStats: []*crypto_proto.VeloStatus{{
+				Status:            crypto_proto.VeloStatus_OK,
+				ResultRows:        3,
+				NamesWithResponse: []string{"Test.Client.Pslist"}}}}))
 	in.FlowID = "F.LOST"
 	_, err = s.getResults(self.Ctx, in)
-	assert.ErrorContains(t, err, "no longer has them")
+	assert.ErrorContains(t, err, "again in a few seconds")
 	self.writeRows("C.1", "F.LOST", "Test.Client.Pslist", 2)
 	res, err := s.getResults(self.Ctx, in)
 	require.NoError(t, err)
 	assert.Len(t, res.Rows, 2)
+	assert.Contains(t, res.Note, "returned 3 rows")
+	self.writeRows("C.1", "F.LOST", "Test.Client.Pslist", 3)
+	res, err = s.getResults(self.Ctx, in)
+	require.NoError(t, err)
+	assert.Empty(t, res.Note)
 }
 
 // The user's own permissions apply: a reader can read but not collect.

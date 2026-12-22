@@ -589,7 +589,7 @@
      "type": "integer"
     },
     "query": {
-     "description": "Search, as in the GUI search box: a hostname, a client ID, label:\u003cname\u003e, host:\u003cname\u003e, or all. Defaults to all.",
+     "description": "Search, as in the GUI search box: a word from a hostname or label, a client ID, label:\u003cname\u003e, label:none for clients without labels, host:\u003cname\u003e, or all. Defaults to all.",
      "type": "string"
     },
     "start_row": {
