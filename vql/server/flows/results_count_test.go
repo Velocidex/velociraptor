@@ -2,6 +2,7 @@ package flows_test
 
 import (
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -44,7 +45,6 @@ func (self *FilestoreTestSuite) TestFlowResultsCountStopsReading() {
 	})
 	defer scope.Close()
 
-	before := runtime.NumGoroutine()
 	for i := 0; i < 20; i++ {
 		rows := 0
 		for range (flows.FlowResultsPlugin{}).Call(self.Ctx, scope,
@@ -57,8 +57,21 @@ func (self *FilestoreTestSuite) TestFlowResultsCountStopsReading() {
 	}
 
 	// self.Ctx is still live: a reader left waiting to send its next
-	// row would still be here.
+	// row would still be here. Count only the readers, as the test
+	// services start goroutines of their own.
 	vtesting.WaitUntil(2*time.Second, t, func() bool {
-		return runtime.NumGoroutine() < before+5
+		return readers() == 0
 	})
+}
+
+func readers() int {
+	buf := make([]byte, 1<<20)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			return strings.Count(string(buf[:n]),
+				"simple.(*ResultSetReaderImpl).Rows.func")
+		}
+		buf = make([]byte, 2*len(buf))
+	}
 }
