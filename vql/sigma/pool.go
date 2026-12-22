@@ -136,13 +136,13 @@ type workerPool struct {
 
 	in_chan chan *workerJob
 
-	wg    *sync.WaitGroup
 	debug bool
 }
 
 func (self *workerPool) RunInline(
 	log_ctx *SigmaExecutionContext,
 	ctx context.Context,
+	wg *sync.WaitGroup,
 	scope vfilter.Scope,
 	event *evaluator.Event,
 	rules []*evaluator.VQLRuleEvaluator) {
@@ -155,17 +155,20 @@ func (self *workerPool) RunInline(
 		rules:         rules,
 		scope:         scope,
 		ctx:           ctx,
-		wg:            self.wg,
+		wg:            wg,
 		debug:         self.debug,
 	}
 
-	self.wg.Add(1)
+	wg.Add(1)
 	job.Run()
 }
 
+// Queue the job for the pool. The job uses the scope after this
+// returns: wait on wg before closing it.
 func (self *workerPool) Run(
 	log_ctx *SigmaExecutionContext,
 	ctx context.Context,
+	wg *sync.WaitGroup,
 	scope vfilter.Scope,
 	event *evaluator.Event,
 	rules []*evaluator.VQLRuleEvaluator) {
@@ -178,14 +181,16 @@ func (self *workerPool) Run(
 		rules:         rules,
 		scope:         scope,
 		ctx:           ctx,
-		wg:            self.wg,
+		wg:            wg,
 		debug:         self.debug,
 	}
 
 	// Will be cleared when the job is done.
-	self.wg.Add(1)
+	wg.Add(1)
 	select {
 	case <-ctx.Done():
+		// The job will never run.
+		wg.Done()
 		return
 
 	case self.in_chan <- job:
@@ -194,7 +199,6 @@ func (self *workerPool) Run(
 
 func NewWorkerPool(
 	ctx context.Context,
-	wg *sync.WaitGroup,
 	sigma_context *SigmaContext,
 	output_chan chan types.Row) *workerPool {
 
@@ -221,7 +225,6 @@ func NewWorkerPool(
 		sigma_context: sigma_context,
 		debug:         sigma_context.debug,
 		output_chan:   output_chan,
-		wg:            wg,
 		in_chan:       in_chan,
 	}
 }
