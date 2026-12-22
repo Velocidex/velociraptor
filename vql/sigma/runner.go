@@ -9,6 +9,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/Velocidex/sigma-go"
+	"github.com/alitto/pond/v2"
 	"www.velocidex.com/golang/velociraptor/actions"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/sigma/evaluator"
@@ -57,9 +58,7 @@ func (self *SigmaExecutionContext) Start(
 	ctx context.Context, scope vfilter.Scope,
 	output_chan chan vfilter.Row,
 	sigma_ctx *SigmaContext,
-	wg *sync.WaitGroup) {
-
-	defer wg.Done()
+	parent_pool pond.Pool) {
 
 	// Each log source is evaluated in its own scope context to ensure
 	// it can not pollute the upper scope.
@@ -67,7 +66,7 @@ func (self *SigmaExecutionContext) Start(
 	defer subscope.Close()
 
 	// A worker pool per log source.
-	pool := NewWorkerPool(ctx, sigma_ctx, output_chan)
+	pool := NewWorkerPool(ctx, sigma_ctx, parent_pool, output_chan)
 	defer pool.Close()
 
 	self.balance()
@@ -144,9 +143,7 @@ type SigmaContext struct {
 	hit_count   int
 	id          uint64
 
-	output_chan chan types.Row
-	wg          sync.WaitGroup
-
+	output_chan     chan types.Row
 	default_details *vfilter.Lambda
 }
 
@@ -167,17 +164,28 @@ func (self *SigmaContext) IncHitCount() {
 func (self *SigmaContext) Rows(
 	ctx context.Context, scope types.Scope) chan vfilter.Row {
 
+	// Start a new tool to run all the evaluators in.
+	pool := pond.NewPool(WORKER_COUNT, pond.WithContext(ctx))
+	wg := &sync.WaitGroup{}
+
 	// Start all the log sources now.
 	for _, runner := range self.runners {
-		self.wg.Add(1)
-		go runner.Start(ctx, scope, self.output_chan, self, &self.wg)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+
+			runner.Start(ctx, scope, self.output_chan, self, pool)
+		}()
 	}
 
 	go func() {
-		self.wg.Wait()
+		defer close(self.output_chan)
 
-		// Close the channel once all the log sources are done.
-		close(self.output_chan)
+		// Not strictly necessary but good to have.
+		defer pool.StopAndWait()
+
+		// Wait for all the runners to stop.
+		defer wg.Wait()
 	}()
 
 	return self.output_chan
