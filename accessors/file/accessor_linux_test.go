@@ -62,7 +62,7 @@ func (self *AccessorLinuxTestSuite) TestLinuxSymlinks() {
 
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	root_path := accessors.MustNewLinuxOSPath("")
 	tmp_path := accessors.MustNewLinuxOSPath(tmpdir)

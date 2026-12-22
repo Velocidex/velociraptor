@@ -73,7 +73,7 @@ func (self *StarlarkTestSuite) TestStarlarkInfiniteFunc() {
 	defer cancel()
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	defer scope.Close()
 
@@ -102,7 +102,7 @@ func (self *StarlarkTestSuite) TestStarlarkFunc() {
 
 	for i, test_case := range starlarkTestCases {
 		scope := vql_subsystem.MakeScope()
-		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+		scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 		defer scope.Close()
 
