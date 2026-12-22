@@ -98,6 +98,77 @@ Output: [
  }
 ]
 
+# Every matching rule should report at least one hit regardless of
+# the number of hits we ask for.
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=1,
+files="aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 3
+ }
+]
+
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=3,
+files="aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 6
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 3
+ }
+]
+
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=10,
+files="aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 6
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 3
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 9
+ }
+]
+
 # For "file" accessors we mmap the file and so blocksize is
 # ignored. This should work as above.
 Query: SELECT String.Offset, str(str=String.Data) AS Hit

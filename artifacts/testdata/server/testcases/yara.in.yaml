@@ -23,6 +23,21 @@ Parameters:
        condition: any of them
     }
 
+  manyRules: |
+    rule NoStrings {
+       condition: true
+    }
+
+    rule A {
+       strings: $a = "aa"
+       condition: $a
+    }
+
+    rule B {
+       strings: $a = "bb"
+       condition: $a
+    }
+
 Queries:
   - SELECT mock(plugin='info', results=[dict(OS='windows'), dict(OS='windows')] )
     FROM scope()
@@ -68,6 +83,23 @@ Queries:
     SELECT String.Offset, str(str=String.Data) AS Hit
     FROM yara(rules=findX, number=1, context=10,
     files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  # Every matching rule should report at least one hit regardless of
+  # the number of hits we ask for.
+  - |
+    SELECT Rule, String.Offset
+    FROM yara(rules=manyRules, number=1,
+    files="aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yara(rules=manyRules, number=3,
+    files="aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yara(rules=manyRules, number=10,
+    files="aa bb aa bb", accessor="data")
 
 
   # For "file" accessors we mmap the file and so blocksize is

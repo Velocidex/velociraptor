@@ -453,6 +453,10 @@ func (self *scanReporter) getMeta(rule *yara.Rule) *ordereddict.Dict {
 	return nil
 }
 
+// Called by yara once for each matching rule. Returning true aborts the
+// scan and loses any matching rules which were not reported yet, so we
+// always return false. Once number_of_hits is reached, each remaining
+// rule still reports a single hit.
 func (self *scanReporter) RuleMatching(
 	scan_context *yara.ScanContext, rule *yara.Rule) (bool, error) {
 	matches := getMatchStrings(scan_context, rule)
@@ -478,11 +482,8 @@ func (self *scanReporter) RuleMatching(
 		case self.output_chan <- res:
 		}
 		self.number_of_hits--
-		if self.number_of_hits <= 0 {
-			return false, nil
-		}
 
-		return true, nil
+		return false, nil
 	}
 
 	// If the rule matches multiple strings, emit one string per row.
@@ -535,7 +536,7 @@ func (self *scanReporter) RuleMatching(
 
 	}
 
-	return true, nil
+	return false, nil
 }
 
 func getMatchStrings(scan_context *yara.ScanContext, r *yara.Rule) (
