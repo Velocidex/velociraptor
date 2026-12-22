@@ -1127,7 +1127,7 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 		scope := vql_subsystem.MakeScope().
 			AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
 		log_collector := &bytes.Buffer{}
-		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
+		scope.SetLogger(utils.NewWriteLogger(log_collector))
 
 		rows := []types.Row{}
 		args := ordereddict.NewDict().
@@ -1641,7 +1641,6 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 	result := ordereddict.NewDict()
 
 	ctx := context.Background()
-
 	plugin := SigmaPlugin{}
 
 	for idx, test_case := range sigmaCorrelationTestCases {
@@ -1655,7 +1654,7 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 			AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
 
 		log_collector := &bytes.Buffer{}
-		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
+		scope.SetLogger(utils.NewWriteLogger(log_collector))
 
 		rows := []types.Row{}
 		args := ordereddict.NewDict().

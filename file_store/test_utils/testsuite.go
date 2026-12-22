@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"google.golang.org/protobuf/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
@@ -184,6 +185,8 @@ func (self *TestSuite) SetupTest() {
 
 	if self.ConfigObj == nil {
 		self.ConfigObj = self.LoadConfig()
+	} else {
+		self.ConfigObj = proto.Clone(self.ConfigObj).(*config_proto.Config)
 	}
 
 	err := datastore.SetGlobalDatastore(context.Background(),

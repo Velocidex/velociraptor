@@ -40,7 +40,7 @@ func (self *AccessorWindowsTestSuite) TearDownTest() {
 
 func (self *AccessorWindowsTestSuite) TestACL() {
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	_, err := accessors.GetAccessor("file", scope)
 	// Permission denied!
@@ -49,7 +49,7 @@ func (self *AccessorWindowsTestSuite) TestACL() {
 	// Try again with more permissions.
 	scope = vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	accessor, err := accessors.GetAccessor("file", scope)
 	assert.NoError(self.T(), err)
@@ -73,7 +73,7 @@ func (self *AccessorWindowsTestSuite) TestNoCase() {
 
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	accessor, err := accessors.GetAccessor("file_nocase", scope)
 	assert.NoError(self.T(), err)
 
@@ -137,7 +137,7 @@ func (self *AccessorWindowsTestSuite) TestSymlinks() {
 
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	accessor, err := accessors.GetAccessor("file", scope)
 	assert.NoError(self.T(), err)
 
