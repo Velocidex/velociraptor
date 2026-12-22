@@ -361,7 +361,12 @@ func clientSearch(query string) string {
 			return query
 		}
 	}
-	return fmt.Sprintf("host:%s OR label:%s", query, query)
+	label := query
+	if label == "none" {
+		// label:none is the search for clients with no labels.
+		label = "none*"
+	}
+	return fmt.Sprintf("host:%s OR label:%s", query, label)
 }
 
 // find_clients reads every client up to the end of the page it
@@ -524,11 +529,9 @@ func (self *Server) fetchArtifact(ctx context.Context, name string) (
 	rows, err := self.vql().Plugin(ctx, "artifact_definitions",
 		args().Set("names", []string{name}), 1)
 	if len(rows) == 0 {
-		// An unknown name is logged, and the logged line is the
-		// error: say it plainly. A refusal stays a refusal.
-		// A miss is no rows, or a logged line naming it; anything
-		// else, such as a refusal, is the error.
-		if err != nil && !isLogged(err) {
+		// An unknown name is logged as "not known": say it plainly.
+		// Anything else, such as a refusal, is the error.
+		if err != nil && !(isLogged(err) && strings.HasSuffix(err.Error(), " not known")) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("no artifact named %q (use list_artifacts to search)", name)
@@ -758,9 +761,9 @@ func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
 		Set("client_id", client_id).
 		Set("flow_id", flow_id), 1)
 	if len(rows) == 0 {
-		// A miss is no rows, or a logged line naming it; anything
-		// else, such as a refusal, is the error.
-		if err != nil && !isLogged(err) {
+		// An unknown flow gives no rows and logs nothing, and an
+		// unknown client is logged. Anything else is the error.
+		if err != nil && !(isLogged(err) && strings.HasSuffix(err.Error(), ": NotFoundError")) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("%w %s on client %s", errNoCollection, flow_id, client_id)
@@ -839,6 +842,7 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	if err != nil && !(isNoResultSet(err) && in.StartRow == 0) {
 		return ResultsOut{}, err
 	}
+	missing := err != nil
 	read, more := pageOf(read, int(rows))
 
 	out := ResultsOut{
@@ -853,7 +857,7 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		return ResultsOut{}, err
 	}
 	if len(read) == 0 && in.StartRow == 0 {
-		note, err := self.explainNoRows(ctx, in)
+		note, err := self.explainNoRows(ctx, in, missing)
 		if err != nil {
 			return ResultsOut{}, err
 		}
@@ -926,8 +930,10 @@ func (self *Server) shapePage(out *ResultsOut, columns []string, more bool) erro
 }
 
 // explainNoRows says why a result set is empty, and turns a wrong
-// result set name into an error that lists the right ones.
-func (self *Server) explainNoRows(ctx context.Context, in ResultsIn) (string, error) {
+// result set name into an error that lists the right ones. missing is
+// true when the server has no file for the result set.
+func (self *Server) explainNoRows(ctx context.Context, in ResultsIn,
+	missing bool) (string, error) {
 	f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID)
 	if err != nil {
 		return "", err
@@ -942,6 +948,10 @@ func (self *Server) explainNoRows(ctx context.Context, in ResultsIn) (string, er
 	}
 	have := f.GetArtifactsWithResults()
 	for _, name := range have {
+		if name == in.Artifact && missing {
+			return "", fmt.Errorf("collection %s returned results for %s, but the server "+
+				"no longer has them: this does not mean the host is clean", in.FlowID, name)
+		}
 		if name == in.Artifact {
 			return "No rows in this result set.", nil
 		}

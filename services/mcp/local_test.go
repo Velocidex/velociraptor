@@ -39,6 +39,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
+	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
 	"www.velocidex.com/golang/velociraptor/paths"
 	"www.velocidex.com/golang/velociraptor/paths/artifact_modes"
 	"www.velocidex.com/golang/velociraptor/paths/artifacts"
@@ -420,6 +421,8 @@ func (self *LocalToolsTest) TestHuntFlowPages() {
 			self.CreateFlow("C.1", id)
 		}
 	}
+	// So is this one's client.
+	writer.Write(ordereddict.NewDict().Set("ClientId", "C.404").Set("FlowId", "F.5"))
 	writer.Close()
 
 	seen := []any{}
@@ -438,8 +441,8 @@ func (self *LocalToolsTest) TestHuntFlowPages() {
 		}
 		start = out.NextStartRow
 	}
-	assert.Equal(t, []any{"F.0", "F.1", "F.2", "F.3", "F.4"}, seen)
-	assert.Equal(t, []any{"deleted", "deleted", "queued", "queued", "queued"}, states)
+	assert.Equal(t, []any{"F.0", "F.1", "F.2", "F.3", "F.4", "F.5"}, seen)
+	assert.Equal(t, []any{"deleted", "deleted", "queued", "queued", "queued", "deleted"}, states)
 }
 
 // Two conditions on one metadata key both reach the estimate.
@@ -572,6 +575,18 @@ func (self *LocalToolsTest) TestFindClientsByLabel() {
 		}
 		assert.ElementsMatch(t, expected, ids, query)
 	}
+
+	// none is a plain word too, not the search for unlabelled clients.
+	require.NoError(t, labeler.RemoveClientLabel(
+		self.Ctx, self.ConfigObj, "C.3", "Do NOT Touch"))
+	require.NoError(t, labeler.SetClientLabel(
+		self.Ctx, self.ConfigObj, "C.1", "nonesuch"))
+	for query, expected := range map[string]string{"none": "C.1", "label:none": "C.3"} {
+		found, err := self.server("admin").findClients(self.Ctx, FindClientsIn{Query: query})
+		require.NoError(t, err, query)
+		require.Len(t, found.Clients, 1, query)
+		assert.Equal(t, expected, found.Clients[0].ClientID, query)
+	}
 }
 
 // A bool parameter means the same however it is written.
@@ -616,15 +631,15 @@ sources:
 	assert.ErrorContains(t, err, "Flag is a bool")
 }
 
-// failedResults is a server that can't read a stored result set.
-type failedResults struct {
+// failedPlugin is a server where one plugin fails and logs line.
+type failedPlugin struct {
 	VQLCaller
-	line string
+	name, line string
 }
 
-func (self failedResults) Plugin(ctx context.Context, name string,
+func (self failedPlugin) Plugin(ctx context.Context, name string,
 	args *ordereddict.Dict, max_rows int) ([]*ordereddict.Dict, error) {
-	if name == "flow_results" {
+	if name == self.name {
 		return nil, &LoggedError{Line: self.line}
 	}
 	return self.VQLCaller.Plugin(ctx, name, args, max_rows)
@@ -638,17 +653,59 @@ func (self *LocalToolsTest) TestFailedReadIsNotEmpty() {
 		ClientID: "C.1", Artifact: "Test.Client.Pslist"})
 	require.NoError(t, err)
 
-	read := func(line string) error {
+	flow_id := started.Collection.FlowID
+	fail := func(name string) *Server {
 		broken := self.server("admin")
 		broken.backend = func(org string) VQLCaller {
-			return failedResults{VQLCaller: s.backend(org), line: line}
+			return failedPlugin{VQLCaller: s.backend(org),
+				name: name, line: name + ": input/output error"}
 		}
-		_, err := broken.getResults(self.Ctx, ResultsIn{ClientID: "C.1",
-			FlowID: started.Collection.FlowID, Artifact: "Test.Client.Pslist"})
-		return err
+		return broken
 	}
-	assert.ErrorContains(t, read("flow_results: input/output error"), "input/output error")
-	assert.NoError(t, read("flow_results: Not found"))
+	in := ResultsIn{ClientID: "C.1", FlowID: flow_id, Artifact: "Test.Client.Pslist"}
+	_, err = fail("flow_results").getResults(self.Ctx, in)
+	assert.ErrorContains(t, err, "input/output error")
+
+	// Nor does it mean the collection, hunt or artifact doesn't exist.
+	_, err = fail("flows").fetchFlow(self.Ctx, "C.1", flow_id)
+	assert.ErrorContains(t, err, "input/output error")
+	_, err = fail("hunts").fetchHunt(self.Ctx, "H.1")
+	assert.ErrorContains(t, err, "input/output error")
+	_, err = fail("artifact_definitions").fetchArtifact(self.Ctx, "Test.Client.Pslist")
+	assert.ErrorContains(t, err, "input/output error")
+
+	// These really don't exist.
+	_, err = s.fetchFlow(self.Ctx, "C.404", flow_id)
+	assert.ErrorIs(t, err, errNoCollection)
+	_, err = s.fetchFlow(self.Ctx, "C.1", "F.404")
+	assert.ErrorIs(t, err, errNoCollection)
+	_, err = s.fetchArtifact(self.Ctx, "No.Such.Artifact")
+	assert.ErrorContains(t, err, "no artifact named")
+
+	// What the server logs when it has no file for a result set.
+	_, err = s.vql().Plugin(self.Ctx, "flow_results", args().Set("client_id", "C.1").
+		Set("flow_id", flow_id).Set("artifact", "Test.Client.Pslist"), 1)
+	assert.True(t, isNoResultSet(err), "%v", err)
+	_, err = s.getResults(self.Ctx, in)
+	assert.NoError(t, err)
+
+	// A collection that returned rows should have the file.
+	db, err := datastore.GetDB(self.ConfigObj)
+	require.NoError(t, err)
+	require.NoError(t, db.SetSubject(self.ConfigObj,
+		paths.NewFlowPathManager("C.1", "F.LOST").Path(),
+		&flows_proto.ArtifactCollectorContext{
+			ClientId: "C.1", SessionId: "F.LOST",
+			State:                flows_proto.ArtifactCollectorContext_FINISHED,
+			Request:              &flows_proto.ArtifactCollectorArgs{ClientId: "C.1"},
+			ArtifactsWithResults: []string{"Test.Client.Pslist"}}))
+	in.FlowID = "F.LOST"
+	_, err = s.getResults(self.Ctx, in)
+	assert.ErrorContains(t, err, "no longer has them")
+	self.writeRows("C.1", "F.LOST", "Test.Client.Pslist", 2)
+	res, err := s.getResults(self.Ctx, in)
+	require.NoError(t, err)
+	assert.Len(t, res.Rows, 2)
 }
 
 // The user's own permissions apply: a reader can read but not collect.

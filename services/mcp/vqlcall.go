@@ -211,7 +211,7 @@ func (self *callLogs) add(line string) {
 // plugin stops quietly then, in process when ctx ends, and through the
 // relay when the server stops the query, logs the timeout and ends the
 // stream as if it were done. Its rows so far are not the whole answer.
-// A function is left alone: one that returned did its work, and
+// A function that gave its row is left alone: it did its work, and
 // failing it could make the model run it again.
 func (self *callLogs) timedOut(ctx context.Context) error {
 	if ctx.Err() != nil {

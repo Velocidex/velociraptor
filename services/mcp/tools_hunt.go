@@ -329,9 +329,9 @@ func (self *Server) fetchHunt(ctx context.Context, hunt_id string) (
 	}
 	rows, err := self.vql().Plugin(ctx, "hunts", args().Set("hunt_id", hunt_id), 1)
 	if len(rows) == 0 {
-		// A miss is no rows, or a logged line naming it; anything
-		// else, such as a refusal, is the error.
-		if err != nil && !isLogged(err) {
+		// An unknown hunt gives no rows and logs nothing. Anything
+		// logged is the error.
+		if err != nil {
 			return nil, err
 		}
 		return nil, fmt.Errorf("no hunt %s (use list_hunts to find one)", hunt_id)
