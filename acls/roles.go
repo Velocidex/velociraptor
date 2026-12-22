@@ -186,7 +186,11 @@ func GetRolePermissions(
 		// Admins get all query access
 		case "administrator":
 			result.ReadResults = true
-			result.Impersonation = true
+
+			// This is a very powerful permission, do not add it by
+			// default. Only an ORG_ADMIN may give it.
+			// result.Impersonation = true
+
 			result.LabelClients = true
 			result.CollectClient = true
 			result.CollectBasic = true
