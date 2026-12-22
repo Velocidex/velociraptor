@@ -513,11 +513,21 @@ func huntCondition(include_labels, exclude_labels []string,
 
 	if metadata != nil {
 		for _, item := range metadata.Items() {
-			condition.Metadata = append(condition.Metadata,
-				&api_proto.HuntMetadataCondition{
-					Key:   item.Key,
-					Regex: utils.ToString(item.Value),
-				})
+			// A list of regexes must all match.
+			regexes := []string{utils.ToString(item.Value)}
+			if !utils.IsNil(item.Value) {
+				list := utils.ConvertToStringSlice(item.Value)
+				if len(list) > 0 {
+					regexes = list
+				}
+			}
+			for _, regex := range regexes {
+				condition.Metadata = append(condition.Metadata,
+					&api_proto.HuntMetadataCondition{
+						Key:   item.Key,
+						Regex: regex,
+					})
+			}
 		}
 	}
 	return condition, nil

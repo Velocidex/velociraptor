@@ -21,6 +21,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -580,9 +581,10 @@ func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 		return ListCollectionsOut{}, err
 	}
 	limit := uint64(clamp(in.Limit, 20, 100))
-	// Flow IDs encode the time, so they sort by age.
+	// Flow IDs encode the time, so they sort by age. Sorting reads every
+	// collection: summary skips the parts not shown here.
 	rows, err := self.vql().Select(ctx, "flows",
-		args().Set("client_id", in.ClientID),
+		args().Set("client_id", in.ClientID).Set("summary", true),
 		Clauses{OrderBy: "session_id DESC"}, int(in.StartRow+limit+1))
 	if err != nil {
 		return ListCollectionsOut{}, err
@@ -728,6 +730,8 @@ func (self *Server) queuedNote(ctx context.Context, client_id string) string {
 	return note + ". It runs when the client next connects; check again with get_collection."
 }
 
+var errNoCollection = errors.New("no collection")
+
 func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
 	*flows_proto.ArtifactCollectorContext, error) {
 	// Without a flow_id, flows() lists every flow.
@@ -743,7 +747,7 @@ func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
 		if err != nil && !isLogged(err) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("no collection %s on client %s", flow_id, client_id)
+		return nil, fmt.Errorf("%w %s on client %s", errNoCollection, flow_id, client_id)
 	}
 	f := &flows_proto.ArtifactCollectorContext{}
 	if err := decodeProto(rows[0], f); err != nil {

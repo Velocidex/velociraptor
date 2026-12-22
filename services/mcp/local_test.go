@@ -34,6 +34,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
+	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
@@ -65,6 +66,7 @@ func (self *LocalToolsTest) SetupTest() {
 	self.ConfigObj.Services.IndexServer = true
 	self.ConfigObj.Services.Label = true
 	self.ConfigObj.Services.ClientInfo = true
+	self.ConfigObj.Defaults.IndexedClientMetadata = []string{"department"}
 	self.LoadArtifactsIntoConfig([]string{`
 name: Test.Client.Pslist
 description: Lists processes on the client.
@@ -393,6 +395,72 @@ func (self *LocalToolsTest) TestCollectionPages() {
 	out, err := s.listCollections(self.Ctx, ListCollectionsIn{ClientID: "C.1"})
 	require.NoError(t, err)
 	assert.Len(t, out.Collections, 2)
+}
+
+// Pages of a hunt's collections add up when some were deleted.
+func (self *LocalToolsTest) TestHuntFlowPages() {
+	t := self.T()
+	s := self.server("reader")
+	hunt_dispatcher.SetHuntIdForTests("H.1")
+	_, err := self.server("admin").createHunt(self.Ctx, CreateHuntIn{
+		Artifacts: []string{"Test.Client.Pslist"}, Description: "d"})
+	require.NoError(t, err)
+
+	writer, err := result_sets.NewResultSetWriter(
+		file_store.GetFileStore(self.ConfigObj),
+		paths.NewHuntPathManager("H.1").Clients(),
+		nil, utils.SyncCompleter, result_sets.TruncateMode)
+	require.NoError(t, err)
+	for i := 0; i < 5; i++ {
+		id := fmt.Sprintf("F.%d", i)
+		writer.Write(ordereddict.NewDict().Set("ClientId", "C.1").Set("FlowId", id))
+		// The first two are gone.
+		if i > 1 {
+			self.CreateFlow("C.1", id)
+		}
+	}
+	writer.Close()
+
+	seen := []any{}
+	states := []any{}
+	start := uint64(0)
+	for {
+		out, err := s.getHuntFlows(self.Ctx, HuntFlowsIn{
+			HuntID: "H.1", Rows: 2, StartRow: start})
+		require.NoError(t, err)
+		for _, row := range out.Rows {
+			seen = append(seen, row["FlowId"])
+			states = append(states, row["State"])
+		}
+		if out.NextStartRow == 0 {
+			break
+		}
+		start = out.NextStartRow
+	}
+	assert.Equal(t, []any{"F.0", "F.1", "F.2", "F.3", "F.4"}, seen)
+	assert.Equal(t, []any{"deleted", "deleted", "queued", "queued", "queued"}, states)
+}
+
+// Two conditions on one metadata key both reach the estimate.
+func (self *LocalToolsTest) TestEstimateRepeatedMetadataKey() {
+	t := self.T()
+	manager, err := services.GetClientInfoManager(self.ConfigObj)
+	require.NoError(t, err)
+	for client_id, site := range map[string]string{"C.1": "eu-prod", "C.2": "us-prod"} {
+		require.NoError(t, manager.SetMetadata(self.Ctx, client_id,
+			ordereddict.NewDict().Set("department", site), "admin"))
+	}
+	s := self.server("reader")
+	count, err := s.estimate(self.Ctx, &api_proto.HuntCondition{
+		Metadata: []*api_proto.HuntMetadataCondition{
+			{Key: "department", Regex: "prod$"}}})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(2), count)
+	count, err = s.estimate(self.Ctx, &api_proto.HuntCondition{
+		Metadata: []*api_proto.HuntMetadataCondition{
+			{Key: "department", Regex: "^eu"}, {Key: "department", Regex: "prod$"}}})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(1), count)
 }
 
 func (self *LocalToolsTest) TestVQLTools() {

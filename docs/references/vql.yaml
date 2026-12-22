@@ -5363,7 +5363,7 @@
   - name: metadata
     type: ordereddict.Dict
     description: If specified only include clients whose metadata matches each key's
-      regex
+      regex (or every regex in a list)
   - name: last_active
     type: uint64
     description: If specified only count clients seen within this many seconds

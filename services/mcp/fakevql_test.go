@@ -240,6 +240,20 @@ func (self fakeBackend) plugin(ctx context.Context, name string,
 			resp, err := self.api.GetFlowDetails(ctx, &api_proto.ApiFlowRequest{
 				ClientId: argString(a, "client_id"), FlowId: id})
 			if err != nil || resp.GetContext() == nil {
+				// A hunt's collection may be only in its flows table.
+				if _, ok := self.api.(*fakeHunts); !ok {
+					return nil, nil
+				}
+				hunt, err := self.plugin(ctx, "hunt_flows", ordereddict.NewDict(), 0)
+				if err != nil {
+					return nil, nil
+				}
+				for _, row := range hunt {
+					if f, _ := row.GetString("FlowId"); f == id {
+						flow, _ := row.Get("Flow")
+						return []*ordereddict.Dict{flow.(*ordereddict.Dict)}, nil
+					}
+				}
 				// flows() logs an unknown flow and returns no rows.
 				return nil, nil
 			}
@@ -445,9 +459,10 @@ func huntCondition(a *ordereddict.Dict) *api_proto.HuntCondition {
 	if m, ok := a.Get("metadata"); ok {
 		if d, ok := m.(*ordereddict.Dict); ok {
 			for _, k := range d.Keys() {
-				v, _ := d.GetString(k)
-				c.Metadata = append(c.Metadata, &api_proto.HuntMetadataCondition{
-					Key: k, Regex: v})
+				for _, v := range argStrings(d, k) {
+					c.Metadata = append(c.Metadata, &api_proto.HuntMetadataCondition{
+						Key: k, Regex: v})
+				}
 			}
 		}
 	}

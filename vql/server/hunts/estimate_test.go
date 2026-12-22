@@ -93,6 +93,25 @@ func (self *TestSuite) TestHuntEstimate() {
 		function.Call(self.Ctx, nobody, ordereddict.NewDict()))
 }
 
+// Each regex in a list must match, as each condition of a hunt must.
+func (self *TestSuite) TestMetadataRegexList() {
+	t := self.T()
+	metadata := func(value interface{}) []string {
+		condition, err := huntCondition(nil, nil, "", "",
+			ordereddict.NewDict().Set("site", value))
+		assert.NoError(t, err)
+		result := []string{}
+		for _, m := range condition.Metadata {
+			assert.Equal(t, "site", m.Key)
+			result = append(result, m.Regex)
+		}
+		return result
+	}
+	assert.Equal(t, []string{"^eu", "prod$"}, metadata([]interface{}{"^eu", "prod$"}))
+	assert.Equal(t, []string{"^eu"}, metadata("^eu"))
+	assert.Equal(t, 1, len(metadata(nil)))
+}
+
 // An estimate cut short is no answer, not a count that is too low.
 func (self *TestSuite) TestHuntEstimateOutOfTime() {
 	scope := self.scopeAs(acl_managers.NullACLManager{})

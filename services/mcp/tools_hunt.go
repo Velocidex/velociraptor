@@ -21,6 +21,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -293,7 +294,12 @@ func huntConditionArgs(a *ordereddict.Dict, c *api_proto.HuntCondition) *ordered
 	if len(c.GetMetadata()) > 0 {
 		metadata := ordereddict.NewDict()
 		for _, m := range c.GetMetadata() {
-			metadata.Set(m.GetKey(), m.GetRegex())
+			// A key can have several conditions, which must all match.
+			regexes := []string{m.GetRegex()}
+			if have, pres := metadata.Get(m.GetKey()); pres {
+				regexes = append(have.([]string), regexes...)
+			}
+			metadata.Set(m.GetKey(), regexes)
 		}
 		a.Set("metadata", metadata)
 	}
@@ -427,9 +433,12 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 	if rows > self.opts.MaxPageRows {
 		rows = self.opts.MaxPageRows
 	}
-	// The same columns as the GUI's hunt flows table.
+	// hunt_flows() leaves out collections it can't load, such as deleted
+	// ones, but start_row counts them. With basic_info it gives every
+	// one, so the pages add up; each is loaded below.
 	read, err := self.vql().Plugin(ctx, "hunt_flows", args().
 		Set("hunt_id", in.HuntID).
+		Set("basic_info", true).
 		Set("start_row", in.StartRow), int(rows+1))
 	if err != nil {
 		return ResultsOut{}, err
@@ -451,10 +460,15 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 	// hunt_flows() doesn't give the hostname: look each client up once.
 	hostnames := map[string]string{}
 	for _, row := range read {
-		f := &flows_proto.ArtifactCollectorContext{}
-		flow, _ := row.Get("Flow")
-		if err := decodeProto(flow, f); err != nil {
-			return ResultsOut{}, fmt.Errorf("can't read a hunt flow: %w", err)
+		client_id, _ := row.GetString("ClientId")
+		flow_id, _ := row.GetString("FlowId")
+		f, err := self.fetchFlow(ctx, client_id, flow_id)
+		deleted := errors.Is(err, errNoCollection)
+		if deleted {
+			f = &flows_proto.ArtifactCollectorContext{
+				ClientId: client_id, SessionId: flow_id}
+		} else if err != nil {
+			return ResultsOut{}, err
 		}
 		hostname, seen := hostnames[f.GetClientId()]
 		if !seen {
@@ -464,6 +478,9 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 			hostnames[f.GetClientId()] = hostname
 		}
 		state := collectionState(f)
+		if deleted {
+			state = "deleted"
+		}
 		if state == "queued" {
 			queued++
 		}

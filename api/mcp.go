@@ -108,6 +108,16 @@ func StartMCPService(
 	if err != nil {
 		return err
 	}
+	if config_obj.Frontend.TlsCertificateFilename == "" {
+		// Go skips GetCertificate for a caller that sends no hostname
+		// if there are Certificates too.
+		issued := &tls_config.Certificates[0]
+		tls_config.Certificates = nil
+		tls_config.GetCertificate = renewCertificate(issued, logger,
+			func() ([]tls.Certificate, error) {
+				return mcpCertificates(config_obj)
+			})
+	}
 	err = addClientCerts(config_obj, tls_config)
 	if err != nil {
 		return err
@@ -242,6 +252,39 @@ func mcpCertificates(config_obj *config_proto.Config) ([]tls.Certificate, error)
 		return nil, err
 	}
 	return []tls.Certificate{cert}, nil
+}
+
+// renewCertificate serves cert, and replaces it from issue once less
+// than a quarter of its life is left, so that a server that runs for
+// longer than that keeps accepting agents.
+func renewCertificate(cert *tls.Certificate, logger *logging.LogContext,
+	issue func() ([]tls.Certificate, error)) func(
+	*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	var mu sync.Mutex
+	var last_try time.Time
+
+	return func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		now := utils.GetTime().Now()
+		life := cert.Leaf.NotAfter.Sub(cert.Leaf.NotBefore)
+		if now.Before(cert.Leaf.NotAfter.Add(-life/4)) ||
+			now.Sub(last_try) < time.Minute {
+			return cert, nil
+		}
+
+		last_try = now
+		fresh, err := issue()
+		if err != nil {
+			logger.Error("MCP service: can't renew the certificate, which "+
+				"expires at %v: %v", cert.Leaf.NotAfter, err)
+			return cert, nil
+		}
+		cert = &fresh[0]
+		logger.Info("MCP service: renewed the certificate, to %v", cert.Leaf.NotAfter)
+		return cert, nil
+	}
 }
 
 // mcpCAPool is the Velociraptor CA alone: a caller's certificate must

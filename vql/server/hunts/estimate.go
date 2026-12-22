@@ -33,7 +33,7 @@ type HuntEstimateFunctionArg struct {
 	ExcludeLabels []string          `vfilter:"optional,field=exclude_labels,doc=If specified exclude these labels"`
 	OS            string            `vfilter:"optional,field=os,doc=If specified target this OS"`
 	HostnameRegex string            `vfilter:"optional,field=hostname_regex,doc=If specified only include clients with a hostname or FQDN that matches this regex"`
-	Metadata      *ordereddict.Dict `vfilter:"optional,field=metadata,doc=If specified only include clients whose metadata matches each key's regex"`
+	Metadata      *ordereddict.Dict `vfilter:"optional,field=metadata,doc=If specified only include clients whose metadata matches each key's regex (or every regex in a list)"`
 	LastActive    uint64            `vfilter:"optional,field=last_active,doc=If specified only count clients seen within this many seconds"`
 }
 
