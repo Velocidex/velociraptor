@@ -188,8 +188,10 @@ func (self *CancelFlowFunction) Call(ctx context.Context,
 		scope.Log("cancel_flow: %v", err)
 		return vfilter.Null{}
 	}
+
+	principal := vql_subsystem.GetPrincipal(scope)
 	res, err := launcher.CancelFlow(ctx, config_obj,
-		arg.ClientId, arg.FlowId, "VQL query")
+		arg.ClientId, arg.FlowId, principal)
 	if err != nil {
 		scope.Log("cancel_flow: %v", err.Error())
 		return vfilter.Null{}

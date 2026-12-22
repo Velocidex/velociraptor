@@ -19,17 +19,23 @@ Queries:
 - SELECT Name, OrgId FROM orgs() ORDER BY OrgId
 
 # Add some users to the orgs
-- SELECT user_create(user="ReaderUser",
-    roles="reader", password="X",
-    orgs=["root", "ORGID"]),
-  user_create(user="OrgUser",
-    roles="administrator", password="X",
-    orgs=["ORGID", "BackupOrg"]),
-  user_create(user="OrgAdmin",
-    roles="administrator", password="X",
-    orgs=["ORGID", "BackupOrg", "root"]),
-  user_create(user="BasicUser",
-    roles="reader", password="X")
+- SELECT user_create(user="ReaderUser", password="X", roles=[]),
+  user_create(user="OrgUser", password="X", roles=[]),
+  user_create(user="OrgAdmin",password="X", roles=[]),
+  user_create(user="BasicUser", password="X", roles=[])
+  FROM scope()
+
+- SELECT
+  user_grant(user="ReaderUser",
+     roles="reader", orgs=["ORGID", "root"]),
+  user_grant(user="BasicUser",
+     roles="reader", orgs=["root"]),
+  user_grant(user="OrgUser",
+     roles="administrator", orgs=["ORGID", "BackupOrg"],
+     policy=dict(impersonation=TRUE)),
+  user_grant(user="OrgAdmin",
+     roles="administrator", orgs=["ORGID", "BackupOrg", "root"],
+     policy=dict(impersonation=TRUE))
   FROM scope()
 
 - SELECT *, name+org_id AS Key FROM gui_users(all_orgs=TRUE) ORDER BY Key
@@ -264,3 +270,31 @@ Queries:
         SELECT whoami(), org().id FROM scope()
     }, runas="OrgUser", org_id="root")
   }, runas="OrgUser", org_id="ORGID")
+
+# Check that a regular org's admin can not give the impersonation permission.
+-  LET _ <= user_grant(user="OrgUser",
+     roles="administrator", orgs=["ORGID"])
+
+# The org's admin tries to give themselves the impersonation permission but it won't work!
+- SELECT * FROM query(query={
+     SELECT user_grant(user="OrgUser",
+        roles="administrator", orgs=["ORGID"],
+        policy=dict(impersonation=TRUE))
+     FROM scope()
+  }, runas="OrgUser", org_id="ORGID")
+
+# Should have failed with permission denies.
+- SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied.+" AND NOT Log =~ "SELECT"
+
+# Only an org admin (an admin on the root org) can set impersonation
+- SELECT * FROM query(query={
+     SELECT user_grant(user="OrgUser",
+        roles="administrator", orgs=["ORGID"],
+        policy=dict(impersonation=TRUE))
+     FROM scope()
+  }, runas="OrgAdmin", org_id="ORGID")
+
+# Check that it worked
+- SELECT effective_policy.impersonation,
+    name+org_id AS Key FROM gui_users(all_orgs=TRUE)
+  WHERE Key = "OrgUserORGID"
