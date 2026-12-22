@@ -21,6 +21,7 @@ package mcp
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -33,8 +34,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
+	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
+	"www.velocidex.com/golang/velociraptor/paths"
 	"www.velocidex.com/golang/velociraptor/paths/artifact_modes"
 	"www.velocidex.com/golang/velociraptor/paths/artifacts"
 	artifact_paths "www.velocidex.com/golang/velociraptor/paths/artifacts"
@@ -355,6 +358,41 @@ func (self *LocalToolsTest) TestCollectionPages() {
 	assert.Equal(t, uint64(0), next)
 	ids, _ = page(9)
 	assert.Empty(t, ids)
+
+	// A start_row past int64 must not reach a slice index.
+	for _, start := range []uint64{maxRowScan + 1, 1 << 63, math.MaxUint64} {
+		_, err := s.listCollections(self.Ctx, ListCollectionsIn{
+			ClientID: "C.1", StartRow: start})
+		assert.ErrorContains(t, err, "start_row")
+		_, err = s.getHuntResults(self.Ctx, HuntResultsIn{
+			HuntID: "H.1", Artifact: "A", StartRow: start})
+		assert.ErrorContains(t, err, "start_row")
+		_, err = s.findClients(self.Ctx, FindClientsIn{StartRow: start})
+		assert.Error(t, err)
+		assert.NotPanics(t, func() {
+			_, _ = s.getResults(self.Ctx, ResultsIn{
+				ClientID: "C.1", FlowID: "F.1", Artifact: "A", StartRow: start})
+			_, _ = s.getHuntFlows(self.Ctx, HuntFlowsIn{HuntID: "H.1", StartRow: start})
+		})
+	}
+
+	// A collection with no stored rows says so.
+	res, err := s.getResults(self.Ctx, ResultsIn{
+		ClientID: "C.1", FlowID: "F.1", Artifact: "A"})
+	require.NoError(t, err)
+	assert.Contains(t, res.Note, "No rows")
+
+	_, err = s.getCollection(self.Ctx, CollectionIn{ClientID: "C.1"})
+	assert.ErrorContains(t, err, "flow_id")
+
+	// A deleted flow still in the index doesn't repeat the others.
+	db, err := datastore.GetDB(self.ConfigObj)
+	require.NoError(t, err)
+	require.NoError(t, db.DeleteSubject(self.ConfigObj,
+		paths.NewFlowPathManager("C.1", "F.1").Path()))
+	out, err := s.listCollections(self.Ctx, ListCollectionsIn{ClientID: "C.1"})
+	require.NoError(t, err)
+	assert.Len(t, out.Collections, 2)
 }
 
 func (self *LocalToolsTest) TestVQLTools() {

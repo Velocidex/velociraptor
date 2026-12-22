@@ -347,6 +347,9 @@ func (self *Server) estimate(ctx context.Context, c *api_proto.HuntCondition) (
 	if err != nil {
 		return 0, err
 	}
+	if result == nil {
+		return 0, fmt.Errorf("hunt_estimate gave no answer; it may have run out of time")
+	}
 	var count uint64
 	if err := decodeJSON(result, &count); err != nil {
 		return 0, fmt.Errorf("hunt_estimate: %w", err)
@@ -501,6 +504,9 @@ func (self *Server) getHuntFlows(ctx context.Context, in HuntFlowsIn) (
 
 func (self *Server) getHuntResults(ctx context.Context, in HuntResultsIn) (
 	ResultsOut, error) {
+	if err := checkStartRow(in.StartRow); err != nil {
+		return ResultsOut{}, err
+	}
 	h, err := self.fetchHunt(ctx, in.HuntID)
 	if err != nil {
 		return ResultsOut{}, err

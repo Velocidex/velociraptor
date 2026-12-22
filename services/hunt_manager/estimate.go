@@ -97,5 +97,9 @@ func EstimateHuntClients(
 		}
 	}
 
+	// The searches end early when the time runs out.
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
 	return uint64(len(seen)), nil
 }

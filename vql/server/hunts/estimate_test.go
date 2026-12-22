@@ -1,6 +1,7 @@
 package hunts
 
 import (
+	"context"
 	"github.com/Velocidex/ordereddict"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
@@ -90,6 +91,17 @@ func (self *TestSuite) TestHuntEstimate() {
 	defer nobody.Close()
 	assert.Equal(t, vfilter.Null{},
 		function.Call(self.Ctx, nobody, ordereddict.NewDict()))
+}
+
+// An estimate cut short is no answer, not a count that is too low.
+func (self *TestSuite) TestHuntEstimateOutOfTime() {
+	scope := self.scopeAs(acl_managers.NullACLManager{})
+	defer scope.Close()
+
+	ctx, cancel := context.WithCancel(self.Ctx)
+	cancel()
+	assert.Equal(self.T(), vfilter.Null{},
+		(&HuntEstimateFunction{}).Call(ctx, scope, ordereddict.NewDict()))
 }
 
 func (self *TestSuite) scopeAs(acl_manager vql_subsystem.ACLManager) vfilter.Scope {

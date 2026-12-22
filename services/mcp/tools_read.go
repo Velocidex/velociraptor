@@ -307,7 +307,7 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 		query = "all"
 	}
 	limit := uint64(clamp(in.Limit, 20, 100))
-	if in.StartRow+limit > maxClientScan {
+	if in.StartRow > maxClientScan-limit {
 		return FindClientsOut{}, fmt.Errorf(
 			"find_clients pages through the first %d clients only; narrow the search, "+
 				"for example with label:<name> or host:<name>", maxClientScan)
@@ -350,6 +350,18 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 // find_clients reads every client up to the end of the page it
 // returns, so it stops this deep.
 const maxClientScan = 10000
+
+// maxRowScan is as deep as start_row goes in the tools that read every
+// row before the page and hold them in memory.
+const maxRowScan = 100000
+
+func checkStartRow(start_row uint64) error {
+	if start_row > maxRowScan {
+		return fmt.Errorf("start_row can't be more than %d here; "+
+			"see the rest in the GUI", maxRowScan)
+	}
+	return nil
+}
 
 // nextPage is the paging every list follows: next_start_row while
 // rows are left (more follow the page, or the reply showed fewer than
@@ -564,6 +576,9 @@ func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
 
 func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	ListCollectionsOut, error) {
+	if err := checkStartRow(in.StartRow); err != nil {
+		return ListCollectionsOut{}, err
+	}
 	limit := uint64(clamp(in.Limit, 20, 100))
 	// Flow IDs encode the time, so they sort by age.
 	rows, err := self.vql().Select(ctx, "flows",
@@ -715,6 +730,10 @@ func (self *Server) queuedNote(ctx context.Context, client_id string) string {
 
 func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
 	*flows_proto.ArtifactCollectorContext, error) {
+	// Without a flow_id, flows() lists every flow.
+	if client_id == "" || flow_id == "" {
+		return nil, fmt.Errorf("client_id and flow_id are required")
+	}
 	rows, err := self.vql().Plugin(ctx, "flows", args().
 		Set("client_id", client_id).
 		Set("flow_id", flow_id), 1)
@@ -788,7 +807,9 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 		Set("flow_id", in.FlowID).
 		Set("artifact", in.Artifact).
 		Set("start_row", in.StartRow), int(rows+1))
-	if err != nil {
+	// A collection with no stored rows has no result set, which
+	// flow_results() logs: explainNoRows says why below.
+	if err != nil && !(isLogged(err) && in.StartRow == 0) {
 		return ResultsOut{}, err
 	}
 	read, more := pageOf(read, int(rows))

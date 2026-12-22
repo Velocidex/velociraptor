@@ -111,7 +111,7 @@ func (self FlowsPlugin) Call(
 				return
 			}
 
-			if len(result.Items) == 0 {
+			if len(result.Items) == 0 && int64(result.Total) <= offset {
 				return
 			}
 
@@ -123,7 +123,9 @@ func (self FlowsPlugin) Call(
 				}
 			}
 
-			offset += int64(len(result.Items))
+			// GetFlows leaves out flows it can't load, so move on by
+			// the index rows read, not the flows sent.
+			offset += length
 		}
 	}()
 

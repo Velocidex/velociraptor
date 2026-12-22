@@ -204,6 +204,16 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 
 		// Handle redirected orgs
 		if org_config_obj.OrgRedirected {
+			// The other server sees a hunt in its own org, so it
+			// can't tell that a paused one needs START_HUNT here.
+			if org_id != utils.NormalizedOrgId(config_obj.OrgId) {
+				err := vql_subsystem.CheckAccess(scope, acls.START_HUNT)
+				if err != nil {
+					scope.Log("hunt: %v", err)
+					continue
+				}
+			}
+
 			args.Delete("org_id")
 			res := orgs.RedirectFunctionToOrg(
 				ctx, org_config_obj, scope,
