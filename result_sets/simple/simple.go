@@ -31,7 +31,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -43,7 +42,6 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
-	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
 	vjson "www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/result_sets"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -67,9 +65,7 @@ type ResultSetWriterImpl struct {
 	file_store_factory api.FileStore
 	log_path           api.FSPathSpec
 
-	sync          bool
-	closed        bool
-	atomic_commit func() error
+	sync bool
 }
 
 func (self *ResultSetWriterImpl) TotalRows() int64 {
@@ -269,94 +265,28 @@ func (self *ResultSetWriterImpl) _Flush() {
 
 func (self *ResultSetWriterImpl) Close() {
 	self.Flush()
-
-	self.mu.Lock()
-	if self.closed {
-		self.mu.Unlock()
-		return
-	}
-	self.closed = true
-	sync := self.sync
-	atomic_commit := self.atomic_commit
-	self.mu.Unlock()
-
 	self.fd.Close()
 	self.index_fd.Close()
 
-	if sync {
+	if self.sync {
 		self.fd.Flush()
 		self.index_fd.Flush()
-	}
-
-	if atomic_commit != nil {
-		_ = atomic_commit()
 	}
 }
 
 type ResultSetFactory struct{}
 
-func tempPathForAtomicWrite(log_path api.FSPathSpec) api.FSPathSpec {
-	components := utils.CopySlice(log_path.Components())
-	if len(components) == 0 {
-		components = []string{fmt.Sprintf(".tmp.%d", utils.GetId())}
-	} else {
-		last := len(components) - 1
-		components[last] = fmt.Sprintf(".%s.tmp.%d", components[last], utils.GetId())
-	}
-
-	var tmp api.FSPathSpec
-	if log_path.IsSafe() {
-		tmp = path_specs.NewSafeFilestorePath(components...)
-	} else {
-		tmp = path_specs.NewUnsafeFilestorePath(components...)
-	}
-	return tmp.SetType(log_path.Type())
-}
-
-func commitAtomicResultSet(
-	file_store_factory api.FileStore,
-	tmp_path, dest_path api.FSPathSpec) error {
-
-	err := file_store_factory.Move(tmp_path, dest_path)
-	if err != nil {
-		return err
-	}
-
-	err = file_store_factory.Move(
-		tmp_path.SetType(api.PATH_TYPE_FILESTORE_JSON_INDEX),
-		dest_path.SetType(api.PATH_TYPE_FILESTORE_JSON_INDEX))
-	if err != nil {
-		return err
-	}
-
-	tmp_chunk := tmp_path.SetType(api.PATH_TYPE_FILESTORE_CHUNK_INDEX)
-	dest_chunk := dest_path.SetType(api.PATH_TYPE_FILESTORE_CHUNK_INDEX)
-	if _, stat_err := file_store_factory.StatFile(tmp_chunk); stat_err == nil {
-		err = file_store_factory.Move(tmp_chunk, dest_chunk)
-		if err != nil {
-			return err
-		}
-	} else {
-		_ = file_store_factory.Delete(dest_chunk)
-	}
-
-	return nil
-}
-
-func (self ResultSetFactory) newResultSetWriter(
+func (self ResultSetFactory) NewResultSetWriter(
 	file_store_factory api.FileStore,
 	log_path api.FSPathSpec,
-	write_path api.FSPathSpec,
 	opts *json.EncOpts,
 	completion func(),
-	truncate bool,
-	atomic_commit func() error) (result_sets.ResultSetWriter, error) {
+	truncate result_sets.WriteMode) (result_sets.ResultSetWriter, error) {
 
 	result := &ResultSetWriterImpl{
 		opts:               opts,
 		file_store_factory: file_store_factory,
 		log_path:           log_path,
-		atomic_commit:      atomic_commit,
 	}
 
 	// If no path is provided, we are just a log sink
@@ -369,13 +299,13 @@ func (self ResultSetFactory) newResultSetWriter(
 	defer closer()
 
 	fd, err := file_store_factory.WriteFileWithCompletion(
-		write_path, completer.GetCompletionFunc())
+		log_path, completer.GetCompletionFunc())
 	if err != nil {
 		return nil, err
 	}
 
 	idx_fd, err := file_store_factory.WriteFileWithCompletion(
-		write_path.SetType(api.PATH_TYPE_FILESTORE_JSON_INDEX),
+		log_path.SetType(api.PATH_TYPE_FILESTORE_JSON_INDEX),
 		completer.GetCompletionFunc())
 	if err != nil {
 		fd.Close()
@@ -403,63 +333,6 @@ func (self ResultSetFactory) newResultSetWriter(
 	result.index_fd = idx_fd
 
 	return result, nil
-}
-
-func (self ResultSetFactory) NewResultSetWriter(
-	file_store_factory api.FileStore,
-	log_path api.FSPathSpec,
-	opts *json.EncOpts,
-	completion func(),
-	truncate result_sets.WriteMode) (result_sets.ResultSetWriter, error) {
-
-	return self.newResultSetWriter(
-		file_store_factory, log_path, log_path,
-		opts, completion, bool(truncate), nil)
-}
-
-// NewAtomicResultSetWriter writes a replacement result set to temporary staging
-// files in the same directory and atomically moves them onto log_path only
-// after all staged data and indexes have been written and flushed.
-func (self ResultSetFactory) NewAtomicResultSetWriter(
-	file_store_factory api.FileStore,
-	log_path api.FSPathSpec,
-	opts *json.EncOpts,
-	completion func()) (result_sets.ResultSetWriter, error) {
-
-	if utils.IsNil(log_path) {
-		return &NullResultSetWriter{}, nil
-	}
-
-	tmp_path := tempPathForAtomicWrite(log_path)
-	commit := func() error {
-		return commitAtomicResultSet(file_store_factory, tmp_path, log_path)
-	}
-
-	var sync_commit func() error
-	writer_completion := completion
-	if utils.CompareFuncs(completion, utils.SyncCompleter) {
-		sync_commit = commit
-	} else {
-		writer_completion = func() {
-			_ = commit()
-			if completion != nil && !utils.CompareFuncs(completion, utils.BackgroundWriter) {
-				completion()
-			}
-		}
-	}
-
-	// Truncate the staging files so even an empty (0-row) write guarantees the
-	// backing files exist on async stores before the atomic move runs.
-	writer, err := self.newResultSetWriter(
-		file_store_factory, log_path, tmp_path,
-		opts, writer_completion, true, sync_commit)
-	if err != nil {
-		_ = file_store_factory.Delete(tmp_path)
-		_ = file_store_factory.Delete(tmp_path.SetType(api.PATH_TYPE_FILESTORE_JSON_INDEX))
-		return nil, err
-	}
-
-	return writer, nil
 }
 
 // A ResultSetReader can produce rows from a result set.

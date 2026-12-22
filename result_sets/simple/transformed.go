@@ -79,7 +79,7 @@ func (self ResultSetFactory) getFilteredReader(
 	}
 
 	// Create the new writer
-	writer, err := self.NewAtomicResultSetWriter(
+	writer, err := result_sets.NewAtomicResultSetWriter(
 		file_store_factory, transformed_path, nil, utils.SyncCompleter)
 	if err != nil {
 		return nil, err
@@ -188,7 +188,7 @@ func (self ResultSetFactory) getSortedReader(
 	}
 
 	// Create the new writer
-	writer, err := self.NewAtomicResultSetWriter(
+	writer, err := result_sets.NewAtomicResultSetWriter(
 		file_store_factory, transformed_path, nil, utils.SyncCompleter)
 	if err != nil {
 		return nil, err
@@ -337,7 +337,7 @@ func NewStacker(
 	output_chan := make(chan vfilter.Row)
 
 	// Create the new writer
-	writer, err := rs_factory.NewAtomicResultSetWriter(
+	writer, err := result_sets.NewAtomicResultSetWriter(
 		file_store_factory, stack_path,
 		nil, utils.SyncCompleter)
 	if err != nil {

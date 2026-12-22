@@ -82,14 +82,6 @@ type Factory interface {
 		completion func(),
 		truncate WriteMode) (ResultSetWriter, error)
 
-	// NewAtomicResultSetWriter writes a full replacement result set to temporary
-	// staging files and moves them into place only after closing/flushing.
-	NewAtomicResultSetWriter(
-		file_store_factory api.FileStore,
-		log_path api.FSPathSpec,
-		opts *json.EncOpts,
-		completion func()) (ResultSetWriter, error)
-
 	NewResultSetReader(
 		file_store_factory api.FileStore,
 		log_path api.FSPathSpec,
@@ -125,23 +117,6 @@ func NewResultSetWriter(
 	return factory.NewResultSetWriter(file_store_factory,
 		log_path, opts, completion, truncate)
 
-}
-
-func NewAtomicResultSetWriter(
-	file_store_factory api.FileStore,
-	log_path api.FSPathSpec,
-	opts *json.EncOpts,
-	completion func()) (ResultSetWriter, error) {
-	l_mu.Lock()
-	factory := rs_factory
-	l_mu.Unlock()
-
-	if factory == nil {
-		panic(errors.New("ResultSetFactory not initialized"))
-	}
-
-	return factory.NewAtomicResultSetWriter(file_store_factory,
-		log_path, opts, completion)
 }
 
 func DeleteResultSet(
