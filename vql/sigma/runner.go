@@ -51,17 +51,26 @@ func (self *SigmaExecutionContext) balance() {
 	}
 }
 
-// Start the evaluation loop - start the query and consume events from it.
+// Start the evaluation loop for a single log source - start the query
+// and consume events from it.
 func (self *SigmaExecutionContext) Start(
-	ctx context.Context, scope vfilter.Scope, output_chan chan vfilter.Row,
-	pool *workerPool, wg *sync.WaitGroup) {
+	ctx context.Context, scope vfilter.Scope,
+	output_chan chan vfilter.Row,
+	sigma_ctx *SigmaContext,
+	wg *sync.WaitGroup) {
 
 	defer wg.Done()
 
+	// Each log source is evaluated in its own scope context to ensure
+	// it can not pollute the upper scope.
 	subscope := scope.Copy()
-	self.balance()
-
 	defer subscope.Close()
+
+	// A worker pool per log source.
+	pool := NewWorkerPool(ctx, sigma_ctx, output_chan)
+	defer pool.Close()
+
+	self.balance()
 
 	start := utils.GetTime().Now()
 
@@ -74,25 +83,26 @@ func (self *SigmaExecutionContext) Start(
 	}()
 
 	query_log := actions.QueryLog.AddQuery(
-		vfilter.FormatToString(subscope, self.query))
+		vfilter.FormatToString(scope, self.query))
 	defer query_log.Close()
 
-	for row := range self.query.Eval(ctx, subscope) {
+	for row := range self.query.Eval(ctx, scope) {
 		atomic.AddUint64(&self.event_count, 1)
 
-		row_dict := toDict(subscope, row)
+		row_dict := toDict(scope, row)
 
 		// Evaluate the row with all relevant
 		// rules. Correlations are evaluated inline because
 		// they need to be ordered.
 		if len(self.correlations) > 0 {
-			pool.RunInline(self, ctx, subscope,
+			pool.RunInline(self, ctx, scope,
 				evaluator.NewEvent(row_dict), self.correlations)
 		}
 
-		// Evaluate the rest of the rules in parallel.
+		// Evaluate the rest of the rules in parallel. This will keep
+		// running until pool.Close() above.
 		if len(self.non_correlations) > 0 {
-			pool.Run(self, ctx, subscope,
+			pool.Run(self, ctx, scope,
 				evaluator.NewEvent(row_dict),
 				self.non_correlations)
 		}
@@ -134,8 +144,6 @@ type SigmaContext struct {
 	hit_count   int
 	id          uint64
 
-	pool *workerPool
-
 	output_chan chan types.Row
 	wg          sync.WaitGroup
 
@@ -162,7 +170,7 @@ func (self *SigmaContext) Rows(
 	// Start all the log sources now.
 	for _, runner := range self.runners {
 		self.wg.Add(1)
-		go runner.Start(ctx, scope, self.output_chan, self.pool, &self.wg)
+		go runner.Start(ctx, scope, self.output_chan, self, &self.wg)
 	}
 
 	go func() {
@@ -183,7 +191,6 @@ func (self *SigmaContext) ProfileWriter(ctx context.Context,
 }
 
 func (self *SigmaContext) Close() {
-	self.pool.Close()
 	Tracker.Unregister(self)
 }
 
@@ -305,8 +312,6 @@ func NewSigmaContext(
 			}
 		}
 	}
-
-	self.pool = NewWorkerPool(ctx, &self.wg, self, output_chan)
 
 	Tracker.Register(self)
 
