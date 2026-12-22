@@ -53,7 +53,7 @@ func authenticateUserHandle(
 			// These are not real users ever.
 			if utils.IsGatewayUser(config_obj, username) ||
 				utils.IsSuperuser(config_obj, username) {
-				reject_cb(w, r, err, claims.Username)
+				reject_cb(w, r, utils.PermissionDenied, claims.Username)
 				return
 			}
 

@@ -77,6 +77,7 @@ func (self RepackFunction) Call(ctx context.Context,
 	args *ordereddict.Dict) vfilter.Any {
 
 	defer vql_subsystem.RegisterMonitor(ctx, "repack", args)()
+	defer utils.RecoverVQL(scope)
 
 	arg := &RepackFunctionArgs{}
 	err := vql_subsystem.CheckAccess(scope, acls.COLLECT_SERVER)

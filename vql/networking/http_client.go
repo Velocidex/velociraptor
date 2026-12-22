@@ -528,11 +528,13 @@ func (self *_HttpPlugin) Call(
 			if err != nil {
 				// Try for the next url in the sequence
 				if !last_chance {
-					scope.Log("Failed %v: %v - trying next Url", url_str, err)
+					scope.Log("Failed %v: %v - trying next Url",
+						url_str, error_reporter(err))
 					continue
 				}
 
-				scope.Log("http_client: Error %v while fetching %v", err, url_str)
+				scope.Log("http_client: Error %v while fetching %v",
+					error_reporter(err), url_str)
 
 				select {
 				case <-ctx.Done():

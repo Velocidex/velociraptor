@@ -140,6 +140,10 @@ type workerPool struct {
 	debug bool
 }
 
+func (self *workerPool) Close() {
+	self.wg.Wait()
+}
+
 func (self *workerPool) RunInline(
 	log_ctx *SigmaExecutionContext,
 	ctx context.Context,
@@ -194,7 +198,6 @@ func (self *workerPool) Run(
 
 func NewWorkerPool(
 	ctx context.Context,
-	wg *sync.WaitGroup,
 	sigma_context *SigmaContext,
 	output_chan chan types.Row) *workerPool {
 
@@ -221,7 +224,7 @@ func NewWorkerPool(
 		sigma_context: sigma_context,
 		debug:         sigma_context.debug,
 		output_chan:   output_chan,
-		wg:            wg,
+		wg:            &sync.WaitGroup{},
 		in_chan:       in_chan,
 	}
 }
