@@ -183,6 +183,7 @@ func (self *SigmaContext) ProfileWriter(ctx context.Context,
 }
 
 func (self *SigmaContext) Close() {
+	self.pool.Close()
 	Tracker.Unregister(self)
 }
 

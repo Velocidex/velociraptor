@@ -140,6 +140,10 @@ type workerPool struct {
 	debug bool
 }
 
+func (self *workerPool) Close() {
+	self.wg.Wait()
+}
+
 func (self *workerPool) RunInline(
 	log_ctx *SigmaExecutionContext,
 	ctx context.Context,
