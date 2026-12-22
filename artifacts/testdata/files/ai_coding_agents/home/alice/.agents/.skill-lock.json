@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "skills": {
+    "web-best-practices": {
+      "source": "example-user/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://git.example.test/example-user/skills.git",
+      "skillPath": "skills/web-best-practices/SKILL.md",
+      "skillFolderHash": "0000000000000000000000000000000000000000",
+      "installedAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    }
+  }
+}

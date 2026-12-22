@@ -1,0 +1,13 @@
+model = "example"
+
+[projects."/srv/codex-app"]
+trust_level = "trusted"
+
+[projects."C:\\src\\codex app"]
+trust_level = "trusted"
+
+[projects.'\\?\C:\src\codex app']
+trust_level = "trusted"
+
+[projects.'\\server.example.test\share\app']
+trust_level = "trusted"
