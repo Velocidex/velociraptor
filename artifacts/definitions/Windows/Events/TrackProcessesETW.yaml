@@ -134,7 +134,8 @@ precondition: |
 sources:
 - query: |
     LET Tracker <= process_tracker(
-      max_size=MaxSize, sync_query=SyncQuery, update_query=UpdateQuery, sync_period=60000)
+      max_size=MaxSize, sync_query=SyncQuery, update_query=UpdateQuery,
+      sync_period=1000 * PollPeriod)
 
     SELECT * FROM process_tracker_updates()
       WHERE update_type = "stats" OR AlsoForwardUpdates
