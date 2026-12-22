@@ -63,11 +63,6 @@ func (self *SigmaExecutionContext) Start(
 
 	defer subscope.Close()
 
-	// The pool's workers use our subscope, so wait for our jobs to
-	// finish before closing it.
-	jobs := &sync.WaitGroup{}
-	defer jobs.Wait()
-
 	start := utils.GetTime().Now()
 
 	self.active = true
@@ -91,13 +86,13 @@ func (self *SigmaExecutionContext) Start(
 		// rules. Correlations are evaluated inline because
 		// they need to be ordered.
 		if len(self.correlations) > 0 {
-			pool.RunInline(self, ctx, jobs, subscope,
+			pool.RunInline(self, ctx, subscope,
 				evaluator.NewEvent(row_dict), self.correlations)
 		}
 
 		// Evaluate the rest of the rules in parallel.
 		if len(self.non_correlations) > 0 {
-			pool.Run(self, ctx, jobs, subscope,
+			pool.Run(self, ctx, subscope,
 				evaluator.NewEvent(row_dict),
 				self.non_correlations)
 		}
@@ -310,7 +305,7 @@ func NewSigmaContext(
 		}
 	}
 
-	self.pool = NewWorkerPool(ctx, self, output_chan)
+	self.pool = NewWorkerPool(ctx, &self.wg, self, output_chan)
 
 	Tracker.Register(self)
 
