@@ -2,9 +2,9 @@ package sigma
 
 import (
 	"context"
-	"sync"
 
 	"github.com/Velocidex/ordereddict"
+	"github.com/alitto/pond/v2"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/functions"
 	"www.velocidex.com/golang/velociraptor/vql/sigma/evaluator"
@@ -25,14 +25,11 @@ type workerJob struct {
 	rules       []*evaluator.VQLRuleEvaluator
 	scope       vfilter.Scope
 	ctx         context.Context
-	wg          *sync.WaitGroup
 	debug       bool
 }
 
 // Run a single pass over the ruleset.
 func (self *workerJob) Run() {
-	defer self.wg.Done()
-
 	start := utils.GetTime().Now().UnixNano()
 	defer func() {
 		self.log_ctx.ChargeTime(utils.GetTime().Now().UnixNano() - start)
@@ -133,11 +130,12 @@ func (self *workerJob) emit(
 type workerPool struct {
 	sigma_context *SigmaContext
 	output_chan   chan types.Row
+	group         pond.TaskGroup
+	debug         bool
+}
 
-	in_chan chan *workerJob
-
-	wg    *sync.WaitGroup
-	debug bool
+func (self *workerPool) Close() {
+	self.group.Wait()
 }
 
 func (self *workerPool) RunInline(
@@ -155,11 +153,9 @@ func (self *workerPool) RunInline(
 		rules:         rules,
 		scope:         scope,
 		ctx:           ctx,
-		wg:            self.wg,
 		debug:         self.debug,
 	}
 
-	self.wg.Add(1)
 	job.Run()
 }
 
@@ -178,50 +174,22 @@ func (self *workerPool) Run(
 		rules:         rules,
 		scope:         scope,
 		ctx:           ctx,
-		wg:            self.wg,
 		debug:         self.debug,
 	}
 
-	// Will be cleared when the job is done.
-	self.wg.Add(1)
-	select {
-	case <-ctx.Done():
-		return
-
-	case self.in_chan <- job:
-	}
+	self.group.Submit(job.Run)
 }
 
 func NewWorkerPool(
 	ctx context.Context,
-	wg *sync.WaitGroup,
 	sigma_context *SigmaContext,
+	parent_pool pond.Pool,
 	output_chan chan types.Row) *workerPool {
-
-	in_chan := make(chan *workerJob)
-
-	for i := 0; i < WORKER_COUNT; i++ {
-		go func() {
-			for {
-				select {
-				case <-ctx.Done():
-					return
-
-				case job, ok := <-in_chan:
-					if !ok {
-						return
-					}
-					job.Run()
-				}
-			}
-		}()
-	}
 
 	return &workerPool{
 		sigma_context: sigma_context,
 		debug:         sigma_context.debug,
 		output_chan:   output_chan,
-		wg:            wg,
-		in_chan:       in_chan,
+		group:         parent_pool.NewGroup(),
 	}
 }

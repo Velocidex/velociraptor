@@ -67,7 +67,7 @@ func (self *TestSuite) TestSQLite() {
 	builder := services.ScopeBuilder{
 		Config:     self.ConfigObj,
 		ACLManager: acl_managers.NullACLManager{},
-		Logger:     utils.WriteLogger{Writer: log_buffer, Prefix: "vql: "},
+		Logger:     utils.NewWriteLoggerWithPrefix(log_buffer, "vql: "),
 		Env:        ordereddict.NewDict(),
 	}
 

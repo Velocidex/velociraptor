@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 
+	"google.golang.org/protobuf/proto"
 	"www.velocidex.com/golang/velociraptor/acls"
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 // Adds the user to the org.
@@ -26,6 +28,10 @@ func (self *UserManager) AddUserToOrg(
 	principal, username string,
 	orgs []string, policy *acl_proto.ApiClientACL) error {
 
+	if len(orgs) == 0 {
+		return utils.Wrap(utils.InvalidArgError, "AddUserToOrg: An org must be specidied")
+	}
+
 	err := ValidateUsername(self.config_obj, username)
 	if err != nil {
 		return err
@@ -41,8 +47,21 @@ func (self *UserManager) AddUserToOrg(
 		return err
 	}
 
+	// Org admin is checked against the root org.
 	ok, err := services.CheckAccess(root_config_obj, principal, acls.ORG_ADMIN)
 	if err != nil || !ok {
+		effective_policy := proto.Clone(policy).(*acl_proto.ApiClientACL)
+		err = acls.GetRolePermissions(self.config_obj, effective_policy.Roles, effective_policy)
+		if err != nil {
+			return err
+		}
+
+		// Only org admins may grant impersonation
+		if effective_policy.Impersonation {
+			return fmt.Errorf("%w: User %v can not set impersonation - need ORG_ADMIN",
+				utils.PermissionDenied, principal)
+		}
+
 		// Check that all the orgs have ServerAdmin
 		for _, org := range orgs {
 			org_config_obj, err := org_manager.GetOrgConfig(org)

@@ -5,7 +5,6 @@ import (
 	"os"
 
 	"github.com/Velocidex/ordereddict"
-	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
@@ -20,7 +19,7 @@ func (self *SigmaTestSuite) TestLogSourceIterator() {
 	ctx := context.Background()
 
 	scope := vql_subsystem.MakeScope()
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	defer scope.Close()
 
 	queries := []string{
@@ -47,5 +46,5 @@ row={
 		results.Set(query, rows)
 	}
 
-	json.Dump(results)
+	//json.Dump(results)
 }

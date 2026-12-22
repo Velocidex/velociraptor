@@ -43,13 +43,23 @@ Output: [
 ]
 
 # Add some users to the orgs
-Query: SELECT user_create(user="ReaderUser", roles="reader", password="X", orgs=["root", "ORGID"]), user_create(user="OrgUser", roles="administrator", password="X", orgs=["ORGID", "BackupOrg"]), user_create(user="OrgAdmin", roles="administrator", password="X", orgs=["ORGID", "BackupOrg", "root"]), user_create(user="BasicUser", roles="reader", password="X") FROM scope()
+Query: SELECT user_create(user="ReaderUser", password="X", roles=[]), user_create(user="OrgUser", password="X", roles=[]), user_create(user="OrgAdmin",password="X", roles=[]), user_create(user="BasicUser", password="X", roles=[]) FROM scope()
 Output: [
  {
-  "user_create(user=\"ReaderUser\", roles=\"reader\", password=\"X\", orgs=[\"root\", \"ORGID\"])": "ReaderUser",
-  "user_create(user=\"OrgUser\", roles=\"administrator\", password=\"X\", orgs=[\"ORGID\", \"BackupOrg\"])": "OrgUser",
-  "user_create(user=\"OrgAdmin\", roles=\"administrator\", password=\"X\", orgs=[\"ORGID\", \"BackupOrg\", \"root\"])": "OrgAdmin",
-  "user_create(user=\"BasicUser\", roles=\"reader\", password=\"X\")": "BasicUser"
+  "user_create(user=\"ReaderUser\", password=\"X\", roles=[])": "ReaderUser",
+  "user_create(user=\"OrgUser\", password=\"X\", roles=[])": "OrgUser",
+  "user_create(user=\"OrgAdmin\", password=\"X\", roles=[])": "OrgAdmin",
+  "user_create(user=\"BasicUser\", password=\"X\", roles=[])": "BasicUser"
+ }
+]
+
+Query: SELECT user_grant(user="ReaderUser", roles="reader", orgs=["ORGID", "root"]), user_grant(user="BasicUser", roles="reader", orgs=["root"]), user_grant(user="OrgUser", roles="administrator", orgs=["ORGID", "BackupOrg"], policy=dict(impersonation=TRUE)), user_grant(user="OrgAdmin", roles="administrator", orgs=["ORGID", "BackupOrg", "root"], policy=dict(impersonation=TRUE)) FROM scope()
+Output: [
+ {
+  "user_grant(user=\"ReaderUser\", roles=\"reader\", orgs=[\"ORGID\", \"root\"])": "ReaderUser",
+  "user_grant(user=\"BasicUser\", roles=\"reader\", orgs=[\"root\"])": "BasicUser",
+  "user_grant(user=\"OrgUser\", roles=\"administrator\", orgs=[\"ORGID\", \"BackupOrg\"], policy=dict(impersonation=TRUE))": "OrgUser",
+  "user_grant(user=\"OrgAdmin\", roles=\"administrator\", orgs=[\"ORGID\", \"BackupOrg\", \"root\"], policy=dict(impersonation=TRUE))": "OrgAdmin"
  }
 ]
 
@@ -86,6 +96,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -123,6 +134,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -160,6 +172,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -198,6 +211,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -235,6 +249,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -337,6 +352,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -400,6 +416,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -437,6 +454,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -614,6 +632,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -651,6 +670,7 @@ Output: [
    "administrator"
   ],
   "_policy": {
+   "impersonation": true,
    "roles": [
     "administrator"
    ]
@@ -938,6 +958,43 @@ Output: [
  {
   "whoami()": "OrgUser",
   "org().id": "root"
+ }
+]
+
+# Check that a regular org's admin can not give the impersonation permission.
+Query: LET _ <= user_grant(user="OrgUser", roles="administrator", orgs=["ORGID"])
+Output: []
+
+# The org's admin tries to give themselves the impersonation permission but it won't work!
+Query: SELECT * FROM query(query={ SELECT user_grant(user="OrgUser", roles="administrator", orgs=["ORGID"], policy=dict(impersonation=TRUE)) FROM scope() }, runas="OrgUser", org_id="ORGID")
+Output: [
+ {
+  "user_grant(user=\"OrgUser\", roles=\"administrator\", orgs=[\"ORGID\"], policy=dict(impersonation=TRUE))": null
+ }
+]
+
+# Should have failed with permission denies.
+Query: SELECT * FROM test_read_logs() WHERE Log =~ "PermissionDenied.+" AND NOT Log =~ "SELECT"
+Output: [
+ {
+  "Log": "user_grant: PermissionDenied: User OrgUser can not set impersonation - need ORG_ADMIN"
+ }
+]
+
+# Only an org admin (an admin on the root org) can set impersonation
+Query: SELECT * FROM query(query={ SELECT user_grant(user="OrgUser", roles="administrator", orgs=["ORGID"], policy=dict(impersonation=TRUE)) FROM scope() }, runas="OrgAdmin", org_id="ORGID")
+Output: [
+ {
+  "user_grant(user=\"OrgUser\", roles=\"administrator\", orgs=[\"ORGID\"], policy=dict(impersonation=TRUE))": "OrgUser"
+ }
+]
+
+# Check that it worked
+Query: SELECT effective_policy.impersonation, name+org_id AS Key FROM gui_users(all_orgs=TRUE) WHERE Key = "OrgUserORGID"
+Output: [
+ {
+  "effective_policy.impersonation": true,
+  "Key": "OrgUserORGID"
  }
 ]
 

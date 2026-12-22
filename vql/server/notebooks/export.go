@@ -12,6 +12,7 @@ import (
 	"os"
 	"regexp"
 	"sync"
+	"text/template"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -616,8 +617,8 @@ func ExportNotebookToHTML(
 					if err != nil {
 						return in
 					}
-					return fmt.Sprintf(`<img src="data:image/png;base64,%s">`,
-						data)
+					return fmt.Sprintf(
+						`<img src="data:image/png;base64,%s">`, data)
 				})
 
 			// Fix up <a href tags.
@@ -638,7 +639,9 @@ func ExportNotebookToHTML(
 						return in
 					}
 					return fmt.Sprintf(`<a href="#" onclick="downloadFile('%s', '%s')">%s</a>`,
-						data, filename, filename)
+						data,
+						template.JSEscapeString(filename),
+						template.JSEscapeString(filename))
 				})
 
 			// Expand tables
@@ -679,7 +682,9 @@ func ExportNotebookToHTML(
 					filename := upload.Name
 					new_cell_output += fmt.Sprintf(
 						`<li><a href="#" onclick="downloadFile('%s', '%s')">%s</a></li>`,
-						base64.StdEncoding.EncodeToString(data), filename, filename)
+						base64.StdEncoding.EncodeToString(data),
+						html.EscapeString(filename),
+						html.EscapeString(filename))
 				}
 				new_cell_output += "</ul>\n"
 			}

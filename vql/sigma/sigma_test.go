@@ -5,16 +5,18 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 	"www.velocidex.com/golang/vfilter"
@@ -1114,10 +1116,6 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 	result := ordereddict.NewDict()
 
 	ctx := context.Background()
-	scope := vql_subsystem.MakeScope().
-		AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
-
-	defer scope.Close()
 
 	plugin := SigmaPlugin{}
 
@@ -1126,8 +1124,10 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 			continue
 		}
 
+		scope := vql_subsystem.MakeScope().
+			AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
 		log_collector := &bytes.Buffer{}
-		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
+		scope.SetLogger(utils.NewWriteLogger(log_collector))
 
 		rows := []types.Row{}
 		args := ordereddict.NewDict().
@@ -1170,11 +1170,16 @@ func (self *SigmaTestSuite) TestSigmaModifiers() {
 		result.Set(test_case.description, rows)
 
 		if test_case.log_regex != "" {
-			assert.Regexp(self.T(), test_case.log_regex,
-				log_collector.String())
+			re := regexp.MustCompile(test_case.log_regex)
+			vtesting.WaitUntilWithError(time.Second, self.T(), func() bool {
+				return re.MatchString(log_collector.String())
+			}, func() string {
+				return log_collector.String()
+			})
 		}
+		scope.Close()
 
-		os.Stderr.Write(log_collector.Bytes())
+		//os.Stderr.Write(log_collector.Bytes())
 	}
 
 	goldie.Assert(self.T(), "TestSigma",
@@ -1636,13 +1641,6 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 	result := ordereddict.NewDict()
 
 	ctx := context.Background()
-	scope := vql_subsystem.MakeScope().
-		AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
-
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
-
-	defer scope.Close()
-
 	plugin := SigmaPlugin{}
 
 	for idx, test_case := range sigmaCorrelationTestCases {
@@ -1652,8 +1650,11 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 			continue
 		}
 
+		scope := vql_subsystem.MakeScope().
+			AppendVars(ordereddict.NewDict().Set("ScopeVar", "I'm a scope var:"))
+
 		log_collector := &bytes.Buffer{}
-		scope.SetLogger(utils.WriteLogger{Writer: log_collector})
+		scope.SetLogger(utils.NewWriteLogger(log_collector))
 
 		rows := []types.Row{}
 		args := ordereddict.NewDict().
@@ -1694,11 +1695,14 @@ func (self *SigmaTestSuite) TestSigmaCorrelations() {
 		result.Set(test_case.description, rows)
 
 		if test_case.log_regex != "" {
-			assert.Regexp(self.T(), test_case.log_regex,
-				log_collector.String())
+			re := regexp.MustCompile(test_case.log_regex)
+			vtesting.WaitUntil(time.Second, self.T(), func() bool {
+				return re.MatchString(log_collector.String())
+			})
 		}
+		defer scope.Close()
 
-		os.Stderr.Write(log_collector.Bytes())
+		//os.Stderr.Write(log_collector.Bytes())
 	}
 
 	goldie.Assert(self.T(), "TestSigmaCorrelation",

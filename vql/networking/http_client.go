@@ -375,6 +375,10 @@ func (self *_HttpPlugin) Call(
 			return
 		}
 
+		error_reporter := func(err error) string {
+			return err.Error()
+		}
+
 		for idx, url_str := range parent_arg.Url {
 			// True if this is the last URL in the sequence - errors
 			// here will be fatal.
@@ -386,6 +390,12 @@ func (self *_HttpPlugin) Call(
 				return
 			}
 
+			if parent_arg.Secret != "" || url_obj.Scheme == "secret" {
+				error_reporter = func(err error) string {
+					return "Error"
+				}
+			}
+
 			// Create a new arg and operate on a copy. This allows the
 			// arg to be populated from the secret but not expose the
 			// secret in logging.
@@ -393,7 +403,7 @@ func (self *_HttpPlugin) Call(
 			client, arg, err := GetHttpClient(
 				ctx, config_obj, scope, parent_arg, url_obj)
 			if err != nil {
-				scope.Log("http_client: %v", err)
+				scope.Log("http_client: %v", error_reporter(err))
 				return
 			}
 
@@ -425,7 +435,7 @@ func (self *_HttpPlugin) Call(
 					req, err = NewRequestWithContext(
 						req_ctx, method, arg.GetUrl(url_obj), strings.NewReader(arg.Data))
 					if err != nil {
-						scope.Log("%s: %v", self.Name(), err)
+						scope.Log("%s: %v", self.Name(), error_reporter(err))
 						return
 					}
 					req.URL.RawQuery = params.Encode()
@@ -455,7 +465,7 @@ func (self *_HttpPlugin) Call(
 							mp_reader, err := GetMultiPartReader(ctx, scope,
 								arg.Files, arg.Params)
 							if err != nil {
-								scope.Log("http_client: %v", err)
+								scope.Log("http_client: %v", error_reporter(err))
 								return
 							}
 
@@ -473,7 +483,7 @@ func (self *_HttpPlugin) Call(
 					req, err = NewRequestWithContext(
 						req_ctx, method, arg.GetUrl(url_obj), reader)
 					if err != nil {
-						scope.Log("%s: %v", self.Name(), err)
+						scope.Log("%s: %v", self.Name(), error_reporter(err))
 						return
 					}
 				}
@@ -518,11 +528,13 @@ func (self *_HttpPlugin) Call(
 			if err != nil {
 				// Try for the next url in the sequence
 				if !last_chance {
-					scope.Log("Failed %v: %v - trying next Url", url_str, err)
+					scope.Log("Failed %v: %v - trying next Url",
+						url_str, error_reporter(err))
 					continue
 				}
 
-				scope.Log("http_client: Error %v while fetching %v", err, url_str)
+				scope.Log("http_client: Error %v while fetching %v",
+					error_reporter(err), url_str)
 
 				select {
 				case <-ctx.Done():
@@ -531,7 +543,7 @@ func (self *_HttpPlugin) Call(
 				case output_chan <- &_HttpPluginResponse{
 					Url:      url_str,
 					Response: 500,
-					Content:  err.Error()}:
+					Content:  error_reporter(err)}:
 				}
 				return
 			}

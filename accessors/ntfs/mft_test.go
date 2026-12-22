@@ -15,7 +15,7 @@ import (
 func TestMFTFilesystemAccessor(t *testing.T) {
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 
 	abs_path, _ := filepath.Abs("../../artifacts/testdata/files/test.ntfs.dd")
 	fs_accessor, err := MFTFileSystemAccessor{}.New(scope)

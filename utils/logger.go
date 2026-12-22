@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/Velocidex/ttlcache/v2"
@@ -72,17 +73,34 @@ type DiscardLogger struct{}
 func (self DiscardLogger) Printf(scope types.Scope, format string, args ...interface{}) {}
 
 type WriteLogger struct {
+	mu sync.Mutex
 	io.Writer
 	Prefix string
 }
 
-func (self WriteLogger) Printf(scope types.Scope, format string, args ...interface{}) {
+func (self *WriteLogger) Printf(scope types.Scope, format string, args ...interface{}) {
 	msg := fmt.Sprintf(self.Prefix+format, args...)
 	if !ShouldLog(scope, msg) {
 		return
 	}
 
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
 	_, _ = self.Writer.Write([]byte(msg))
+}
+
+func NewWriteLogger(w io.Writer) *WriteLogger {
+	return &WriteLogger{
+		Writer: w,
+	}
+}
+
+func NewWriteLoggerWithPrefix(w io.Writer, pre string) *WriteLogger {
+	return &WriteLogger{
+		Writer: w,
+		Prefix: pre,
+	}
 }
 
 // Evaluates if the log should be suppressed according to the current

@@ -1,0 +1,34 @@
+Parameters:
+  AgentDir: /artifacts/testdata/files/ai_coding_agents
+
+Queries:
+  # MCPServers source: parses top-level mcpServers, project-scoped Claude Code
+  # mcpServers, and OpenCode mcp maps (both string and array commands). Secret
+  # values inside env and headers must never appear in output; only sorted key
+  # names are emitted.
+  - |
+    SELECT Agent, Scope, Project, ServerName, Transport, Command, Args, URL,
+           EnvKeys, HeaderKeys, User,
+           regex_replace(source=Source, re='''^.+[\\/]''', replace="") AS Source
+    FROM Artifact.Generic.Applications.AICodingAgents(
+      source="MCPServers",
+      Accessor="file",
+      MCPConfigGlobs=[
+        dict(Agent="Claude Code", Glob=srcDir + AgentDir + "/home/*/.claude.json"),
+        dict(Agent="Cursor", Glob=srcDir + AgentDir + "/home/*/.cursor/mcp.json"),
+        dict(Agent="OpenCode", Glob=srcDir + AgentDir + "/home/*/.config/opencode/opencode.json")
+      ])
+    ORDER BY ServerName
+
+  # Artifacts source: inventories matching files with normalized Agent, Kind, and User.
+  - |
+    SELECT Agent, Kind, User,
+           regex_replace(source=OSPath.String, re='''^.+[\\/]''', replace="") AS File
+    FROM Artifact.Generic.Applications.AICodingAgents(
+      source="Artifacts",
+      Accessor="file",
+      ArtifactGlobs=[
+        dict(Agent="Claude Code", Kind="history", Glob=srcDir + AgentDir + "/home/*/.claude/history.jsonl"),
+        dict(Agent="Claude Code", Kind="settings", Glob=srcDir + AgentDir + "/home/*/.claude/settings*.json")
+      ])
+    ORDER BY File

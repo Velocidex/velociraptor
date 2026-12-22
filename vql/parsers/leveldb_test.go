@@ -55,9 +55,9 @@ func makeReadOnlyTestScope(logBuf *bytes.Buffer) vfilter.Scope {
 	scope := vql_subsystem.MakeScope()
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, denyFilesystemWriteACLManager{})
 	if logBuf != nil {
-		scope.SetLogger(utils.WriteLogger{Writer: logBuf})
+		scope.SetLogger(utils.NewWriteLogger(logBuf))
 	} else {
-		scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+		scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	}
 	return scope
 }
@@ -696,4 +696,159 @@ func TestLevelDBVirtualAccessorSymlinksAndCycle(t *testing.T) {
 	`)
 	require.Empty(t, fifoRows)
 	require.Contains(t, logBuf.String(), "refusing non-regular file")
+}
+
+type testLiveAccessor struct {
+	accessors.FileSystemAccessor
+	dirSizes   map[string]int64
+	lstatSizes map[string]int64
+	hideStat   bool
+}
+
+func (a *testLiveAccessor) New(
+	scope vfilter.Scope) (accessors.FileSystemAccessor, error) {
+	inner, err := a.FileSystemAccessor.New(scope)
+	if err != nil {
+		return nil, err
+	}
+	return &testLiveAccessor{
+		FileSystemAccessor: inner,
+		dirSizes:           a.dirSizes,
+		lstatSizes:         a.lstatSizes,
+		hideStat:           a.hideStat,
+	}, nil
+}
+
+func (a *testLiveAccessor) ReadDirWithOSPath(
+	p *accessors.OSPath) ([]accessors.FileInfo, error) {
+	entries, err := a.FileSystemAccessor.ReadDirWithOSPath(p)
+	for i, fi := range entries {
+		if sz, ok := a.dirSizes[fi.Name()]; ok {
+			entries[i] = &accessors.VirtualFileInfo{Path: fi.OSPath(), Size_: sz}
+		}
+	}
+	return entries, err
+}
+
+func (a *testLiveAccessor) LstatWithOSPath(
+	p *accessors.OSPath) (accessors.FileInfo, error) {
+	fi, err := a.FileSystemAccessor.LstatWithOSPath(p)
+	if sz, ok := a.lstatSizes[p.Basename()]; err == nil && ok {
+		return &accessors.VirtualFileInfo{Path: p, Size_: sz}, nil
+	}
+	return fi, err
+}
+
+func (a *testLiveAccessor) OpenWithOSPath(
+	p *accessors.OSPath) (accessors.ReadSeekCloser, error) {
+	fd, err := a.FileSystemAccessor.OpenWithOSPath(p)
+	if err == nil && a.hideStat {
+		return struct{ accessors.ReadSeekCloser }{fd}, nil
+	}
+	return fd, err
+}
+
+func TestLevelDBLiveSizeRefresh(t *testing.T) {
+	f1 := buildLevelDBWALFrame(1, buildLevelDBWriteBatch(1, []testBatchOp{
+		{key: []byte("k1"), val: []byte("v1")},
+		{key: []byte("tmp"), val: []byte("old")},
+	}))
+	f2 := buildLevelDBWALFrame(1, buildLevelDBWriteBatch(3, []testBatchOp{
+		{key: []byte("k2"), val: []byte("v2")},
+		{key: []byte("tmp"), del: true},
+	}))
+	both := append(append([]byte(nil), f1...), f2...)
+
+	zipAbs, err := filepath.Abs(filepath.Join(
+		"..", "..", "artifacts", "testdata", "files", "Session Storage.zip"))
+	require.NoError(t, err)
+	zipSpec := fmt.Sprintf(
+		`{"DelegateAccessor":"file","DelegatePath":%q,"Path":"/Session Storage"}`,
+		zipAbs)
+
+	cases := []struct {
+		name       string
+		baseAcc    string
+		singleFile bool
+		wantRows   int
+		acc        *testLiveAccessor
+	}{
+		{
+			name:     "StatLiveAppend",
+			baseAcc:  "file",
+			wantRows: 4,
+			acc: &testLiveAccessor{
+				dirSizes:   map[string]int64{"000002.log": int64(len(f1))},
+				lstatSizes: map[string]int64{"000002.log": int64(len(f1))},
+			},
+		},
+		{
+			name:     "NoStatLstatFallback",
+			baseAcc:  "file",
+			wantRows: 4,
+			acc: &testLiveAccessor{
+				hideStat: true,
+				dirSizes: map[string]int64{"000002.log": int64(len(f1))},
+			},
+		},
+		{
+			name:       "SingleFileRefresh",
+			baseAcc:    "file",
+			singleFile: true,
+			wantRows:   4,
+			acc: &testLiveAccessor{
+				lstatSizes: map[string]int64{"000002.log": int64(len(f1))},
+			},
+		},
+		{
+			name:     "ZipSSTablePreservesFooter",
+			baseAcc:  "zip",
+			wantRows: 865,
+			acc: &testLiveAccessor{
+				dirSizes:   map[string]int64{"000007.log": 0},
+				lstatSizes: map[string]int64{"000005.ldb": 1 << 20},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			target := zipSpec
+			if tc.baseAcc == "file" {
+				dir := t.TempDir()
+				walPath := filepath.Join(dir, "000002.log")
+				require.NoError(t, os.WriteFile(
+					filepath.Join(dir, "CURRENT"), []byte("MANIFEST-000001\n"), 0o644))
+				require.NoError(t, os.WriteFile(
+					filepath.Join(dir, "MANIFEST-000001"),
+					buildMinimalManifest(2, 3, 10), 0o644))
+				require.NoError(t, os.WriteFile(walPath, both, 0o644))
+				target = dir
+				if tc.singleFile {
+					target = walPath
+				}
+			}
+
+			var logBuf bytes.Buffer
+			scope := makeReadOnlyTestScope(&logBuf)
+			defer scope.Close()
+
+			base, err := accessors.GetAccessor(tc.baseAcc, scope)
+			require.NoError(t, err)
+			tc.acc.FileSystemAccessor = base
+
+			dm := accessors.GetManager(scope)
+			dm.Register(accessors.DescribeAccessor(
+				tc.acc, accessors.AccessorDescriptor{Name: "live_test"}))
+			scope.AppendVars(ordereddict.NewDict().
+				Set(constants.SCOPE_DEVICE_MANAGER, dm).
+				Set("Target", target))
+
+			rows := evalVQLRows(t, scope, `
+				SELECT Key, Status FROM leveldb(file=Target, accessor="live_test")
+			`)
+			require.NotContains(t, logBuf.String(), "ERROR:leveldb:")
+			require.Len(t, rows, tc.wantRows, "logs: %s", logBuf.String())
+		})
+	}
 }

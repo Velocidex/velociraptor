@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "docs": {
+      "url": "https://docs-mcp.example.test/sse"
+    }
+  }
+}
