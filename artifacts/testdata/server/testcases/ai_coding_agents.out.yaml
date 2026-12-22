@@ -252,7 +252,7 @@ Output: [
   "Flags": "",
   "Description": "Sort new issues.",
   "AllowedTools": "",
-  "Origin": null,
+  "Origin": "example-org/skills",
   "Installed": null,
   "FileCount": 1,
   "HasHash": true,

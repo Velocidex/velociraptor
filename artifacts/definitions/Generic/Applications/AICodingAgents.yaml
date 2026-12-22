@@ -175,10 +175,11 @@ parameters:
       OpenAI Codex,user,.codex/skills/**6/SKILL.md
       OpenAI Codex,project,.codex/skills/**6/SKILL.md
       OpenAI Codex,plugin,.codex/plugins/cache/**9/SKILL.md
-      OpenAI Codex,managed,/etc/codex/skills/**6/SKILL.md
+      OpenAI Codex,managed,"{C:/ProgramData/OpenAI/Codex,/etc/codex}/skills/**6/SKILL.md"
       Gemini CLI,user,.gemini/skills/**6/SKILL.md
       Gemini CLI,project,.gemini/skills/**6/SKILL.md
       Gemini CLI,plugin,.gemini/extensions/*/skills/**9/SKILL.md
+      Antigravity,user,".gemini/{config,antigravity}/skills/**6/SKILL.md"
       GitHub Copilot,user,.copilot/skills/**6/SKILL.md
       GitHub Copilot,project,.github/skills/**6/SKILL.md
       GitHub Copilot,plugin,.copilot/installed-plugins/**9/SKILL.md
@@ -195,6 +196,9 @@ parameters:
       Goose,user,.config/goose/skills/**6/SKILL.md
       Continue,user,.continue/skills/**6/SKILL.md
       Amp,user,.config/amp/skills/**6/SKILL.md
+      Pi,user,.pi/agent/skills/**6/SKILL.md
+      Cortex Code,user,.snowflake/cortex/skills/**6/SKILL.md
+      AstrBot,user,.astrbot/data/skills/**6/SKILL.md
       OpenClaw,user,"{.openclaw,.clawdbot,.moltbot}/{skills,workspace*/skills}/**6/SKILL.md"
       Hermes,user,"{.hermes,AppData/Local/hermes}/skills/**6/SKILL.md"
   - name: ProjectGlobs
@@ -659,8 +663,8 @@ export: |
     })
     GROUP BY Folder
 
-  -- Installers record where a skill came from: `npx skills` in one
-  -- lock file for each user, and ClawHub in the folder of the skill.
+  -- Installers record where a skill came from: `npx skills` in a lock
+  -- file for each user and project, and ClawHub in the skill itself.
   LET SkillLocks = SELECT User + "/" + _key AS _key,
            dict(Origin=_value.sourceUrl || _value.source,
                 Installed=_value.installedAt) AS _value
@@ -672,6 +676,14 @@ export: |
                   accessor=Accessor)
       },
       query={ SELECT User, _key, _value FROM items(item=Skills) })
+
+  LET ProjectOrigin(Folder, SkillName) = SELECT
+      Skill.sourceUrl || Skill.source AS Origin
+    FROM foreach(row={
+      SELECT get(field=SkillName, item=parse_json(data=read_file(
+               filename=OSPath, accessor=Accessor, length=1000000)).skills) AS Skill
+      FROM glob(globs="/skills-lock.json", root=Folder, accessor=Accessor)
+    })
 
   LET ClawHubOrigin(Folder) = SELECT
       format(format="%v/%v@%v",
@@ -686,7 +698,10 @@ export: |
   -- Relative globs start at each project folder or each home folder.
   LET SkillSearch = SELECT * FROM chain(
     project={
-      SELECT * FROM foreach(row=ProjectFolders, query={
+      SELECT * FROM foreach(row={
+        SELECT * FROM ProjectFolders
+        WHERE stat(filename=Folder, accessor=Accessor)
+      }, query={
         SELECT * FROM foreach(row=SkillGlobs, query={
           SELECT Agent, Scope, User, Folder AS Root, "/" + Glob AS Pattern
           FROM scope()
@@ -711,8 +726,11 @@ export: |
       SELECT Agent || parse_string_with_regex(
                string=OSPath.String,
                regex='''[\\/]\.?(?P<Agent>[^\\/]+)[\\/]skills''').Agent AS Agent,
-             Scope,
+             Scope, Root,
              User || ExtractAgentUser(Path=OSPath.String) AS User,
+             if(condition=OSPath.Basename =~ "^SKILL.md$",
+                then=OSPath.Dirname.Basename,
+                else=regex_replace(source=OSPath.Basename, re="[.]md$", replace="")) AS FileName,
              Mtime, Btime, OSPath
       FROM glob(globs=Pattern, root=Root, accessor=Accessor,
                 recursion_callback='''x=>NOT x.Name =~ "^(node_modules|[.]git)$"
@@ -732,7 +750,7 @@ export: |
       then={
         SELECT * FROM glob(
           globs="/**", root=Skill.Dirname, accessor=Accessor, nosymlink=TRUE,
-          recursion_callback='''x=>x.Name != ".git"
+          recursion_callback='''x=>x.IsDir AND x.Name != ".git"
             AND NOT stat(filename=x.OSPath + "SKILL.md", accessor=Accessor)''')
       },
       else={ SELECT * FROM stat(filename=Skill, accessor=Accessor) })
@@ -809,7 +827,7 @@ export: |
 
   LET ReviewSkills(Locks) = SELECT
       Agent, Scope, User,
-      HeaderField(Header=Header, Name="name") || FolderName AS Name,
+      HeaderField(Header=Header, Name="name") || FileName AS Name,
       HeaderField(Header=Header, Name="description") AS Description,
       if(condition="High" IN Findings.Severity, then="High",
          else=if(condition="Medium" IN Findings.Severity, then="Medium",
@@ -829,15 +847,14 @@ export: |
         FROM FindSkills
       },
       query={
-        SELECT Agent, Scope, User, Mtime, Btime, OSPath, Files,
-               if(condition=OSPath.Basename =~ "^SKILL.md$",
-                  then=OSPath.Dirname.Basename,
-                  else=regex_replace(source=OSPath.Basename, re="[.]md$", replace="")) AS FolderName,
+        SELECT Agent, Scope, User, FileName, Mtime, Btime, OSPath, Files,
                Frontmatter(Text=read_file(filename=OSPath, accessor=Accessor, length=65536)) AS Header,
                ScanSkill(Files=Files) AS Findings,
                ClawHubOrigin(Folder=OSPath.Dirname)[0] ||
                  if(condition=Scope = "user",
-                    then=get(item=Locks, field=User + "/" + OSPath.Dirname.Basename)) AS Source
+                    then=get(item=Locks, field=User + "/" + FileName),
+                    else=if(condition=Scope = "project",
+                            then=ProjectOrigin(Folder=Root, SkillName=FileName)[0])) AS Source
         FROM scope()
       })
 
