@@ -55,7 +55,7 @@ type YaraXScanPluginArgs struct {
 	Context         int               `vfilter:"optional,field=context,doc=How many bytes to include around each hit"`
 	Start           uint64            `vfilter:"optional,field=start,doc=The start offset to scan"`
 	End             uint64            `vfilter:"optional,field=end,doc=End scanning at this offset (100mb)"`
-	NumberOfHits    int64             `vfilter:"optional,field=number,doc=Stop after this many hits (1)."`
+	NumberOfHits    int64             `vfilter:"optional,field=number,doc=Stop scanning each file after this many hits across all rules (1)."`
 	Blocksize       uint64            `vfilter:"optional,field=blocksize,doc=Blocksize for scanning (10mb)."`
 	Key             string            `vfilter:"optional,field=key,doc=If set use this key to cache the  yara rules."`
 	Namespace       string            `vfilter:"optional,field=namespace,doc=The Yara namespace to use."`
@@ -112,7 +112,7 @@ func (self YaraXScanPlugin) Call(
 			}
 		}
 
-		if arg.NumberOfHits == 0 {
+		if arg.NumberOfHits <= 0 {
 			arg.NumberOfHits = 1
 		}
 
@@ -127,16 +127,6 @@ func (self YaraXScanPlugin) Call(
 			return
 		}
 
-		matcher := &yaraXscanReporter{
-			output_chan:    output_chan,
-			blocksize:      arg.Blocksize,
-			number_of_hits: arg.NumberOfHits,
-			context:        arg.Context,
-			ctx:            ctx,
-			rules:          rules,
-			scope:          scope,
-		}
-
 		accessor, err := accessors.GetAccessor(arg.Accessor, scope)
 		if err != nil {
 			scope.Error("yara: %v", err)
@@ -149,7 +139,20 @@ func (self YaraXScanPlugin) Call(
 				scope.Log("yara: %v", err)
 				continue
 			}
-			matcher.filename = filename
+
+			// Each file has its own limit on the number of hits.
+			matcher := &yaraXscanReporter{
+				output_chan:    output_chan,
+				blocksize:      arg.Blocksize,
+				number_of_hits: arg.NumberOfHits,
+				context:        arg.Context,
+				filename:       filename,
+				ctx:            ctx,
+				rules:          rules,
+				scope:          scope,
+
+				first_block_rules: make(map[string]bool),
+			}
 
 			// As an optimization, we try to call yara's ScanFile API
 			// which mmaps the entire file into memory avoiding the
@@ -285,9 +288,7 @@ func (self *yaraXscanReporter) scanFile(
 		return err
 	}
 
-	for _, hit := range result.MatchingRules() {
-		self.ReportMatch(hit)
-	}
+	self.reportMatches(result)
 
 	// We count an op as one file scanned.
 	self.scope.ChargeOp()
@@ -366,15 +367,17 @@ func (self *yaraXscanReporter) scanFileByAccessor(
 	// scanning the file instead.
 	if block_scanning_mode {
 		defer func() {
+			if self.isDone() {
+				return
+			}
+
 			result, err := scanner.Finish()
 			if err != nil {
 				self.scope.Log("yarax: %v", err)
 				return
 			}
 
-			for _, hit := range result.MatchingRules() {
-				self.ReportMatch(hit)
-			}
+			self.reportMatches(result)
 		}()
 	}
 
@@ -409,6 +412,9 @@ func (self *yaraXscanReporter) scanFileByAccessor(
 
 			self.scanRange(scan_start, scan_end, scanner,
 				f, block_scanning_mode)
+			if self.isDone() {
+				return
+			}
 		}
 	}
 }
@@ -446,45 +452,39 @@ func (self *yaraXscanReporter) scanRange(
 		}
 
 		scan_buf := buf[:n]
-		var result *yara_x.ScanResults
 
-		if scan_in_block_mode {
-			// Do an additional scan on the first block. Yara X
-			// disable a lot of functionality in block scanning mode,
-			// while many rules depend on it. This attempts a non
-			// block scan on the first block.
-			if self.base_offset == 0 {
-				result, err = scanner.Scan(scan_buf)
-				if err != nil {
-					self.scope.Log("yarax: %v", err)
-					return
-				}
-
-				hits := result.MatchingRules()
-				if len(hits) > 0 {
-					for _, hit := range hits {
-						self.ReportMatch(hit)
-					}
-					continue
-				}
-			}
-
-			result, err = scanner.ScanBlock(scan_buf, self.base_offset)
+		// In block scanning mode do an additional scan on the first
+		// block. Yara X disables a lot of functionality in block
+		// scanning mode, while many rules depend on it. This attempts
+		// a non block scan on the first block.
+		if !scan_in_block_mode || self.base_offset == 0 {
+			result, err := scanner.Scan(scan_buf)
 			if err != nil {
 				self.scope.Log("yarax: %v", err)
 				return
 			}
 
-		} else {
-			result, err = scanner.Scan(scan_buf)
-			if err != nil {
-				self.scope.Log("yarax: %v", err)
-				return
+			self.reportMatches(result)
+
+			// The first block is also part of the block scan below
+			// because rules may need strings from several
+			// blocks. Remember which hits not to report again.
+			if scan_in_block_mode {
+				self.first_block_end = uint64(n)
+				for _, rule := range result.MatchingRules() {
+					self.first_block_rules[rule.Identifier()] = true
+				}
 			}
 		}
 
-		for _, hit := range result.MatchingRules() {
-			self.ReportMatch(hit)
+		// This only collects the hits. They are reported once all the
+		// blocks are scanned.
+		if scan_in_block_mode && !self.isDone() {
+			_, err := scanner.ScanBlock(scan_buf, self.base_offset)
+			if err != nil {
+				self.scope.Log("yarax: %v", err)
+				return
+			}
 		}
 
 		// Advance the read pointer
@@ -492,6 +492,10 @@ func (self *yaraXscanReporter) scanRange(
 
 		// We count an op as one MB scanned.
 		self.scope.ChargeOp()
+
+		if self.isDone() {
+			return
+		}
 	}
 }
 
@@ -499,8 +503,8 @@ func (self *yaraXscanReporter) scanRange(
 // report one row per matching string in the signature, unless no
 // strings match in which case we report a single row for the
 // match. The number_of_hits parameter specified how many hits the
-// caller is interested in so we can breakout early. This returns the
-// total number of hits actually reported.
+// caller is interested in so we can breakout early. It counts the hits
+// of all the rules together.
 type yaraXscanReporter struct {
 	output_chan    chan vfilter.Row
 	number_of_hits int64
@@ -516,6 +520,30 @@ type yaraXscanReporter struct {
 	// Internal scan state
 	scope vfilter.Scope
 	rules *yara_x.Rules
+
+	// How many hits we already reported.
+	hits int64
+
+	// In block scanning mode, the rules we already reported from the
+	// first block and where this block ends.
+	first_block_rules map[string]bool
+	first_block_end   uint64
+}
+
+// Returns true when we do not need any more hits.
+func (self *yaraXscanReporter) isDone() bool {
+	return self.hits >= self.number_of_hits || self.ctx.Err() != nil
+}
+
+// Reports the matching rules in the order they are declared, until we
+// have enough hits.
+func (self *yaraXscanReporter) reportMatches(result *yara_x.ScanResults) {
+	for _, rule := range result.MatchingRules() {
+		if self.isDone() {
+			return
+		}
+		self.ReportMatch(rule)
+	}
 }
 
 func (self *yaraXscanReporter) getMeta(rule *yara_x.Rule) *ordereddict.Dict {
@@ -533,9 +561,14 @@ func (self *yaraXscanReporter) getMeta(rule *yara_x.Rule) *ordereddict.Dict {
 func (self *yaraXscanReporter) ReportMatch(rule *yara_x.Rule) {
 	matches := yaraXgetMatchStrings(rule)
 	metas := self.getMeta(rule)
+	already_reported := self.first_block_rules[rule.Identifier()]
 
 	// The rule matched no strings, just emit a single row.
 	if len(matches) == 0 {
+		if already_reported {
+			return
+		}
+
 		res := &YaraResult{
 			Rule:     rule.Identifier(),
 			Tags:     rule.Tags(),
@@ -554,12 +587,15 @@ func (self *yaraXscanReporter) ReportMatch(rule *yara_x.Rule) {
 		case self.output_chan <- res:
 		}
 
-		self.number_of_hits--
+		self.hits++
 		return
 	}
 
 	// If the rule matches multiple strings, emit one string per row.
 	for _, match_string := range matches {
+		if already_reported && match_string.Offset < self.first_block_end {
+			continue
+		}
 
 		// Extract a larger context from the scan buffer.
 		context_start := int64(match_string.Offset) - int64(self.context)
@@ -606,8 +642,8 @@ func (self *yaraXscanReporter) ReportMatch(rule *yara_x.Rule) {
 		case self.output_chan <- res:
 		}
 
-		self.number_of_hits--
-		if self.number_of_hits <= 0 {
+		self.hits++
+		if self.isDone() {
 			return
 		}
 
@@ -644,7 +680,7 @@ func (self YaraXScanPlugin) Info(
 		// EXECVE is needed because we load the yarax DLL dynamically.
 		Metadata: vql_subsystem.VQLMetadata().Permissions(
 			acls.FILESYSTEM_READ, acls.EXECVE).Build(),
-		Version: 2,
+		Version: 3,
 	}
 }
 

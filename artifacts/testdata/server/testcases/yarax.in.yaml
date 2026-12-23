@@ -23,6 +23,29 @@ Parameters:
        condition: any of them
     }
 
+  manyRules: |
+    rule NoStrings {
+       condition: true
+    }
+
+    rule A {
+       strings: $a = "aa"
+       condition: $a
+    }
+
+    rule B {
+       strings: $a = "bb"
+       condition: $a
+    }
+
+  bothStrings: |
+    rule AandB {
+       strings:
+          $a = "aa"
+          $b = "bb"
+       condition: all of them
+    }
+
 Queries:
   # Initialize the yarax() plugin by fetching the correct shared object.
   - |
@@ -88,6 +111,48 @@ Queries:
     dll_path=Lmd,
     files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
 
+  # We stop after the number of hits we asked for. Hits are counted
+  # across all the rules, in the order the rules are declared.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=1, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=3, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=10, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  # Each file has its own limit.
+  - |
+    SELECT FileName, Rule, String.Offset
+    FROM yarax(rules=manyRules, number=2, dll_path=Lmd,
+    files=["aa bb aa bb", "bb aa bb aa"], accessor="data")
+
+  # When scanning in blocks, hits in the first block are reported once
+  # and the limit is for the entire file.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=100, blocksize=6, dll_path=Lmd,
+    files="aa bb aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=4, blocksize=6, dll_path=Lmd,
+    files="aa bb aa bb aa bb", accessor="data")
+
+  # A rule can match strings in different blocks, even when other rules
+  # already matched in the first block.
+  - |
+    SELECT Rule, String.Name, String.Offset
+    FROM yarax(rules=manyRules + bothStrings, number=10, blocksize=6,
+    dll_path=Lmd,
+    files="aa .. .. bb", accessor="data")
 
   # For "file" accessors we mmap the file and so blocksize is
   # ignored. This should work as above.
