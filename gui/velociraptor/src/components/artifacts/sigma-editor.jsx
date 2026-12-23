@@ -82,11 +82,7 @@ class SigmaEditorDialog extends Component {
 
             } else {
                 const view = new Uint8Array(response.data);
-                let binary = '';
-                var len = view.byteLength;
-                for (var i = 0; i < len; i++) {
-                    binary += String.fromCharCode( view[ i ] );
-                }
+                let binary = new TextDecoder().decode(view);
                 let json_obj = JSONparse(binary);
                 let profiles = {};
                 _.each(json_obj, (v,k)=>{
@@ -366,7 +362,7 @@ details: "Field %%field_name%%"
                 this.setDefaultRule(selected_source);
             } else {
                 const view = new Uint8Array(response.data);
-                let rule = String.fromCharCode.apply(null, view);
+                let rule = new TextDecoder().decode(view);
                 this.setState({rule: rule});
             }
         }).catch(res=>{
