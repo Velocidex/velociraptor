@@ -24,7 +24,6 @@
         "hosted-git-info": "^2.8.9",
         "html-react-parser": "^0.14.3",
         "http-proxy-middleware": "^4.2.2",
-        "humanize-duration": "^3.33.2",
         "js-yaml": "5.4.1",
         "lodash": "^4.18.1",
         "markdown-it": "14.3.3",

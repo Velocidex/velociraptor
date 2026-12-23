@@ -1,6 +1,6 @@
 import React from 'react';
 import Alert from 'react-bootstrap/Alert';
-import humanizeDuration from "humanize-duration";
+import {formatDuration} from "./utils";
 import api from '../core/api-service.jsx';
 
 const English = {
@@ -149,20 +149,11 @@ const English = {
     </>,
     "X per second": x=><>{x} per second</>,
     "HumanizeDuration": difference=>{
+        const duration = formatDuration(difference, "en");
         if (difference<0) {
-            return <>
-                     In {humanizeDuration(difference, {
-                         round: true,
-                         language: "en",
-                     })}
-                   </>;
+            return <>In {duration}</>;
         }
-        return <>
-                 {humanizeDuration(difference, {
-                     round: true,
-                     language: "en",
-                 })} ago
-               </>;
+        return <>{duration} ago</>;
     },
     "EventMonitoringCard":
     <>
