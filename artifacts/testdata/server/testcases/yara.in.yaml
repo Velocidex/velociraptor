@@ -84,8 +84,8 @@ Queries:
     FROM yara(rules=findX, number=1, context=10,
     files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
 
-  # Every matching rule should report at least one hit regardless of
-  # the number of hits we ask for.
+  # We stop after the number of hits we asked for. Hits are counted
+  # across all the rules, in the order the rules are declared.
   - |
     SELECT Rule, String.Offset
     FROM yara(rules=manyRules, number=1,
@@ -100,6 +100,18 @@ Queries:
     SELECT Rule, String.Offset
     FROM yara(rules=manyRules, number=10,
     files="aa bb aa bb", accessor="data")
+
+  # The limit is for the entire file, even when scanning it in blocks.
+  - |
+    SELECT Rule, String.Offset
+    FROM yara(rules=manyRules, number=4, blocksize=6,
+    files="aa bb aa bb aa bb", accessor="data")
+
+  # But each file has its own limit.
+  - |
+    SELECT FileName, Rule, String.Offset
+    FROM yara(rules=manyRules, number=2,
+    files=["aa bb aa bb", "bb aa bb aa"], accessor="data")
 
 
   # For "file" accessors we mmap the file and so blocksize is
