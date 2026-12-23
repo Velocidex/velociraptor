@@ -325,7 +325,7 @@ files="aa bb aa bb", accessor="data")
 
 Output: []
 
-# Compressed files are read in smaller pieces.
+# In compressed files the last data is read together with the EOF.
 Query: SELECT Rule, String.Offset, str(str=String.Data) AS Hit
 FROM yarax(rules=remoteYara, dll_path=Lmd, accessor="gzip",
 files=srcDir+"/artifacts/testdata/files/hi.gz")
@@ -335,6 +335,28 @@ Output: [
   "Rule": "X",
   "String.Offset": 0,
   "Hit": "hello"
+ }
+]
+
+# Compressed files are read in 32kb pieces, but a rule can match
+# strings in different pieces. This file is "aa", 40000 dots, "bb".
+Query: SELECT Rule, String.Name, String.Offset
+FROM yarax(rules=bothStrings, number=10, dll_path=Lmd,
+accessor="gzip",
+files=pathspec(
+   DelegateAccessor="data",
+   DelegatePath=base64decode(string="H4sIAAAAAAAC/+3BMQEAAAwCoEbrpP1D+C0FkBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPDaAfbXGVBEnAAA")))
+
+Output: [
+ {
+  "Rule": "AandB",
+  "String.Name": "$a",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "AandB",
+  "String.Name": "$b",
+  "String.Offset": 40002
  }
 ]
 
