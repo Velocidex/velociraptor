@@ -286,9 +286,11 @@ Output: [
 
 # Skills source: one row for each skill or command, whichever agent,
 # plugin or project it belongs to. An agent without its own row in
-# SkillGlobs is named after its folder. A skill in a marketplace clone or
-# plugin catalog is not installed, so it is not listed. release-notes has
-# nothing to flag, and the skill in its node_modules has its own row.
+# SkillGlobs is named after its folder. Not listed, because no agent loads
+# them: a skill in a marketplace clone or plugin catalog, one that an
+# extension of VS Code does not register, and a copy that is deeper in a
+# hidden folder of a project. release-notes has nothing to flag, and the
+# skill in its node_modules has its own row.
 Query: LET RelPath(Path) = regex_replace(
   source=regex_replace(source=Path, re='''\\''', replace="/"),
   re="^.+/ai_coding_agents/", replace="")
@@ -411,7 +413,7 @@ Output: [
   "Installed": null,
   "FileCount": 1,
   "HasHash": true,
-  "File": "home/alice/.example-agent/profiles/default/skills/notes/SKILL.md"
+  "File": "home/alice/.example-agent/data/skills/notes/SKILL.md"
  },
  {
   "Agent": "OpenClaw",

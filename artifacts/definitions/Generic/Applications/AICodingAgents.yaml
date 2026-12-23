@@ -47,10 +47,10 @@ description: |
   `node_modules` and the targets of links.
 
   The search is not limited to known agents. It also covers any folder
-  with `skill` in its name, up to three levels below a hidden folder or
-  an application data folder of the user. Project skills are found in the
-  folders that Claude Code, Codex, and editors based on VS Code remember.
-  Add others with `ProjectGlobs`.
+  with `skill` in its name, up to three levels below an application data
+  folder of the user, or two levels below another hidden folder. Project
+  skills are found in the folders that Claude Code, Codex, and editors
+  based on VS Code remember. Add others with `ProjectGlobs`.
 
   A match is a reason to read the skill and not a verdict. Skills about
   security or system administration can match for good reasons. Known
@@ -85,11 +85,11 @@ parameters:
       Claude Desktop,"C:/Users/*/AppData/{Roaming,Local/Packages/Claude_*/LocalCache/Roaming}/Claude/claude_desktop_config.json"
       Claude Desktop,/home/*/.config/Claude/claude_desktop_config.json
       Claude Desktop,/Users/*/Library/Application Support/Claude/claude_desktop_config.json
-      OpenAI Codex,C:/Users/*/.codex/*config.toml
-      OpenAI Codex,/home/*/.codex/*config.toml
-      OpenAI Codex,/Users/*/.codex/*config.toml
-      OpenAI Codex,/root/.codex/*config.toml
-      OpenAI Codex,"/{C:/ProgramData/OpenAI/Codex,etc/codex}/*config.toml"
+      OpenAI Codex,"C:/Users/*/.codex/{,managed_}config.toml"
+      OpenAI Codex,/home/*/.codex/config.toml
+      OpenAI Codex,/Users/*/.codex/config.toml
+      OpenAI Codex,/root/.codex/config.toml
+      OpenAI Codex,"/{C:/ProgramData/OpenAI/Codex,etc/codex}/{,managed_}config.toml"
       VS Code,"C:/Users/*/AppData/Roaming/{Code,Code - Insiders}/User/{,profiles/*/}mcp.json"
       VS Code,"/{home/*,root}/{.config/Code,.config/Code - Insiders,.vscode-server/data}/User/{,profiles/*/}mcp.json"
       VS Code,"/Users/*/Library/Application Support/{Code,Code - Insiders}/User/{,profiles/*/}mcp.json"
@@ -205,8 +205,8 @@ parameters:
       after its folder.
     default: |
       Agent,Glob
-      ,.*/**2/*skill*/**/SKILL.md
-      ,"{AppData/*,Library/Application Support}/**2/*skill*/**/SKILL.md"
+      ,.*/**1/*skill*/**/SKILL.md
+      ,"{AppData/*,Library/Application Support,.config,.local/share}/**2/*skill*/**/SKILL.md"
       Shared,"{.agents,.config/agents}/**/SKILL.md"
       Claude Code,.claude/**/SKILL.md
       Claude Code,".claude/{,plugins/{cache,synced}/**4/}commands/**/*.md"
@@ -234,11 +234,11 @@ parameters:
     type: regex
     description: |
       Folders to leave out, as a regex on the path below the home or
-      project folder: packages, copies of repositories, and catalogs of
-      plugins that are not installed. Editor extensions are large, so
-      they are only searched three levels deep. Folders below one with
-      `skill` in its name are always searched.
-    default: '[\\/](node_modules|[.]git|[.]tmp|worktrees|marketplaces|marketplace-cache|vendor_imports|hermes-agent|extensions[\\/][^\\/]+([\\/][^\\/]+){3})$'
+      project folder: packages, browser caches, copies of repositories,
+      and catalogs of plugins that are not installed. Folders below one
+      with `skill` in its name are always searched. Extensions of VS Code
+      are left out if they do not register skills.
+    default: '(^|[\\/])(node_modules|Cache_Data|Code Cache|[.]git|[.]tmp|[.]?worktrees|marketplaces|marketplace-cache|vendor_imports|hermes-agent)$'
   - name: ProjectGlobs
     description: |
       Project folders to search for skills, in addition to the ones that
@@ -832,10 +832,21 @@ export: |
     })
     GROUP BY Root
 
+  -- Extensions of VS Code can have thousands of files. They register
+  -- skills and plugins in their manifest, so skip those that do not.
+  LET ExtensionManifest(Folder) = SELECT parse_json(data=read_file(
+      filename=OSPath, accessor=Accessor, length=2000000)) AS Data
+    FROM glob(globs="/package.json", root=Folder, accessor=Accessor)
+
+  LET HasNoSkills(Manifest) = Manifest.engines.vscode AND NOT (
+    Manifest.contributes.chatSkills || Manifest.contributes.chatPlugins)
+
   -- FindFiles() follows the links in skill folders.
   LET EnterFolder = '''x=>NOT x.Mode.IsRegular AND if(
-    condition=x.OSPath[Depth:] =~ "skill",
-    then=x.IsDir, else=NOT x.OSPath[Depth:] =~ SkillExclude)'''
+    condition=x.OSPath[Depth:] =~ "skill", then=x.IsDir,
+    else=NOT x.OSPath[Depth:] =~ SkillExclude AND NOT if(
+      condition=x.OSPath.Dirname.Basename =~ "^extensions$",
+      then=HasNoSkills(Manifest=ExtensionManifest(Folder=x.OSPath)[0].Data)))'''
 
   -- Split each glob into the folder of an agent and the files to find
   -- below it, for example `.codex` and `**/SKILL.md`.

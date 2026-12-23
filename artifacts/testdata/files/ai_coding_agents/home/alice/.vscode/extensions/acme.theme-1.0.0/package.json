@@ -1,0 +1,9 @@
+{
+  "name": "theme",
+  "publisher": "acme",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.110.0" },
+  "contributes": {
+    "themes": [{ "label": "Acme", "uiTheme": "vs", "path": "./theme.json" }]
+  }
+}
