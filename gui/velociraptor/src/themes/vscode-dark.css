@@ -97,8 +97,8 @@
   --color-resizer: #474849;
   --color-resizer-hover: #5A5B5C;
   --color-scrollbar-track: #1F1F1F;
-  --color-scrollbar-thumb: rgba(121, 121, 121, 0.4);
-  --color-scrollbar-thumb-hover: rgba(100, 100, 100, 0.7);
+  --color-scrollbar-thumb: #757575;
+  --color-scrollbar-thumb-hover: #A0A0A0;
 
   --color-cell-toolbar-background: #181818;
   --color-card-heading-background: #2B2B2B;
