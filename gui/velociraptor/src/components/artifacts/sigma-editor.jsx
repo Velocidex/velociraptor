@@ -26,6 +26,18 @@ import markdownit from 'markdown-it';
 
 import './sigma-editor.css';
 
+const encodeUTF8Base64 = (value) => {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return {
+        data: btoa(binary),
+        size: bytes.length,
+    };
+};
+
 const escapeHTML = function(htmlStr) {
    let str = htmlStr || "";
    return str.replace(/&/g, "&amp;")
@@ -409,13 +421,14 @@ details: "Field %%field_name%%"
     }
 
     saveRule = ()=>{
+        const encoded = encodeUTF8Base64(this.state.rule);
         api.post('v1/UploadNotebookAttachment', {
-            data: btoa(this.state.rule),
+            data: encoded.data,
             notebook_id: this.props.notebook_id,
             disable_attachment_id: true,
             cell_id: this.props.cell.cell_id,
             filename: this.state.selected_source + ".yaml",
-            size: this.state.rule.length,
+            size: encoded.size,
         }, this.source.token).then(response=>{
 
             // Save the rule then recalculate the cell to ensure we
