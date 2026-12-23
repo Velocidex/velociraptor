@@ -299,6 +299,77 @@ Output: [
  }
 ]
 
+# Do not read past the end offset.
+Query: SELECT Rule, String.Name, String.Offset
+FROM yarax(rules=bothStrings, number=10, blocksize=10, end=15,
+dll_path=Lmd,
+files="..........aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "AandB",
+  "String.Name": "$a",
+  "String.Offset": 10
+ },
+ {
+  "Rule": "AandB",
+  "String.Name": "$b",
+  "String.Offset": 13
+ }
+]
+
+# There is nothing to scan past the end of the file.
+Query: SELECT Rule, String.Offset
+FROM yarax(rules=manyRules, number=10, start=100, dll_path=Lmd,
+files="aa bb aa bb", accessor="data")
+
+Output: []
+
+# Compressed files are read in smaller pieces.
+Query: SELECT Rule, String.Offset, str(str=String.Data) AS Hit
+FROM yarax(rules=remoteYara, dll_path=Lmd, accessor="gzip",
+files=srcDir+"/artifacts/testdata/files/hi.gz")
+
+Output: [
+ {
+  "Rule": "X",
+  "String.Offset": 0,
+  "Hit": "hello"
+ }
+]
+
+# In sparse files, offsets are relative to the start of the file.
+Query: SELECT Rule, String.Offset, str(str=String.Data) AS Hit
+FROM yarax(rules=manyRules, number=10, context=1, dll_path=Lmd,
+accessor="sparse",
+files=pathspec(
+   path_type="pathspec",
+   DelegateAccessor="data", DelegatePath="aa .. bb .. aa",
+   Path=[dict(Offset=0,Length=5), dict(Offset=9,Length=5)]))
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0,
+  "Hit": ""
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0,
+  "Hit": "aa "
+ },
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0,
+  "Hit": ""
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 12,
+  "Hit": " aa"
+ }
+]
+
 # For "file" accessors we mmap the file and so blocksize is
 # ignored. This should work as above.
 Query: SELECT String.Offset, str(str=String.Data) AS Hit

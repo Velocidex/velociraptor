@@ -154,6 +154,35 @@ Queries:
     dll_path=Lmd,
     files="aa .. .. bb", accessor="data")
 
+  # Do not read past the end offset.
+  - |
+    SELECT Rule, String.Name, String.Offset
+    FROM yarax(rules=bothStrings, number=10, blocksize=10, end=15,
+    dll_path=Lmd,
+    files="..........aa bb aa bb", accessor="data")
+
+  # There is nothing to scan past the end of the file.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=10, start=100, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  # Compressed files are read in smaller pieces.
+  - |
+    SELECT Rule, String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=remoteYara, dll_path=Lmd, accessor="gzip",
+    files=srcDir+"/artifacts/testdata/files/hi.gz")
+
+  # In sparse files, offsets are relative to the start of the file.
+  - |
+    SELECT Rule, String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=manyRules, number=10, context=1, dll_path=Lmd,
+    accessor="sparse",
+    files=pathspec(
+       path_type="pathspec",
+       DelegateAccessor="data", DelegatePath="aa .. bb .. aa",
+       Path=[dict(Offset=0,Length=5), dict(Offset=9,Length=5)]))
+
   # For "file" accessors we mmap the file and so blocksize is
   # ignored. This should work as above.
   - |

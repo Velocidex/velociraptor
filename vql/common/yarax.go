@@ -24,6 +24,7 @@
 package common
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"encoding/hex"
@@ -328,7 +329,6 @@ func (self *yaraXscanReporter) scanFileByAccessor(
 			self.filename, accessor_name, err)
 		return
 	}
-	self.reader = utils.MakeReaderAtter(f)
 
 	// If the file is larger than the block size, we need to scan in
 	// block mode.
@@ -366,8 +366,14 @@ func (self *yaraXscanReporter) scanFileByAccessor(
 	// In block scanning mode we get all the hits when we finished
 	// scanning the file instead.
 	if block_scanning_mode {
+		// The library applies the timeout to all the blocks together,
+		// so allow the usual time for each block (but not much more
+		// than a day in total). We can still cancel between blocks.
+		blocks := min(max(uint64(self.file_info.Size()), end)/self.blocksize, 1000) + 1
+		scanner.SetTimeout(time.Duration(blocks) * 100 * time.Second)
+
 		defer func() {
-			if self.isDone() {
+			if !self.can_finish || self.isDone() {
 				return
 			}
 
@@ -377,6 +383,9 @@ func (self *yaraXscanReporter) scanFileByAccessor(
 				return
 			}
 
+			// Hits are relative to the start of the file.
+			self.reader = utils.MakeReaderAtter(f)
+			self.reader_offset = 0
 			self.reportMatches(result)
 		}()
 	}
@@ -425,33 +434,32 @@ func (self *yaraXscanReporter) scanRange(
 	f accessors.ReadSeekCloser,
 	scan_in_block_mode bool) {
 
-	buf, err := allocs.MakeByteSlice(int(self.blocksize), constants.MAX_MEMORY_MEDIUM)
-	if err != nil {
-		return
+	// The library refers to the last block again in Finish() so the
+	// buffer must stay valid after we return.
+	if self.buf == nil {
+		buf, err := allocs.MakeByteSlice(int(self.blocksize), constants.MAX_MEMORY_MEDIUM)
+		if err != nil {
+			return
+		}
+		self.buf = buf
 	}
 
 	// self.scope.Log("Scanning %v from %#0x to %#0x", self.filename, start, end)
 
 	// base_offset reflects the file offset where we scan.
 	for self.base_offset = start; self.base_offset < end; {
-		// Try to seek to the start offset - if it does not work then
-		// don't worry about it - just start from the beginning. This
-		// is needed for scanning devices which may not advance their
-		// own file pointer when read so we force a seek on each read.
-		_, _ = f.Seek(int64(self.base_offset), 0)
-
 		// Only read up to the end of the range
-		to_read := end - start
+		to_read := end - self.base_offset
 		if to_read > self.blocksize {
 			to_read = self.blocksize
 		}
 
-		n, err := f.Read(buf[:to_read])
-		if n == 0 || err != nil {
+		n := yaraXreadBlock(f, self.base_offset, self.buf[:to_read])
+		if n == 0 {
 			return
 		}
 
-		scan_buf := buf[:n]
+		scan_buf := self.buf[:n]
 
 		// In block scanning mode do an additional scan on the first
 		// block. Yara X disables a lot of functionality in block
@@ -464,6 +472,9 @@ func (self *yaraXscanReporter) scanRange(
 				return
 			}
 
+			// Hits are relative to the start of the buffer.
+			self.reader = bytes.NewReader(scan_buf)
+			self.reader_offset = self.base_offset
 			self.reportMatches(result)
 
 			// The first block is also part of the block scan below
@@ -481,6 +492,9 @@ func (self *yaraXscanReporter) scanRange(
 		// blocks are scanned.
 		if scan_in_block_mode && !self.isDone() {
 			_, err := scanner.ScanBlock(scan_buf, self.base_offset)
+
+			// Without a valid block Finish() aborts the process.
+			self.can_finish = err == nil
 			if err != nil {
 				self.scope.Log("yarax: %v", err)
 				return
@@ -499,6 +513,29 @@ func (self *yaraXscanReporter) scanRange(
 	}
 }
 
+// Fills the buffer with the data at this offset. Some accessors return
+// less data than we asked for (e.g. for compressed files), so keep
+// reading until we have it all. Returns the number of bytes read.
+func yaraXreadBlock(
+	f accessors.ReadSeekCloser, offset uint64, buf []byte) int {
+	total := 0
+	for total < len(buf) {
+		// Try to seek to the start offset - if it does not work then
+		// don't worry about it - just start from the beginning. This
+		// is needed for scanning devices which may not advance their
+		// own file pointer when read so we force a seek on each read.
+		_, _ = f.Seek(int64(offset)+int64(total), 0)
+
+		// We can get the last of the data together with an EOF.
+		n, err := f.Read(buf[total:])
+		total += n
+		if n == 0 || err != nil {
+			break
+		}
+	}
+	return total
+}
+
 // Reports all hits in the match and includes any required context. We
 // report one row per matching string in the signature, unless no
 // strings match in which case we report a single row for the
@@ -514,12 +551,18 @@ type yaraXscanReporter struct {
 	filename       *accessors.OSPath
 	base_offset    uint64
 	end            uint64
-	reader         io.ReaderAt
 	ctx            context.Context
 
+	// Where to read the context of a hit, and the file offset where
+	// this reader starts.
+	reader        io.ReaderAt
+	reader_offset uint64
+
 	// Internal scan state
-	scope vfilter.Scope
-	rules *yara_x.Rules
+	scope      vfilter.Scope
+	rules      *yara_x.Rules
+	buf        []byte
+	can_finish bool
 
 	// How many hits we already reported.
 	hits int64
@@ -593,7 +636,8 @@ func (self *yaraXscanReporter) ReportMatch(rule *yara_x.Rule) {
 
 	// If the rule matches multiple strings, emit one string per row.
 	for _, match_string := range matches {
-		if already_reported && match_string.Offset < self.first_block_end {
+		file_offset := self.reader_offset + match_string.Offset
+		if already_reported && file_offset < self.first_block_end {
 			continue
 		}
 
@@ -624,7 +668,7 @@ func (self *yaraXscanReporter) ReportMatch(rule *yara_x.Rule) {
 			FileName: self.filename,
 			String: &YaraHit{
 				Name:    match_string.Name,
-				Offset:  match_string.Offset,
+				Offset:  file_offset,
 				Data:    data,
 				HexData: strings.Split(hex.Dump(data), "\n"),
 			},
