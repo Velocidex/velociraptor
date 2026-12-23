@@ -1088,26 +1088,41 @@ body.vscode-dark {
 }
 
 /* Scrollbar styling - Square edges */
-.vscode-dark ::-webkit-scrollbar {
-  width: 14px;
-  height: 14px;
+.vscode-dark {
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 }
 
-.vscode-dark ::-webkit-scrollbar-track {
-  background: var(--color-scrollbar-track);
+@media (prefers-contrast: more) {
+  .vscode-dark {
+    --color-scrollbar-track: #000000;
+    --color-scrollbar-thumb: #FFFFFF;
+    --color-scrollbar-thumb-hover: #FFFFFF;
+  }
 }
 
-.vscode-dark ::-webkit-scrollbar-thumb {
-  background: var(--color-scrollbar-thumb);
-  border-radius: 0;
-}
+/* Legacy WebKit fallback for browsers without standard scrollbar-color. */
+@supports not (scrollbar-color: auto) {
+  .vscode-dark ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
 
-.vscode-dark ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-scrollbar-thumb-hover);
-}
+  .vscode-dark ::-webkit-scrollbar-track {
+    background: var(--color-scrollbar-track);
+  }
 
-.vscode-dark ::-webkit-scrollbar-corner {
-  background: var(--color-canvas-background);
+  .vscode-dark ::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar-thumb);
+    border-radius: 0;
+  }
+
+  .vscode-dark ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-scrollbar-thumb-hover);
+  }
+
+  .vscode-dark ::-webkit-scrollbar-corner {
+    background: var(--color-canvas-background);
+  }
 }
 
 /* Badge styling */
