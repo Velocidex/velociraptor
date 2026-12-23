@@ -410,10 +410,6 @@ body.ncurses-light {
 }
 
 /* Buttons */
-.ncurses-light .button.close:focus {
-  outline: none;
-}
-
 .ncurses-light .btn,
 .ncurses-light .btn-outline-default
 .ncurses-light .btn.btn-default,
@@ -1188,7 +1184,6 @@ body.ncurses-light {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
   border-top: 1px solid white;
   border-left: 1px solid white;
   border-right: 1px solid black;
@@ -1200,7 +1195,6 @@ body.ncurses-light {
   background: var(--color-accent-100);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 .ncurses-light .modal-footer {

@@ -155,7 +155,7 @@ class VeloNavigator extends Component {
                     <span className="sr-only">{T("Toggle Main Menu")}</span>
                   </button>
                 </ToolTip>
-                <a href="#welcome">
+                <a href="#welcome" aria-label={T("Welcome")}>
                   <img src={api.src_of(logo)} className="velo-logo" alt={T("Welcome")} />
                 </a>
                 <div
@@ -345,10 +345,13 @@ class VeloNavigator extends Component {
                           let icon_url = x.icon_url;
                           let img = [];
                           if(icon_url) {
-                              img = <img
+                              img = <span
                                       className="sidebar-icon"
-                                      alt=""
-                                      src={api.src_of(icon_url)}
+                                      aria-hidden="true"
+                                      style={{
+                                          "--sidebar-icon-src":
+                                              `url(${JSON.stringify(api.src_of(icon_url))})`,
+                                      }}
                                     />;
                           } else {
                               img = <i className="navicon">

@@ -65,7 +65,7 @@ export class HexViewPopup extends React.Component {
             for(let i=0;i<10 && i<this.props.byte_array.length;i++) {
                 let c = this.props.byte_array[i];
                 if (c>0x20 && c<0x7e) {
-                    string_data += String.fromCharCode(c);
+                    string_data += String.fromCodePoint(c);
                 } else {
                     string_data += ".";
                 }
@@ -186,7 +186,7 @@ export default class HexView extends React.Component {
                 // Add a printable char for the text.
                 let safe = ".";
                 if (data[j] > 0x20 && data[j] < 0x7f) {
-                    safe = String.fromCharCode(data[j]);
+                    safe = String.fromCodePoint(data[j]);
                 };
 
                 if (this.shouldHighlight(base_offset + rowOffset + j)) {

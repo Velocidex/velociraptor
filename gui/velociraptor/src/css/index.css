@@ -1,6 +1,29 @@
+/* Tell the browser which color scheme the active theme uses so native UI
+   (scrollbars, form controls, the initial canvas) matches it. Theme classes
+   are set on body, so select on :root with :has(). */
+:root {
+  color-scheme: light;
+}
+
+:root:has(body.veloci-dark),
+:root:has(body.vscode-dark),
+:root:has(body.github-dimmed-dark),
+:root:has(body.coolgray-dark),
+:root:has(body.midnight),
+:root:has(body.ncurses-dark) {
+  color-scheme: dark;
+}
+
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
+}
+
+/* Keyboard focus ring; the theme's foreground color stays visible against
+   each theme's backgrounds. */
+:focus-visible {
+  outline: 3px solid var(--color-foreground);
+  outline-offset: 2px;
 }
 
 .toolbar-buttons {

@@ -26,6 +26,18 @@ import markdownit from 'markdown-it';
 
 import './sigma-editor.css';
 
+const encodeUTF8Base64 = (value) => {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return {
+        data: btoa(binary),
+        size: bytes.length,
+    };
+};
+
 const escapeHTML = function(htmlStr) {
    let str = htmlStr || "";
    return str.replace(/&/g, "&amp;")
@@ -82,11 +94,7 @@ class SigmaEditorDialog extends Component {
 
             } else {
                 const view = new Uint8Array(response.data);
-                let binary = '';
-                var len = view.byteLength;
-                for (var i = 0; i < len; i++) {
-                    binary += String.fromCharCode( view[ i ] );
-                }
+                let binary = new TextDecoder().decode(view);
                 let json_obj = JSONparse(binary);
                 let profiles = {};
                 _.each(json_obj, (v,k)=>{
@@ -366,7 +374,7 @@ details: "Field %%field_name%%"
                 this.setDefaultRule(selected_source);
             } else {
                 const view = new Uint8Array(response.data);
-                let rule = String.fromCharCode.apply(null, view);
+                let rule = new TextDecoder().decode(view);
                 this.setState({rule: rule});
             }
         }).catch(res=>{
@@ -413,13 +421,14 @@ details: "Field %%field_name%%"
     }
 
     saveRule = ()=>{
+        const encoded = encodeUTF8Base64(this.state.rule);
         api.post('v1/UploadNotebookAttachment', {
-            data: btoa(this.state.rule),
+            data: encoded.data,
             notebook_id: this.props.notebook_id,
             disable_attachment_id: true,
             cell_id: this.props.cell.cell_id,
             filename: this.state.selected_source + ".yaml",
-            size: this.state.rule.length,
+            size: encoded.size,
         }, this.source.token).then(response=>{
 
             // Save the rule then recalculate the cell to ensure we

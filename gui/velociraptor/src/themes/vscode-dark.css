@@ -97,8 +97,8 @@
   --color-resizer: #474849;
   --color-resizer-hover: #5A5B5C;
   --color-scrollbar-track: #1F1F1F;
-  --color-scrollbar-thumb: rgba(121, 121, 121, 0.4);
-  --color-scrollbar-thumb-hover: rgba(100, 100, 100, 0.7);
+  --color-scrollbar-thumb: #757575;
+  --color-scrollbar-thumb-hover: #A0A0A0;
 
   --color-cell-toolbar-background: #181818;
   --color-card-heading-background: #2B2B2B;
@@ -822,7 +822,6 @@ body.vscode-dark {
   opacity: 0.8;
   filter: invert(1);
   text-shadow: none;
-  outline: none;
 }
 
 .vscode-dark .modal-header .btn-close:hover,
@@ -830,7 +829,6 @@ body.vscode-dark {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 /* Notebooks */
@@ -1088,26 +1086,41 @@ body.vscode-dark {
 }
 
 /* Scrollbar styling - Square edges */
-.vscode-dark ::-webkit-scrollbar {
-  width: 14px;
-  height: 14px;
+.vscode-dark {
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 }
 
-.vscode-dark ::-webkit-scrollbar-track {
-  background: var(--color-scrollbar-track);
+@media (prefers-contrast: more) {
+  .vscode-dark {
+    --color-scrollbar-track: #000000;
+    --color-scrollbar-thumb: #FFFFFF;
+    --color-scrollbar-thumb-hover: #FFFFFF;
+  }
 }
 
-.vscode-dark ::-webkit-scrollbar-thumb {
-  background: var(--color-scrollbar-thumb);
-  border-radius: 0;
-}
+/* Legacy WebKit fallback for browsers without standard scrollbar-color. */
+@supports not (scrollbar-color: auto) {
+  .vscode-dark ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
 
-.vscode-dark ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-scrollbar-thumb-hover);
-}
+  .vscode-dark ::-webkit-scrollbar-track {
+    background: var(--color-scrollbar-track);
+  }
 
-.vscode-dark ::-webkit-scrollbar-corner {
-  background: var(--color-canvas-background);
+  .vscode-dark ::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar-thumb);
+    border-radius: 0;
+  }
+
+  .vscode-dark ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-scrollbar-thumb-hover);
+  }
+
+  .vscode-dark ::-webkit-scrollbar-corner {
+    background: var(--color-canvas-background);
+  }
 }
 
 /* Badge styling */

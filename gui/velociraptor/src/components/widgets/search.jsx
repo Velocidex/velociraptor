@@ -116,17 +116,15 @@ export default class SearchHex extends React.Component {
 
         } else if(search_type ==="hex") {
             search_term = search_term.replaceAll(" ", "");
-            let decoded = "";
-            for (let i = 0; i < search_term.length; i += 2) {
-                let char = search_term.substr(i, 2);
-                if(char.match(/[0-9a-f]{2}/i)) {
-                    decoded += String.fromCharCode(parseInt(char, 16));
-                } else {
-                    this.setState({search_term_error: "Invalid hex string"});
-                    this.props.set_highlights("search", []);
-                    return;
-                }
+            if (!/^(?:[0-9a-f]{2})*$/i.test(search_term)) {
+                this.setState({search_term_error: "Invalid hex string"});
+                this.props.set_highlights("search", []);
+                return;
             }
+            const hex = search_term.match(/[0-9a-f]{2}/gi) || [];
+            const bytes = new Uint8Array(
+                hex.map(c=>parseInt(c, 16)));
+            let decoded = new TextDecoder('latin1').decode(bytes);
 
             if (decoded) {
                 this.setState({search_term_error: ""});
