@@ -122,12 +122,27 @@
 
 }
 
-.midnight img.velo-logo {
-  filter: brightness(0) saturate(100%) invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
+.midnight a:has(> img.velo-logo) {
+  display: inline-block;
+}
+
+.midnight a:has(> img.velo-logo) > img.velo-logo {
+  display: none;
+}
+
+.midnight a:has(> img.velo-logo)::before {
+  content: "";
+  display: block;
+  width: 29px;
+  height: 36px;
+  margin: 5px;
+  background-color: var(--color-foreground-dimmed);
+  mask: url("../components/sidebar/velo.svg") no-repeat center / contain;
 }
 
 .midnight .sidebar-icon {
-  filter: brightness(0) saturate(100%) invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
+  background: var(--color-sidebar-foreground);
+  mask: var(--sidebar-icon-src) center / contain no-repeat;
 }
 
 body.midnight {
@@ -174,8 +189,7 @@ body.midnight {
   font-size: var(--font-size-base);
   /* background: #d5cbc3; */
   border: 1px solid #9c9184;
-  filter: invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
-  /* color: var(--color-foreground-inverse); */
+  color: var(--color-foreground);
   letter-spacing: 0.4px;
 }
 
@@ -184,8 +198,8 @@ body.midnight {
   font-size: var(--font-size-base);
   background: inherit;
   border: none;
+  color: var(--color-foreground);
   letter-spacing: 0.4px;
-  filter: invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
 }
 
 .midnight .monospace {
@@ -317,10 +331,6 @@ body.midnight {
 }
 
 /* Buttons */
-.midnight .button.close:focus {
-  outline: none;
-}
-
 .midnight .btn,
 .midnight .btn-default {
   font-family: var(--font-family-sans-serif);
@@ -935,7 +945,7 @@ body.midnight {
 }
 
 .midnight .report-viewer pre > a {
-  filter: brightness(0) saturate(100%) invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
+  color: var(--color-foreground-dimmed);
 }
 
 /* artifact search */
@@ -988,11 +998,12 @@ body.midnight {
 }
 
 .midnight .modal-header .btn-close {
+  --bs-btn-close-bg: none;
   color: var(--color-foreground-dimmed);
   opacity: 0.8;
-  filter: brightness(0) saturate(100%) invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414'/%3e%3c/svg%3e") center / 1em auto no-repeat;
   text-shadow: none;
-  outline: none;
 }
 
 .midnight .modal-header .btn-close:hover,
@@ -1000,7 +1011,6 @@ body.midnight {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 .midnight .modal-footer {
@@ -1011,7 +1021,7 @@ body.midnight {
 .midnight .modal-content pre {
   font-family: var(--font-family-monospace);
   background: inherit;
-  filter: invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
+  color: var(--color-foreground);
   font-size: inherit;
 }
 

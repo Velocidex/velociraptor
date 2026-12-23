@@ -51,7 +51,7 @@ func runQuery(t *testing.T,
 		Set("rows", generateRows("X", 10, 10)))
 
 	scope.SetGrouper(NewMergeSortGrouperFactory(config_obj, 3))
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	ctx := context.Background()
 
 	vql, err := vfilter.Parse("SELECT X, YX, count() AS Count FROM rows GROUP BY X ORDER BY X")

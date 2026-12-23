@@ -1,8 +1,7 @@
 import _ from 'lodash';
-import hex2a from "./utils";
+import hex2a, {formatDuration} from "./utils";
 import React from 'react';
 import Alert from 'react-bootstrap/Alert';
-import humanizeDuration from "humanize-duration";
 import api from '../core/api-service.jsx';
 
 import automated from "./por.json";
@@ -529,20 +528,11 @@ const Portuguese = {
     "All known Clients": "Todos os clientes conhecidos",
     "X per second": x=><>{x} por segundo</>,
     "HumanizeDuration": difference=>{
+        const duration = formatDuration(difference, "pt");
         if (difference<0) {
-            return <>
-                Em {humanizeDuration(difference, {
-                         round: true,
-                         language: "pt",
-                     })}
-            </>;
+            return <>Em {duration}</>;
         }
-        return <>
-            Antes de {humanizeDuration(difference, {
-                         round: true,
-                         language: "pt",
-                     })}
-        </>;
+        return <>Antes de {duration}</>;
     },
     "Transform table": "Tabela de Transformação",
     "Sort Column": "Ordenar Coluna",

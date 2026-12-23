@@ -333,7 +333,7 @@ func (self *ZipTestSuite) TestPermissions() {
 			Set("PathSpecScope", zip_scope_pathspec).
 			Set("PathSpecData", zip_data_pathspec).
 			Set("ZipContents", string(data)),
-		Logger: utils.WriteLogger{Writer: log_buffer, Prefix: "vql: "},
+		Logger: utils.NewWriteLoggerWithPrefix(log_buffer, "vql: "),
 	}
 
 	manager, err := services.GetRepositoryManager(self.ConfigObj)

@@ -98,6 +98,117 @@ Output: [
  }
 ]
 
+# We stop after the number of hits we asked for. Hits are counted
+# across all the rules, in the order the rules are declared.
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=1,
+files="aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ }
+]
+
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=3,
+files="aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 6
+ }
+]
+
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=10,
+files="aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 6
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 3
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 9
+ }
+]
+
+# The limit is for the entire file, even when scanning it in blocks.
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=4, blocksize=6,
+files="aa bb aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 3
+ },
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ }
+]
+
+# But each file has its own limit.
+Query: SELECT FileName, Rule, String.Offset
+FROM yara(rules=manyRules, number=2,
+files=["aa bb aa bb", "bb aa bb aa"], accessor="data")
+
+Output: [
+ {
+  "FileName": "aa bb aa bb",
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "FileName": "aa bb aa bb",
+  "Rule": "A",
+  "String.Offset": 0
+ },
+ {
+  "FileName": "bb aa bb aa",
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "FileName": "bb aa bb aa",
+  "Rule": "A",
+  "String.Offset": 3
+ }
+]
+
 # For "file" accessors we mmap the file and so blocksize is
 # ignored. This should work as above.
 Query: SELECT String.Offset, str(str=String.Data) AS Hit

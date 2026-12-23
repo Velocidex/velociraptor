@@ -171,6 +171,19 @@ func (self *ServerACLManager) CheckAccessInOrg(
 		return false, err
 	}
 	for _, permission := range permissions {
+		// ORG_ADMIN is only meaningful in the root org.
+		if permission == acls.ORG_ADMIN {
+			policy, err = self.GetPolicyInOrg(services.ROOT_ORG_ID)
+			if err != nil {
+				return false, err
+			}
+
+			ok, err := services.CheckAccessWithToken(policy, acls.ORG_ADMIN)
+			if !ok || err != nil {
+				return ok, err
+			}
+			continue
+		}
 		ok, err := services.CheckAccessWithToken(policy, permission)
 		if !ok || err != nil {
 			return ok, err

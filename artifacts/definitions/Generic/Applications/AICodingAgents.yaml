@@ -19,9 +19,11 @@ description: |
     maps are emitted (`EnvKeys`, `HeaderKeys`); their values are
     intentionally omitted so API keys and bearer tokens are not
     returned in query results.
-  * `Artifacts`: lists configuration, history, session database, and
-    MCP config files matching `ArtifactGlobs` with file size and
-    modification time.
+  * `Artifacts`: lists configuration, history, session database,
+    session transcript, and MCP config files matching `ArtifactGlobs`
+    with file size and modification time. Transcripts (`Kind` is
+    `transcript`) hold the agent's own record of a session, including
+    subagent sessions. Only file metadata is returned, not content.
   * `Skills`: lists each agent skill (a folder with a `SKILL.md` file)
     and Claude Code command file, with the highest severity and the
     names of the rules that flag it. `Origin` and `Installed` come from
@@ -127,18 +129,38 @@ parameters:
       Claude Code,settings,/home/*/.claude/settings*.json
       Claude Code,settings,/Users/*/.claude/settings*.json
       Claude Code,settings,/root/.claude/settings*.json
+      Claude Code,transcript,C:/Users/*/.claude/projects/**/*.jsonl
+      Claude Code,transcript,/home/*/.claude/projects/**/*.jsonl
+      Claude Code,transcript,/Users/*/.claude/projects/**/*.jsonl
+      Claude Code,transcript,/root/.claude/projects/**/*.jsonl
       Cursor,session_db,C:/Users/*/AppData/Roaming/Cursor/User/globalStorage/state.vscdb
       Cursor,session_db,/home/*/.config/Cursor/User/globalStorage/state.vscdb
       Cursor,session_db,/Users/*/Library/Application Support/Cursor/User/globalStorage/state.vscdb
       Cursor,session_db,C:/Users/*/.cursor/chats/*/*/store.db
       Cursor,session_db,/home/*/.cursor/chats/*/*/store.db
       Cursor,session_db,/Users/*/.cursor/chats/*/*/store.db
+      Cursor,transcript,C:/Users/*/.cursor/projects/*/agent-transcripts/**/*.jsonl
+      Cursor,transcript,/home/*/.cursor/projects/*/agent-transcripts/**/*.jsonl
+      Cursor,transcript,/Users/*/.cursor/projects/*/agent-transcripts/**/*.jsonl
+      Cursor,transcript,/root/.cursor/projects/*/agent-transcripts/**/*.jsonl
       OpenAI Codex,config,C:/Users/*/.codex/config.toml
       OpenAI Codex,config,/home/*/.codex/config.toml
       OpenAI Codex,config,/Users/*/.codex/config.toml
       OpenAI Codex,history,C:/Users/*/.codex/history.jsonl
       OpenAI Codex,history,/home/*/.codex/history.jsonl
       OpenAI Codex,history,/Users/*/.codex/history.jsonl
+      OpenAI Codex,transcript,C:/Users/*/.codex/sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,/home/*/.codex/sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,/Users/*/.codex/sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,/root/.codex/sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,C:/Users/*/.codex/archived_sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,/home/*/.codex/archived_sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,/Users/*/.codex/archived_sessions/**/rollout-*.jsonl*
+      OpenAI Codex,transcript,/root/.codex/archived_sessions/**/rollout-*.jsonl*
+      Gemini CLI,transcript,C:/Users/*/.gemini/tmp/*/chats/**/*.json*
+      Gemini CLI,transcript,/home/*/.gemini/tmp/*/chats/**/*.json*
+      Gemini CLI,transcript,/Users/*/.gemini/tmp/*/chats/**/*.json*
+      Gemini CLI,transcript,/root/.gemini/tmp/*/chats/**/*.json*
       OpenCode,session_db,C:/Users/*/.local/share/opencode/opencode.db
       OpenCode,session_db,/home/*/.local/share/opencode/opencode.db
       OpenCode,session_db,/Users/*/.local/share/opencode/opencode.db
@@ -160,6 +182,14 @@ parameters:
       OpenClaw,config,C:/Users/*/.openclaw/*.json
       OpenClaw,config,/home/*/.openclaw/*.json
       OpenClaw,config,/Users/*/.openclaw/*.json
+      OpenClaw,session_db,C:/Users/*/.openclaw/agents/*/agent/openclaw-agent.sqlite
+      OpenClaw,session_db,/home/*/.openclaw/agents/*/agent/openclaw-agent.sqlite
+      OpenClaw,session_db,/Users/*/.openclaw/agents/*/agent/openclaw-agent.sqlite
+      OpenClaw,session_db,/root/.openclaw/agents/*/agent/openclaw-agent.sqlite
+      OpenClaw,transcript,C:/Users/*/.openclaw/agents/*/sessions/*
+      OpenClaw,transcript,/home/*/.openclaw/agents/*/sessions/*
+      OpenClaw,transcript,/Users/*/.openclaw/agents/*/sessions/*
+      OpenClaw,transcript,/root/.openclaw/agents/*/sessions/*
   - name: HomeGlob
     description: |
       Glob of the home folders to search for skills. Do not start it with

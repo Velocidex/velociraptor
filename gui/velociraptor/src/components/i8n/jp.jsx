@@ -1,10 +1,9 @@
 import _ from 'lodash';
-import hex2a from "./utils";
+import hex2a, {formatDuration} from "./utils";
 import api from '../core/api-service.jsx';
 
 import React from 'react';
 import Alert from 'react-bootstrap/Alert';
-import humanizeDuration from "humanize-duration";
 
 import automated from "./jp.json";
 
@@ -506,20 +505,11 @@ const Japanese = {
     "All known Clients": "既存のクライアント",
     "X per second": x=><>{x}毎秒</>,
     "HumanizeDuration": difference=>{
+      const duration = formatDuration(difference, "ja");
       if (difference<0) {
-          return <>
-                   In {humanizeDuration(difference, {
-                       round: true,
-                       language: "ja",
-                   })}
-                 </>;
+          return <>In {duration}</>;
       }
-      return <>
-               {humanizeDuration(difference, {
-                   round: true,
-                   language: "ja",
-               })} 前
-             </>;
+      return <>{duration} 前</>;
     },
     "Transform table": "トランスフォームテーブル",
     "Sort Column": "カラムのソート",

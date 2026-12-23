@@ -12,6 +12,7 @@ import (
 	"os"
 	"regexp"
 	"sync"
+	"text/template"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -639,8 +640,8 @@ func ExportNotebookToHTML(
 					}
 					return fmt.Sprintf(`<a href="#" onclick="downloadFile('%s', '%s')">%s</a>`,
 						data,
-						html.EscapeString(filename),
-						html.EscapeString(filename))
+						template.JSEscapeString(filename),
+						template.JSEscapeString(filename))
 				})
 
 			// Expand tables

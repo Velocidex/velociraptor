@@ -304,10 +304,6 @@ body.coolgray-dark {
 }
 
 /* Buttons */
-.coolgray-dark .button.close:focus {
-  outline: none;
-}
-
 .coolgray-dark .btn,
 .coolgray-dark .btn-default {
   font-family: var(--font-family-sans-serif);
@@ -952,7 +948,6 @@ body.coolgray-dark {
   opacity: 0.8;
   filter: invert(1);
   text-shadow: none;
-  outline: none;
 }
 
 .coolgray-dark .modal-header .btn-close:hover,
@@ -960,7 +955,6 @@ body.coolgray-dark {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 .coolgray-dark .modal-footer {

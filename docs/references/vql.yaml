@@ -10214,7 +10214,7 @@
 
     {{% /notice %}}
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: rules
     type: string
@@ -10238,7 +10238,7 @@
     description: The Yara variables to use.
   - name: number
     type: int64
-    description: Stop after this many hits (1).
+    description: Stop after this many hits across all rules (1).
   category: windows
   metadata:
     File: vql/common/yara.go
@@ -16214,6 +16214,16 @@
     libyara is unable to `mmap` the file, the plugin will switch to
     buffer scanning.
 
+    ### Limiting the number of hits.
+
+    The scan of each file stops after `number` hits (by default
+    1). Hits are counted across all the rules, and rules are reported
+    in the order they are declared. Therefore by default only the first
+    matching rule is reported for each file.
+
+    To see hits from all the matching rules, increase `number` and
+    declare the most important rules first.
+
     ### Rate limiting and throttling.
 
     Because this plugin works by calling the underlying C library,
@@ -16254,7 +16264,7 @@
     signatures can be easily invalidated, robust rules typically have
     other conditions as a fallback so the impact should be minimal.
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: rules
     type: string
@@ -16278,7 +16288,7 @@
     description: End scanning at this offset (100mb)
   - name: number
     type: int64
-    description: Stop after this many hits (1).
+    description: Stop scanning each file after this many hits across all rules (1).
   - name: blocksize
     type: uint64
     description: Blocksize for scanning (1mb).

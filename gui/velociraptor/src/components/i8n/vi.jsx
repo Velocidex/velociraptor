@@ -1,8 +1,7 @@
 import _ from 'lodash';
-import hex2a from "./utils";
+import hex2a, {formatDuration} from "./utils";
 import React from 'react';
 import Alert from 'react-bootstrap/Alert';
-import humanizeDuration from "humanize-duration";
 import api from '../core/api-service.jsx';
 
 import automated from "./vi.json";
@@ -101,20 +100,11 @@ const Vietnamese = {
 
     "X per second": x=><>{x} mỗi giây</>,
     "HumanizeDuration": difference=>{
+        const duration = formatDuration(difference, "vi");
         if (difference<0) {
-            return <>
-                     In {humanizeDuration(difference, {
-                         round: true,
-                         language: "vi",
-                     })}
-                   </>;
+            return <>In {duration}</>;
         }
-        return <>
-                 {humanizeDuration(difference, {
-                     round: true,
-                     language: "vi",
-                 })} trước
-               </>;
+        return <>{duration} trước</>;
     },
     "EventMonitoringCard":
     <>

@@ -261,10 +261,6 @@ body.github-dimmed-dark {
 
 /* Buttons */
 
-.github-dimmed-dark .button.close:focus {
-  outline: none;
-}
-
 .github-dimmed-dark .btn,
 .github-dimmed-dark .btn-default {
   font-family: var(--font-family-sans-serif);
@@ -786,7 +782,6 @@ body.github-dimmed-dark {
   opacity: 0.8;
   filter: invert(1);
   text-shadow: none;
-  outline: none;
 }
 
 .github-dimmed-dark .modal-header .btn-close:hover,
@@ -794,7 +789,6 @@ body.github-dimmed-dark {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 .github-dimmed-dark .modal-footer {

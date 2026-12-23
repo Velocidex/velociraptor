@@ -154,14 +154,14 @@ require (
 	gopkg.in/gomail.v2 v2.0.0-20160411212932-81ebce5c23df
 	howett.net/plist v1.0.1
 	software.sslmate.com/src/go-pkcs12 v0.2.0
-	www.velocidex.com/golang/evtx v0.2.1-0.20261221091829-239c3f0ee19d
+	www.velocidex.com/golang/evtx v0.2.1-0.20261222052740-72e6c1a4b7fc
 	www.velocidex.com/golang/go-ese v0.2.1-0.20260812030448-458e8abf4a57
-	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261218001132-508d89bb3c16
+	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261222052749-a2e19030512d
 	www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68
 	www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
 	www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
-	www.velocidex.com/golang/vfilter v0.0.0-20261214022734-402bc7aaf77c
+	www.velocidex.com/golang/vfilter v0.0.0-20261222021835-495c80bde73d
 	www.velocidex.com/golang/vtypes v0.0.0-20261127125624-ce9d69458e26
 )
 

@@ -39,6 +39,32 @@ Queries:
       ])
     ORDER BY File
 
+  # The default ArtifactGlobs must reach the session transcripts, which sit
+  # several directories below each agent's own folder. This runs the /home/
+  # globs shipped with the artifact against the fixtures.
+  - |
+    LET Definition = SELECT parameters
+      FROM artifact_definitions(names="Generic.Applications.AICodingAgents")
+  - |
+    LET GlobParameter = SELECT *
+      FROM foreach(row=Definition[0].parameters)
+      WHERE name = "ArtifactGlobs"
+  - |
+    LET DefaultGlobs <= SELECT Agent, Kind, srcDir + AgentDir + Glob AS Glob
+      FROM parse_csv(accessor="data", filename=GlobParameter[0].default)
+      WHERE Glob =~ (AgentDir + "/home/")
+  - |
+    SELECT Agent, Kind, User,
+           regex_replace(
+             source=regex_replace(source=OSPath.String, re='''[\\]''', replace="/"),
+             re="^.+/alice/", replace="") AS File
+    FROM Artifact.Generic.Applications.AICodingAgents(
+      source="Artifacts",
+      Accessor="file",
+      ArtifactGlobs=DefaultGlobs)
+    WHERE Kind =~ "transcript|session_db"
+    ORDER BY File
+
   # Skills source: one row for each skill or command, whichever agent,
   # plugin or project it belongs to. An agent without its own row in
   # SkillGlobs is named after its folder. A skill in a marketplace clone or

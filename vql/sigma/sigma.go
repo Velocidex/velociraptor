@@ -93,12 +93,15 @@ func (self SigmaPlugin) Call(
 			}
 		}
 
+		sub_ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
 		// Build a new evaluation context around the rules. This binds
 		// the rules to the log sources. Only the relevant log sources
 		// will be evaluated - i.e. only those that have some rules
 		// watching them.
 		sigma_context, err := NewSigmaContext(
-			ctx, scope, rules,
+			sub_ctx, scope, rules,
 			arg.FieldMappings, log_sources,
 			arg.DefaultDetails, arg.Debug)
 		if err != nil {
@@ -111,8 +114,12 @@ func (self SigmaPlugin) Call(
 			sigma_context.total_rules, len(rules), len(sigma_context.runners),
 			sigma_context.fieldmappings.Len())
 
-		for row := range sigma_context.Rows(ctx, scope) {
-			output_chan <- row
+		for row := range sigma_context.Rows(sub_ctx, scope) {
+			select {
+			case <-sub_ctx.Done():
+				return
+			case output_chan <- row:
+			}
 		}
 		scope.Log("INFO:sigma: Completed with %v hits", sigma_context.GetHitCount())
 	}()

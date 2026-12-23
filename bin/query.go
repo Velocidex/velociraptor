@@ -337,7 +337,7 @@ func doQuery() error {
 	}()
 
 	if *trace_vql_flag {
-		scope.SetTracer(utils.WriteLogger{Writer: os.Stderr, Prefix: "VQL Trace: "})
+		scope.SetTracer(utils.NewWriteLoggerWithPrefix(os.Stderr, "VQL Trace: "))
 	}
 	for _, query := range vql_queries {
 		statements, err := vfilter.MultiParse(query)

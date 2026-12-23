@@ -66,7 +66,7 @@ func (self *OverlayAccessorTestSuite) TestOverlay() {
 					})))
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 
-	scope.SetLogger(utils.WriteLogger{Writer: os.Stderr})
+	scope.SetLogger(utils.NewWriteLogger(os.Stderr))
 	accessor, err := accessors.GetAccessor("overlay", scope)
 	assert.NoError(self.T(), err)
 
