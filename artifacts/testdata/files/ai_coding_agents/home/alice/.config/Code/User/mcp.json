@@ -1,0 +1,11 @@
+{
+  // VS Code accepts comments and trailing commas.
+  "servers": {
+    "browser": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["sample-browser-mcp", "--home=https://example.test/"],
+    },
+    /* "disabled": { "command": "sample-disabled-mcp" }, */
+  },
+}

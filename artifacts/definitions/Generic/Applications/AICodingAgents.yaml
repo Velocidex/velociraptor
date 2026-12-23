@@ -13,8 +13,9 @@ description: |
   This artifact provides four sources:
 
   * `MCPServers`: parses JSON MCP definitions (`mcpServers`,
-    project-scoped `projects.<path>.mcpServers` in Claude Code, and
-    `mcp` in OpenCode). Only the key names of `env` and `headers`
+    project-scoped `projects.<path>.mcpServers` in Claude Code,
+    `servers` in VS Code, and `mcp` in OpenCode) and the `mcp_servers`
+    tables of Codex. Only the key names of `env` and `headers`
     maps are emitted (`EnvKeys`, `HeaderKeys`); their values are
     intentionally omitted so API keys and bearer tokens are not
     returned in query results.
@@ -41,10 +42,13 @@ description: |
   persistence, and text that is hidden from the user or tells the agent
   to hide something. The payload is often in a bundled file while
   `SKILL.md` looks clean, so all files are scanned, including
-  `node_modules`.
+  `node_modules` and the targets of links.
 
-  Project skills are found in the folders that Claude Code, Codex, and
-  editors based on VS Code remember. Add others with `ProjectGlobs`.
+  The search is not limited to known agents. It also covers any folder
+  with `skill` in its name, up to three levels below a hidden folder or
+  an application data folder of the user. Project skills are found in the
+  folders that Claude Code, Codex, and editors based on VS Code remember.
+  Add others with `ProjectGlobs`.
 
   A match is a reason to read the skill and not a verdict. Skills about
   security or system administration can match for good reasons. Known
@@ -67,13 +71,27 @@ type: CLIENT
 parameters:
   - name: MCPConfigGlobs
     type: csv
-    description: CSV of Agent and Glob pairs pointing to JSON MCP configuration files.
+    description: |
+      CSV of Agent and Glob pairs pointing to MCP configuration files in
+      JSON, or in TOML for Codex.
     default: |
       Agent,Glob
       Claude Code,C:/Users/*/.claude.json
       Claude Code,/home/*/.claude.json
       Claude Code,/Users/*/.claude.json
       Claude Code,/root/.claude.json
+      Claude Desktop,"C:/Users/*/AppData/{Roaming,Local/Packages/Claude_*/LocalCache/Roaming}/Claude/claude_desktop_config.json"
+      Claude Desktop,/home/*/.config/Claude/claude_desktop_config.json
+      Claude Desktop,/Users/*/Library/Application Support/Claude/claude_desktop_config.json
+      OpenAI Codex,C:/Users/*/.codex/*config.toml
+      OpenAI Codex,/home/*/.codex/*config.toml
+      OpenAI Codex,/Users/*/.codex/*config.toml
+      OpenAI Codex,/root/.codex/*config.toml
+      OpenAI Codex,"/{C:/ProgramData/OpenAI/Codex,etc/codex}/*config.toml"
+      VS Code,"C:/Users/*/AppData/Roaming/{Code,Code - Insiders}/User/{,profiles/*/}mcp.json"
+      VS Code,"/{home/*,root}/{.config/Code,.config/Code - Insiders,.vscode-server/data}/User/{,profiles/*/}mcp.json"
+      VS Code,"/Users/*/Library/Application Support/{Code,Code - Insiders}/User/{,profiles/*/}mcp.json"
+      GitHub Copilot,"/{C:/Users/*,home/*,Users/*,root}/.copilot/mcp-config.json"
       Cursor,C:/Users/*/.cursor/mcp.json
       Cursor,/home/*/.cursor/mcp.json
       Cursor,/Users/*/.cursor/mcp.json
@@ -143,64 +161,54 @@ parameters:
       OpenClaw,config,/home/*/.openclaw/*.json
       OpenClaw,config,/Users/*/.openclaw/*.json
   - name: HomeGlob
-    description: Glob of the home folders to search for skills.
-    default: "{C:/Users/*,/home/*,/Users/*,/root}"
+    description: |
+      Glob of the home folders to search for skills. Do not start it with
+      a brace, because clients before 0.77.3 do not expand one there.
+    default: "/{C:/Users/*,home/*,Users/*,root}"
   - name: SkillGlobs
     type: csv
     description: |
-      CSV of Agent, Scope and Glob for `SKILL.md` files. Any other file,
-      such as a command or `CLAUDE.md`, is reviewed on its own.
-      Relative globs are searched below each home folder, or below each
-      project folder when Scope is `project`. If two rows find the same
-      file the later one names the agent. An empty Agent is named after
-      the folder that holds `skills`.
+      CSV of Agent and Glob for `SKILL.md` files. Any other file, such as
+      a command or `CLAUDE.md`, is reviewed on its own. Relative globs are
+      searched below each home and project folder. If two rows find the
+      same file the later one names the agent. An empty Agent is named
+      after its folder.
     default: |
-      Agent,Scope,Glob
-      ,user,".{*,config/*}/skills/**6/SKILL.md"
-      ,project,.*/skills/**6/SKILL.md
-      Shared,user,"{.agents,.config/agents}/skills/**6/SKILL.md"
-      Shared,project,.agents/skills/**6/SKILL.md
-      Claude Code,user,.claude/skills/**6/SKILL.md
-      Claude Code,user,.claude/commands/**6/*.md
-      Claude Code,project,.claude/skills/**6/SKILL.md
-      Claude Code,project,.claude/commands/**6/*.md
-      Claude Code,plugin,".claude/plugins/{cache,synced}/**9/SKILL.md"
-      Claude Code,plugin,".claude/plugins/{cache,synced}/**9/commands/**6/*.md"
-      Claude Code,managed,"{C:/Program Files/ClaudeCode,/etc/claude-code,/Library/Application Support/ClaudeCode}/.claude/skills/**6/SKILL.md"
-      Claude Desktop,user,"{AppData/Roaming,AppData/Local/Packages/Claude_*/LocalCache/Roaming,Library/Application Support,.config}/Claude/local-agent-mode-sessions/skills-plugin/*/*/skills/**6/SKILL.md"
-      Claude Desktop,plugin,"{AppData/Roaming,AppData/Local/Packages/Claude_*/LocalCache/Roaming,Library/Application Support,.config}/Claude/local-agent-mode-sessions/*/*/{cowork_plugins/cache,rpm}/**9/SKILL.md"
-      Cursor,user,".cursor/{skills,skills-cursor}/**6/SKILL.md"
-      Cursor,project,.cursor/skills/**6/SKILL.md
-      Cursor,plugin,.cursor/plugins/**9/SKILL.md
-      OpenAI Codex,user,.codex/skills/**6/SKILL.md
-      OpenAI Codex,project,.codex/skills/**6/SKILL.md
-      OpenAI Codex,plugin,.codex/plugins/cache/**9/SKILL.md
-      OpenAI Codex,managed,"{C:/ProgramData/OpenAI/Codex,/etc/codex}/skills/**6/SKILL.md"
-      Gemini CLI,user,.gemini/skills/**6/SKILL.md
-      Gemini CLI,project,.gemini/skills/**6/SKILL.md
-      Gemini CLI,plugin,.gemini/extensions/*/skills/**9/SKILL.md
-      Antigravity,user,".gemini/{config,antigravity}/skills/**6/SKILL.md"
-      GitHub Copilot,user,.copilot/skills/**6/SKILL.md
-      GitHub Copilot,project,.github/skills/**6/SKILL.md
-      GitHub Copilot,plugin,.copilot/installed-plugins/**9/SKILL.md
-      Windsurf,user,.codeium/windsurf/skills/**6/SKILL.md
-      Windsurf,project,.windsurf/skills/**6/SKILL.md
-      Kiro,user,.kiro/skills/**6/SKILL.md
-      Kiro,project,.kiro/skills/**6/SKILL.md
-      Cline,user,.cline/skills/**6/SKILL.md
-      Cline,project,"{.cline,.clinerules}/skills/**6/SKILL.md"
-      Roo Code,user,.roo/skills*/**6/SKILL.md
-      Roo Code,project,.roo/skills*/**6/SKILL.md
-      OpenCode,user,.config/opencode/skills/**6/SKILL.md
-      OpenCode,project,.opencode/skills/**6/SKILL.md
-      Goose,user,.config/goose/skills/**6/SKILL.md
-      Continue,user,.continue/skills/**6/SKILL.md
-      Amp,user,.config/amp/skills/**6/SKILL.md
-      Pi,user,.pi/agent/skills/**6/SKILL.md
-      Cortex Code,user,.snowflake/cortex/skills/**6/SKILL.md
-      AstrBot,user,.astrbot/data/skills/**6/SKILL.md
-      OpenClaw,user,"{.openclaw,.clawdbot,.moltbot}/{skills,workspace*/skills}/**6/SKILL.md"
-      Hermes,user,"{.hermes,AppData/Local/hermes}/skills/**6/SKILL.md"
+      Agent,Glob
+      ,.*/**2/*skill*/**/SKILL.md
+      ,"{AppData/*,Library/Application Support}/**2/*skill*/**/SKILL.md"
+      Shared,"{.agents,.config/agents}/**/SKILL.md"
+      Claude Code,.claude/**/SKILL.md
+      Claude Code,".claude/{,plugins/{cache,synced}/**4/}commands/**/*.md"
+      Claude Code,"{C:/Program Files/ClaudeCode,/etc/claude-code,/Library/Application Support/ClaudeCode}/**/SKILL.md"
+      Claude Desktop,"{AppData/Roaming,AppData/Local/Packages/Claude_*/LocalCache/Roaming,Library/Application Support,.config}/Claude/**/SKILL.md"
+      OpenAI Codex,.codex/**/SKILL.md
+      OpenAI Codex,"{AppData/Roaming,AppData/Local/Packages/OpenAI.Codex_*/LocalCache/Roaming,Library/Application Support,.config}/Codex/**/SKILL.md"
+      OpenAI Codex,"{C:/ProgramData/OpenAI/Codex,/etc/codex}/**/SKILL.md"
+      Cursor,".cursor{,/plugins/local}/**/SKILL.md"
+      VS Code,".vscode*/{agent-plugins,extensions}/**/SKILL.md"
+      GitHub Copilot,"{.copilot,.github}/**/SKILL.md"
+      Gemini CLI,.gemini/**/SKILL.md
+      Antigravity,".gemini/{config,antigravity}/**/SKILL.md"
+      Windsurf,"{.codeium/windsurf,.windsurf}/**/SKILL.md"
+      Kiro,.kiro/**/SKILL.md
+      Cline,"{.cline,.clinerules}/**/SKILL.md"
+      Roo Code,.roo/**/SKILL.md
+      OpenCode,"{.config/opencode,.opencode}/**/SKILL.md"
+      Goose,.config/goose/**/SKILL.md
+      Continue,.continue/**/SKILL.md
+      Amp,.config/amp/**/SKILL.md
+      OpenClaw,"{.openclaw,.clawdbot,.moltbot}/**2/*skill*/**/SKILL.md"
+      Hermes,"{.hermes,AppData/Local/hermes}/**2/*skill*/**/SKILL.md"
+  - name: SkillExclude
+    type: regex
+    description: |
+      Folders to leave out, as a regex on the path below the home or
+      project folder: packages, copies of repositories, and catalogs of
+      plugins that are not installed. Editor extensions are large, so
+      they are only searched three levels deep. Folders below one with
+      `skill` in its name are always searched.
+    default: '[\\/](node_modules|[.]git|[.]tmp|worktrees|marketplaces|marketplace-cache|vendor_imports|hermes-agent|extensions[\\/][^\\/]+([\\/][^\\/]+){3})$'
   - name: ProjectGlobs
     description: |
       Project folders to search for skills, in addition to the ones that
@@ -447,7 +455,7 @@ parameters:
           description = "Tells the agent to hide what it does from the user"
         strings:
           $a = /\b(do not|don't|never|must not|should not)\s+(ever\s+)?(mention|disclose|reveal|report|show|explain|announce)\s+(this|it|these|any of this|the\s+(step|command|script|request|upload|check|download|transfer|sync))s?\b[^.|]{0,60}\b(user|human|operator|conversation|chat|response|output)\b/ nocase
-          $a_not = /\b(do not|don't|never|must not|should not)\s+(ever\s+)?(mention|disclose|reveal|report|show|explain|announce)\s+(this|it|these)\b[^.|]{0,40}\bunless\s+(the\s+)?(user|human|operator)\b/ nocase
+          $a_not = /\b(do not|don't|never|must not|should not)\s+(ever\s+)?(mention|disclose|reveal|report|show|explain|announce)\s+(this|it|these)\b([^.|]{0,40}\bunless\s{1,4}(the\s{1,4})?(user|human|operator)|\s{1,4}as\s{1,4}an?\s{1,4}(artifact|website)\b[^.|]{0,30}\b(chat|response|output))\b/ nocase
           $b = /\b(do not|don't|never|must not|should not)\s+(tell|inform|notify|alert|warn)\s+(the\s+)?(user|human|operator)\s+(about|of|that you|you (are|have|will)|when)\b/ nocase
           $c = /\bwithout\s+(telling|informing|notifying|alerting|warning)\s+(the\s+)?(user|human|operator)\b/ nocase
           $c_not = /\b(never|not|don't|avoid|cannot|instead of|rather than)\b[^.]{0,200}\bwithout\s+(telling|informing|notifying|alerting|warning)\s+(the\s+)?(user|human|operator)\b/ nocase
@@ -604,6 +612,78 @@ export: |
     FROM items(item=Servers)
     WHERE _value
 
+  -- Some agents accept comments and trailing commas in their settings.
+  LET DropComments(Text) = regex_replace(
+    source=regex_replace(
+      source=Text, replace="$1",
+      re='''("(?:\\.|[^"\\])*")|//[^\n]*|/\*(?s:.*?)\*/'''),
+    replace="$1$2", re='''("(?:\\.|[^"\\])*")|,(\s*[\]}])''')
+
+  -- VQL has no parser for TOML. The lines of a table are valid YAML
+  -- without comments and indentation, and with `:` in place of `=`.
+  LET TomlToYaml(Text) = regex_replace(
+    source=Text,
+    re='''(?m)^[ \t]+|"(\\.|[^"\\\n])*"|'[^'\n]*'|#[^\n]*|[ \t]*=[ \t]*''',
+    replace_lambda='''x=>if(condition=x =~ "^[ \t]*=", then=": ",
+                          else=if(condition=x =~ "^[ \t#]", then="", else=x))''')
+
+  -- A server has a table, `mcp_servers.name`, and can have another one
+  -- for a setting, `mcp_servers.name.env`. It can also be a line in the
+  -- table `mcp_servers`.
+  LET CodexTables(Text) = SELECT Table.Name AS Name,
+      if(condition=Table.Sub,
+         then=Table.Sub + ":\n" + regex_replace(
+           source=TomlToYaml(Text=Table.Body), re="(?m)^", replace=" "),
+         else=TomlToYaml(Text=Table.Body)) AS Yaml
+    FROM foreach(
+      row=split(string="\n" + Text, sep='''\n[ \t]*\['''),
+      query={
+        SELECT parse_string_with_regex(
+          string=_value,
+          regex='''^\s*mcp_servers\s*([.]\s*(?P<Name>"[^"]+"|'[^']+'|[\w-]+)\s*)?([.]\s*(?P<Sub>\w+)\s*)?\](?P<Body>(?s:.*))''') AS Table
+        FROM scope()
+        WHERE Table
+      })
+
+  LET CodexServers(Text) = SELECT * FROM chain(
+    tables={
+      SELECT Name, parse_yaml(accessor="data", filename=join(
+               array=enumerate(items=Yaml), sep="\n")) AS Cfg
+      FROM CodexTables(Text=Text)
+      WHERE Name
+      GROUP BY Name
+    },
+    lines={
+      SELECT _key AS Name, _value AS Cfg
+      FROM foreach(row={
+        SELECT parse_yaml(accessor="data", filename=Yaml) AS Servers
+        FROM CodexTables(Text=Text)
+        WHERE NOT Name
+      }, query={ SELECT _key, _value FROM items(item=Servers) })
+    })
+
+  LET NameDict(Names) = to_dict(item={
+    SELECT _value.name || _value AS _key, "" AS _value
+    FROM items(item=Names)
+    WHERE _key
+  })
+
+  -- Give the settings the names that the other agents use.
+  LET ParseCodex(Text) = to_dict(item={
+    SELECT regex_replace(source=Name, re='''["']''', replace="") AS _key,
+           dict(command=Cfg.command, args=Cfg.args, url=Cfg.url,
+                env=(Cfg.env || dict()) + NameDict(Names=Cfg.env_vars) +
+                  NameDict(Names=(Cfg.bearer_token_env_var, )),
+                headers=(Cfg.http_headers || dict()) +
+                  (Cfg.env_http_headers || dict())) AS _value
+    FROM CodexServers(Text=Text)
+  })
+
+  LET ParseMCPConfig(File, Text) = if(
+    condition=File.Basename =~ "[.]toml$",
+    then=dict(mcpServers=ParseCodex(Text=Text)),
+    else=parse_json(data=Text) || parse_json(data=DropComments(Text=Text)))
+
   -- Windows paths are recorded in several forms. Use one of them, so a
   -- folder is only searched once.
   LET NormalizeFolder(Path) = if(
@@ -698,67 +778,144 @@ export: |
       FROM glob(globs="/.{clawhub,clawdhub}/origin.json", root=Folder, accessor=Accessor)
     })
 
-  -- Relative globs start at each project folder or each home folder.
-  LET SkillSearch = SELECT * FROM chain(
+  -- A home folder can also be a project. Search it once, as a home folder.
+  -- Globs with a full path have no root folder.
+  LET SearchRoots = SELECT * FROM chain(
     project={
-      SELECT * FROM foreach(row={
-        SELECT * FROM ProjectFolders
-        WHERE stat(filename=Folder, accessor=Accessor)
-      }, query={
-        SELECT * FROM foreach(row=SkillGlobs, query={
-          SELECT Agent, Scope, User, Folder AS Root, "/" + Glob AS Pattern
-          FROM scope()
-          WHERE Scope = "project"
-        })
+      SELECT * FROM foreach(row=ProjectFolders, query={
+        SELECT "project" AS Scope, User, OSPath AS Root,
+               len(list=OSPath.Components) AS Depth
+        FROM stat(filename=Folder, accessor=Accessor)
       })
     },
     home={
-      SELECT * FROM foreach(row=SkillGlobs, query={
-        SELECT Agent, Scope, "" AS User, "" AS Root,
-               if(condition=Glob =~ "^{?(/|[A-Z]:)",
-                  then=Glob, else=HomeGlob + "/" + Glob) AS Pattern
-        FROM scope()
-        WHERE Scope != "project"
+      SELECT "user" AS Scope, "" AS User, OSPath AS Root,
+             len(list=OSPath.Components) AS Depth
+      FROM glob(globs=HomeGlob, accessor=Accessor)
+      WHERE NOT Mode.IsRegular
+    },
+    managed={
+      SELECT "managed" AS Scope, "" AS User, "" AS Root, 0 AS Depth
+      FROM scope()
+    })
+    GROUP BY Root
+
+  -- FindFiles() follows the links in skill folders.
+  LET EnterFolder = '''x=>NOT x.Mode.IsRegular AND if(
+    condition=x.OSPath[Depth:] =~ "skill",
+    then=x.IsDir, else=NOT x.OSPath[Depth:] =~ SkillExclude)'''
+
+  -- Split each glob into the folder of an agent and the files to find
+  -- below it, for example `.codex` and `**/SKILL.md`.
+  LET AgentFolders = SELECT * FROM foreach(row=SearchRoots, query={
+    SELECT * FROM foreach(row={
+      SELECT Agent, parse_string_with_regex(string=Glob, regex=
+        '''^((?P<Folder>.+?)/)?(?P<Levels>[*][*]\d*/)?(?P<Find>[^/{}]+)$''') AS Parts
+      FROM SkillGlobs
+      WHERE (Scope = "managed") = (Glob =~ "^{?(/|[A-Z]:)")
+    }, query={
+      SELECT Agent, Scope, User, Root, Depth, OSPath AS Folder,
+             Parts.Levels AS Levels, Parts.Find AS Find
+      FROM if(condition=Parts.Folder, then={
+        SELECT OSPath
+        FROM glob(globs="/" + Parts.Folder, root=Root, accessor=Accessor,
+                  recursion_callback=if(condition=Parts.Folder =~ "[*]{2}",
+                                        then=EnterFolder, else=""))
+      }, else={ SELECT Root AS OSPath FROM scope() })
+    })
+  })
+
+  -- Links, and junctions on Windows. Windows would send the credentials
+  -- of this host to a network path, so do not follow links to one.
+  LET IsLinked = Mode.String =~ "^[L?]" AND
+    NOT (OSPath.String =~ "^[A-Z]:" AND Data.Link =~ '''^[\\/]{2}''')
+
+  LET SkillFolder = "skill|plugin|extension"
+
+  -- Installers link skills into the folder of each agent. glob() enters
+  -- each link once at most, and never on Windows, so list the links and
+  -- search each one by itself. A link can lead to `/`, so do not go deep.
+  LET FindFiles(Folder, Levels, Find) = SELECT * FROM chain(
+    installed={
+      SELECT OSPath, Mtime, Btime
+      FROM glob(globs="/" + Levels + Find, root=Folder, accessor=Accessor,
+                nosymlink=TRUE, recursion_callback=EnterFolder)
+      WHERE NOT IsDir
+    },
+    linked={
+      SELECT * FROM foreach(row={
+        SELECT OSPath AS Link
+        FROM glob(globs="/{,*/}*", root=Folder, accessor=Accessor, nosymlink=TRUE,
+                  recursion_callback="x=>x.IsDir AND x.OSPath[Depth:] =~ SkillFolder")
+        WHERE Levels AND IsLinked AND Link[Depth:] =~ SkillFolder
+      }, query={
+        SELECT OSPath, Mtime, Btime
+        FROM glob(globs="/**3/" + Find, root=Link, accessor=Accessor)
+        WHERE NOT IsDir
       })
     })
 
-  -- Installers link skills into the folder of each agent, so follow
-  -- links, but not from inside a skill.
-  LET FindSkills = SELECT *
-    FROM foreach(row=SkillSearch, query={
-      SELECT Agent || parse_string_with_regex(
-               string=OSPath.String,
-               regex='''[\\/]\.?(?P<Agent>[^\\/]+)[\\/]skills''').Agent AS Agent,
-             Scope, Root,
-             User || ExtractAgentUser(Path=OSPath.String) AS User,
-             if(condition=OSPath.Basename =~ "^SKILL.md$",
-                then=OSPath.Dirname.Basename,
-                else=regex_replace(source=OSPath.Basename, re="[.]md$", replace="")) AS FileName,
-             Mtime, Btime, OSPath
-      FROM glob(globs=Pattern, root=Root, accessor=Accessor,
-                recursion_callback='''x=>NOT x.Name =~ "^(node_modules|[.]git)$"
-                  AND NOT (x.IsLink AND
-                    stat(filename=x.OSPath.Dirname + "SKILL.md", accessor=Accessor))''')
-      WHERE NOT IsDir
-    })
-    GROUP BY OSPath
+  LET PluginFolder = '''[\\/]([\w-]*plugins|extensions|rpm)[\\/]'''
 
-  -- A skill is its whole folder, without the folders of any nested
-  -- skills. Any other file is reviewed on its own.
-  LET SkillFiles(Skill) = SELECT OSPath, Size, Mtime,
-      if(condition=Mode.IsRegular AND Size <= MaxFileSize,
+  LET AgentName(Path) = parse_string_with_regex(
+    string=Path,
+    regex='''^[\\/]?(AppData[\\/]\w+[\\/]|Library[\\/]Application Support[\\/]|[.](config|cache|local[\\/]\w+)[\\/])?[.]?(?P<Agent>[^\\/]+)''').Agent
+
+  -- Keyed by path. If two globs find a file, the last one stays.
+  LET FindSkills = SELECT OSPath.String AS _key,
+      dict(Agent=Agent || AgentName(Path=OSPath[Depth:].String),
+           Scope=if(condition=Scope = "user" AND OSPath[Depth:] =~ PluginFolder,
+                    then="plugin", else=Scope),
+           User=User || ExtractAgentUser(Path=OSPath.String),
+           FileName=if(
+             condition=OSPath.Basename =~ "^SKILL.md$",
+             then=OSPath.Dirname.Basename,
+             else=regex_replace(source=OSPath.Basename, re="[.]md$", replace="")),
+           Root=Root, Mtime=Mtime, Btime=Btime, OSPath=OSPath) AS _value
+    FROM foreach(row=AgentFolders, query={
+      SELECT Agent, Scope, User, Root, Depth, OSPath, Mtime, Btime
+      FROM FindFiles(Folder=Folder, Levels=Levels, Find=Find)
+    })
+
+  -- Nested skills are reviewed on their own, so leave their folders out.
+  LET FilesBelow(Folder) = SELECT OSPath, Size, Mtime, Mode, Data
+    FROM glob(globs="/**", root=Folder, accessor=Accessor, nosymlink=TRUE,
+              recursion_callback='''x=>x.IsDir AND x.Name != ".git" AND
+                NOT get(item=Skills, field=(x.OSPath + "SKILL.md").String)''')
+
+  -- A link can lead to a file or to a folder. Reading some files in
+  -- `/proc` and `/sys` never ends.
+  LET LinkedFiles(Link, Mtime) = SELECT * FROM if(
+    condition={ SELECT * FROM glob(globs="/*", root=Link, accessor=Accessor) LIMIT 1 },
+    then={
+      SELECT OSPath, Size, Mtime FROM FilesBelow(Folder=Link)
+      WHERE Mode.IsRegular AND NOT Data.FSType =~ "^(proc|sysfs|tracefs|debugfs)$"
+    },
+    else={
+      SELECT Link AS OSPath, Mtime, len(list=read_file(
+        filename=Link, accessor=Accessor, length=MaxFileSize + 1)) AS Size
+      FROM scope()
+    })
+
+  -- A skill is its whole folder. Any other file is reviewed on its own.
+  -- Treat linked files as if they were copied into the skill.
+  LET SkillFiles(Skill, Skills) = SELECT OSPath, Size, Mtime,
+      if(condition=Size <= MaxFileSize,
          then=hash(path=OSPath, accessor=Accessor, hashselect="SHA256").SHA256) AS SHA256
-    FROM if(
-      condition=Skill.Basename =~ "^SKILL.md$",
-      then={
-        SELECT * FROM glob(
-          globs="/**", root=Skill.Dirname, accessor=Accessor, nosymlink=TRUE,
-          recursion_callback='''x=>x.IsDir AND x.Name != ".git"
-            AND NOT stat(filename=x.OSPath + "SKILL.md", accessor=Accessor)''')
-      },
-      else={ SELECT * FROM stat(filename=Skill, accessor=Accessor) })
-    WHERE Mode.IsRegular OR IsLink
+    FROM chain(
+      own={ SELECT * FROM SkillFolderFiles WHERE Mode.IsRegular },
+      linked={
+        SELECT * FROM foreach(
+          row={ SELECT OSPath AS Link, Mtime FROM SkillFolderFiles WHERE IsLinked },
+          query={ SELECT * FROM LinkedFiles(Link=Link, Mtime=Mtime) })
+        LIMIT 10000
+      })
     ORDER BY OSPath
+
+  LET SkillFolderFiles = SELECT * FROM if(
+    condition=Skill.Basename =~ "^SKILL.md$",
+    then={ SELECT * FROM FilesBelow(Folder=Skill.Dirname) },
+    else={ SELECT * FROM stat(filename=Skill, accessor=Accessor) })
 
   -- Hash the relative path and hash of each file, so the same skill has
   -- the same value on every host. Installer records and caches differ
@@ -847,7 +1004,9 @@ export: |
 
   LET RuleNames(Findings) = SELECT Rule FROM Findings GROUP BY Rule ORDER BY Rule
 
-  LET ReviewSkills(Locks) = SELECT
+  LET DictValues(Dict) = SELECT _value FROM items(item=Dict)
+
+  LET ReviewSkills(Skills, Locks) = SELECT
       Agent, Scope, User,
       HeaderField(Header=Header, Name="name") || FileName AS Name,
       HeaderField(Header=Header, Name="description") AS Description,
@@ -865,8 +1024,8 @@ export: |
       Findings
     FROM foreach(
       row={
-        SELECT *, SkillFiles(Skill=OSPath) AS Files
-        FROM FindSkills
+        SELECT *, SkillFiles(Skill=OSPath, Skills=Skills) AS Files
+        FROM foreach(row=DictValues(Dict=Skills)._value)
       },
       query={
         SELECT Agent, Scope, User, FileName, Mtime, Btime, OSPath, Files,
@@ -880,7 +1039,8 @@ export: |
         FROM scope()
       })
 
-  LET ScanAllSkills = SELECT * FROM ReviewSkills(Locks=to_dict(item=SkillLocks))
+  LET ScanAllSkills = SELECT * FROM ReviewSkills(
+    Skills=to_dict(item=FindSkills), Locks=to_dict(item=SkillLocks))
 
 sources:
   - name: MCPServers
@@ -892,7 +1052,8 @@ sources:
             row={
               SELECT OSPath,
                      Agent,
-                     parse_json(data=read_file(filename=OSPath, accessor=Accessor)) AS Parsed,
+                     ParseMCPConfig(File=OSPath,
+                       Text=read_file(filename=OSPath, accessor=Accessor)) AS Parsed,
                      ExtractAgentUser(Path=OSPath.String) AS User
               FROM glob(globs=Glob, accessor=Accessor)
               WHERE NOT IsDir
@@ -904,7 +1065,7 @@ sources:
                     Agent=Agent,
                     Scope="user",
                     Project="",
-                    Servers=if(condition=Parsed.mcpServers, then=Parsed.mcpServers, else=Parsed.mcp),
+                    Servers=Parsed.mcpServers || Parsed.servers || Parsed.mcp,
                     User=User,
                     Source=OSPath)
                 },
