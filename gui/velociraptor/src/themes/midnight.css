@@ -317,10 +317,6 @@ body.midnight {
 }
 
 /* Buttons */
-.midnight .button.close:focus {
-  outline: none;
-}
-
 .midnight .btn,
 .midnight .btn-default {
   font-family: var(--font-family-sans-serif);
@@ -992,7 +988,6 @@ body.midnight {
   opacity: 0.8;
   filter: brightness(0) saturate(100%) invert(16%) sepia(62%) saturate(7115%) hue-rotate(358deg) brightness(96%) contrast(122%);
   text-shadow: none;
-  outline: none;
 }
 
 .midnight .modal-header .btn-close:hover,
@@ -1000,7 +995,6 @@ body.midnight {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 .midnight .modal-footer {

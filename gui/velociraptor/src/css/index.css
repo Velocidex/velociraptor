@@ -19,6 +19,13 @@ code {
     monospace;
 }
 
+/* Keyboard focus ring; the theme's foreground color stays visible against
+   each theme's backgrounds. */
+:focus-visible {
+  outline: 3px solid var(--color-foreground);
+  outline-offset: 2px;
+}
+
 .toolbar-buttons {
     height: 40px;
     vertical-align: middle;

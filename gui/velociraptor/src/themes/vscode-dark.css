@@ -822,7 +822,6 @@ body.vscode-dark {
   opacity: 0.8;
   filter: invert(1);
   text-shadow: none;
-  outline: none;
 }
 
 .vscode-dark .modal-header .btn-close:hover,
@@ -830,7 +829,6 @@ body.vscode-dark {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 /* Notebooks */

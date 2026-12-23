@@ -716,7 +716,6 @@ body.veloci-light {
   color: var(--color-foreground);
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 /* Pagination */

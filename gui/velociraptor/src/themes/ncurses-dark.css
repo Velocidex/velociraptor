@@ -405,10 +405,6 @@ body.ncurses-dark {
 }
 
 /* Buttons */
-.ncurses-dark .button.close:focus {
-  outline: none;
-}
-
 .ncurses-dark .btn,
 .ncurses-dark .btn.btn-default,
 .ncurses-dark .report-viewer .btn-group a.btn {
@@ -1208,14 +1204,12 @@ body.ncurses-dark {
   opacity: 0.8;
   filter: invert(1);
   text-shadow: none;
-  outline: none;
 }
 
 .ncurses-dark .modal-header .btn-close:hover,
 .ncurses-dark .modal-header .btn-close:focus {
   opacity: 1;
   text-shadow: none;
-  outline: none;
 }
 
 .ncurses-dark .modal-footer {
