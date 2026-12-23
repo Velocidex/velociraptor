@@ -3,6 +3,7 @@ package simple_test
 import (
 	"errors"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
+	"www.velocidex.com/golang/velociraptor/file_store/memcache"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/paths"
@@ -443,6 +445,143 @@ func (self *ResultSetTestSuite) TestMissingResultSetNotFound() {
 	proto_err := utils.MakeError(err)
 	assert.Equal(self.T(), api_proto.ErrorCode_NOT_FOUND, proto_err.GetCode())
 	assert.True(self.T(), errors.Is(utils.GetError(proto_err), utils.NotFoundError))
+}
+
+func (self *ResultSetTestSuite) TestAtomicResultSetWriterPreservesOldUntilClose() {
+	path_manager := paths.NewFlowPathManager(self.client_id, "F.ATOMIC").Log()
+
+	// Seed an initial result set.
+	rs, err := result_sets.NewAtomicResultSetWriter(
+		self.file_store, path_manager, nil, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	rs.Write(ordereddict.NewDict().Set("Foo", 1))
+	rs.Write(ordereddict.NewDict().Set("Foo", 2))
+	rs.Close()
+
+	// Start rewriting atomically, even flush staging buffers, and verify readers
+	// still observe the intact previous result set before Close() completes.
+	rs, err = result_sets.NewAtomicResultSetWriter(
+		self.file_store, path_manager, nil, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	rs.Write(ordereddict.NewDict().Set("Foo", 10))
+	rs.Write(ordereddict.NewDict().Set("Foo", 20))
+	rs.Write(ordereddict.NewDict().Set("Foo", 30))
+	rs.Flush()
+
+	reader, err := result_sets.NewResultSetReader(self.file_store, path_manager)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(2), reader.TotalRows())
+	rows := simple.GetAllResults(reader)
+	assert.Equal(self.T(), 2, len(rows))
+	v0, _ := rows[0].GetInt64("Foo")
+	assert.Equal(self.T(), int64(1), v0)
+	reader.Close()
+
+	// Closing commits the replacement atomically.
+	rs.Close()
+
+	reader, err = result_sets.NewResultSetReader(self.file_store, path_manager)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(3), reader.TotalRows())
+	rows = simple.GetAllResults(reader)
+	assert.Equal(self.T(), 3, len(rows))
+	v0, _ = rows[0].GetInt64("Foo")
+	v2, _ := rows[2].GetInt64("Foo")
+	assert.Equal(self.T(), int64(10), v0)
+	assert.Equal(self.T(), int64(30), v2)
+	reader.Close()
+
+	// Empty atomic replacement should overwrite with 0 rows without error.
+	rs, err = result_sets.NewAtomicResultSetWriter(
+		self.file_store, path_manager, nil, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	rs.Close()
+
+	reader, err = result_sets.NewResultSetReader(self.file_store, path_manager)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(0), reader.TotalRows())
+	reader.Close()
+}
+
+func (self *ResultSetTestSuite) TestAtomicResultSetWriterAsyncMemcache() {
+	dir, err := tempfile.TempDir("atomic_memcache_test")
+	assert.NoError(self.T(), err)
+	defer os.RemoveAll(dir)
+
+	cfg := self.LoadConfig()
+	cfg.Datastore.Implementation = "FileBaseDataStore"
+	cfg.Datastore.FilestoreDirectory = dir
+	cfg.Datastore.Location = dir
+	cfg.Datastore.MemcacheWriteMutationMinAge = 1
+	cfg.Datastore.MemcacheWriteMutationMaxAge = 50
+
+	mc := memcache.NewMemcacheFileStore(self.Ctx, cfg)
+	defer mc.Close()
+
+	target := paths.CLIENTS_INFO_SNAPSHOT
+
+	// Initial snapshot (sync).
+	w1, err := result_sets.NewAtomicResultSetWriter(
+		mc, target, nil, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), w1.WriteJSONL([]byte("{\"Foo\":1}\n"), 1))
+	w1.Close()
+
+	// Async replacement (mimics ClientInfoManager periodic Store).
+	var mu sync.Mutex
+	completed := false
+	w2, err := result_sets.NewAtomicResultSetWriter(
+		mc, target, nil, func() {
+			mu.Lock()
+			completed = true
+			mu.Unlock()
+		})
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), w2.WriteJSONL([]byte("{\"Foo\":2}\n{\"Foo\":3}\n"), 2))
+	w2.Close()
+
+	// Before async flush finishes, existing snapshot remains intact.
+	r, err := result_sets.NewResultSetReader(mc, target)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(1), r.TotalRows())
+	r.Close()
+
+	time.Sleep(10 * time.Millisecond)
+	mc.FlushCycle(self.Ctx)
+
+	vtesting.WaitUntil(2*time.Second, self.T(), func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return completed
+	})
+
+	r, err = result_sets.NewResultSetReader(mc, target)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(2), r.TotalRows())
+	rows := simple.GetAllResults(r)
+	assert.Equal(self.T(), 2, len(rows))
+	v, _ := rows[1].GetInt64("Foo")
+	assert.Equal(self.T(), int64(3), v)
+	r.Close()
+
+	// Subsequent append still works cleanly after atomic Move.
+	w3, err := result_sets.NewResultSetWriter(
+		mc, target, nil, utils.SyncCompleter, result_sets.AppendMode)
+	assert.NoError(self.T(), err)
+	w3.Write(ordereddict.NewDict().Set("Foo", 4))
+	w3.Close()
+
+	r, err = result_sets.NewResultSetReader(mc, target)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(3), r.TotalRows())
+	r.Close()
+
+	// No staging files left behind in target directory.
+	infos, err := mc.ListDirectory(target.Dir())
+	assert.NoError(self.T(), err)
+	for _, info := range infos {
+		assert.False(self.T(), strings.Contains(info.Name(), ".tmp."))
+	}
 }
 
 func TestResultSets(t *testing.T) {

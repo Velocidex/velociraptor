@@ -374,10 +374,10 @@ func (self *Store) SaveSnapshot(
 	}
 
 	file_store_factory := file_store.GetFileStore(config_obj)
-	writer, err := result_sets.NewResultSetWriter(
+	writer, err := result_sets.NewAtomicResultSetWriter(
 		file_store_factory, paths.CLIENTS_INFO_SNAPSHOT,
 		json.DefaultEncOpts(),
-		completion, result_sets.TruncateMode)
+		completion)
 	if err != nil {
 		return err
 	}

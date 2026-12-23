@@ -132,8 +132,8 @@ type MemcacheFileWriter struct {
 	written_size  int64
 	delegate_size int64
 
-	// Will be true when we are currently flushing.
-	flushing bool
+	// Closed when the delegate finishes the current write. Nil while idle.
+	flushDone chan struct{}
 
 	// All writers need to receive a concurrency slot before
 	// performing IO - this ensures we do not have too many in-flight
@@ -260,6 +260,9 @@ func (self *MemcacheFileWriter) Truncate() error {
 
 	// Next flush will truncate
 	self.truncated = true
+	if self.last_flush.IsZero() {
+		self.last_flush = utils.GetTime().Now()
+	}
 	self.buffer.Truncate(0)
 	self.written_size = 0
 	self.delegate_size = 0
@@ -368,6 +371,18 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
+	// An empty buffer can still have a write in flight. Keep its callbacks
+	// queued until the delegate is done, including when Close races a flush.
+	for self.flushDone != nil {
+		if async {
+			return currentlyFlushingError
+		}
+		done := self.flushDone
+		self.mu.Unlock()
+		<-done
+		self.mu.Lock()
+	}
+
 	// Copy the completions and buffer so we can serve writes while
 	// flushing.
 	var completions []func()
@@ -380,21 +395,13 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 		self.completions = nil
 	}
 
-	// Nothing to do
 	if self.last_flush.IsZero() {
-		self.callCompletions(completions)
+		// A completion can call Move, which locks this writer again.
+		if len(completions) > 0 {
+			go self.callCompletions(completions)
+		}
 		return nil
 	}
-
-	// Not really an error but we can not flush while we are already
-	// flushing - will try again in the next flush cycle.
-	if self.flushing {
-		self.callCompletions(completions)
-		return currentlyFlushingError
-	}
-
-	// Will be cleared when the flush is done and we can flush again.
-	self.flushing = true
 
 	// Next writes will not truncate since we are truncating now.
 	truncated := self.truncated
@@ -405,10 +412,10 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 	if len(completions) == 0 &&
 		!self.closed &&
 		!truncated && self.buffer.Len() == 0 {
-		self.flushing = false
 		return nil
 	}
 
+	self.flushDone = make(chan struct{})
 	buffer := self.buffer
 	self.buffer = &bytes.Buffer{}
 	self.last_flush = time.Time{}
@@ -418,8 +425,6 @@ func (self *MemcacheFileWriter) _Flush(async bool) error {
 		self.mu.Unlock()
 		self._FlushSync(buffer.Bytes(), truncated, completions)
 		self.mu.Lock()
-
-		self.flushing = false
 
 		return nil
 	}
@@ -460,21 +465,14 @@ func (self *MemcacheFileWriter) _FlushSync(
 	data []byte, truncate bool, completions []func()) {
 
 	defer func() {
-		// We guarantee to call the completions after this had been
-		// flushed but we can not wait for them to exit before we
-		// release the writer. Therefore we call these in the
-		// background so we can return immediately and release our
-		// concurrency slot.
-		go func() {
-			for _, c := range completions {
-				c()
-			}
-		}()
-
-		// We are ready to flush again!
 		self.mu.Lock()
-		self.flushing = false
+		close(self.flushDone)
+		self.flushDone = nil
 		self.mu.Unlock()
+
+		if len(completions) > 0 {
+			go self.callCompletions(completions)
+		}
 	}()
 
 	// The below is covered by concurrency control - will wait here
@@ -638,9 +636,11 @@ func (self *MemcacheFileStore) FlushCycle(ctx context.Context) {
 		// Should we remove it?
 		if w.timeToExpire() {
 			self.mu.Lock()
-			delete(self.data_cache, w.key)
+			if self.data_cache[w.key] == w {
+				delete(self.data_cache, w.key)
+				metricDataLRU.Dec()
+			}
 			self.mu.Unlock()
-			metricDataLRU.Dec()
 		}
 	}
 }
@@ -817,6 +817,34 @@ func (self *MemcacheFileStore) Close() error {
 
 func (self *MemcacheFileStore) Move(src, dest api.FSPathSpec) error {
 	defer api.Instrument("move", "MemcacheFileStore", src)()
+
+	src_key := src.AsClientPath()
+	dest_key := dest.AsClientPath()
+
+	// Evict and drain any cached writers for src or dest before renaming on the
+	// delegate so buffered src writes reach disk first and future dest writers
+	// do not reuse a stale delegate_size or overwrite the moved file.
+	self.mu.Lock()
+	src_writer := self.data_cache[src_key]
+	if src_writer != nil {
+		delete(self.data_cache, src_key)
+		metricDataLRU.Dec()
+	}
+	dest_writer := self.data_cache[dest_key]
+	if dest_writer != nil {
+		delete(self.data_cache, dest_key)
+		metricDataLRU.Dec()
+	}
+	self.mu.Unlock()
+
+	for _, writer := range []*MemcacheFileWriter{dest_writer, src_writer} {
+		if writer == nil {
+			continue
+		}
+		if err := writer.FlushSync(); err != nil {
+			return err
+		}
+	}
 
 	return self.delegate.Move(src, dest)
 }

@@ -2,6 +2,7 @@ package memcache
 
 import (
 	"context"
+	"fmt"
 	"io/ioutil"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"www.velocidex.com/golang/velociraptor/config"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/memory"
 	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -326,6 +328,67 @@ func (self *MemcacheTestSuite) TestDelayedWrites() {
 	assert.Equal(self.T(), int64(1), total)
 }
 
+func (self *MemcacheTestSuite) TestMoveFlushesAndInvalidatesCachedWriters() {
+	file_store := NewTestMemcacheFilestore(self.config_obj)
+	defer file_store.Close()
+
+	id := utils.GetId()
+	src := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("src_%d", id))
+	dest := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("dest_%d", id))
+
+	// Write existing dest and leave its closed writer cached in MemcacheFileStore.
+	dest_fd, err := file_store.WriteFileWithCompletion(dest, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	_, err = dest_fd.Write([]byte("OLD"))
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), dest_fd.Close())
+
+	// Stage new content in src (unflushed async writer) and Move onto dest.
+	src_fd, err := file_store.WriteFileWithCompletion(src, utils.BackgroundWriter)
+	assert.NoError(self.T(), err)
+	_, err = src_fd.Write([]byte("NEW-DATA"))
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), src_fd.Close())
+
+	assert.NoError(self.T(), file_store.Move(src, dest))
+
+	reader, err := file_store.ReadFile(dest)
+	assert.NoError(self.T(), err)
+	got, err := ioutil.ReadAll(reader)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), reader.Close())
+	assert.Equal(self.T(), "NEW-DATA", string(got))
+
+	// Appending after Move must use the new backing file rather than stale cached state.
+	dest_fd2, err := file_store.WriteFileWithCompletion(dest, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	_, err = dest_fd2.Write([]byte("+MORE"))
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), dest_fd2.Close())
+
+	reader, err = file_store.ReadFile(dest)
+	assert.NoError(self.T(), err)
+	got, err = ioutil.ReadAll(reader)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), reader.Close())
+	assert.Equal(self.T(), "NEW-DATA+MORE", string(got))
+}
+
+func (self *MemcacheTestSuite) TestTruncateOnlyCreatesEmptyBackingFile() {
+	file_store := NewTestMemcacheFilestore(self.config_obj)
+	defer file_store.Close()
+
+	filename := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("empty_truncate_%d", utils.GetId()))
+	fd, err := file_store.WriteFileWithCompletion(filename, utils.SyncCompleter)
+	assert.NoError(self.T(), err)
+	assert.NoError(self.T(), fd.Truncate())
+	assert.NoError(self.T(), fd.Close())
+
+	info, err := file_store.StatFile(filename)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), int64(0), info.Size())
+}
+
 // Create a test filestore with memory backend
 func NewTestMemcacheFilestore(config_obj *config_proto.Config) *MemcacheFileStore {
 	fs := NewMemcacheFileStore(context.Background(), config_obj)
@@ -347,4 +410,54 @@ func TestMemcacheFileStore(t *testing.T) {
 	suite.Run(t, &MemcacheTestSuite{
 		config_obj: config_obj,
 	})
+}
+
+type blockedWriteStore struct {
+	api.FileStore
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (s *blockedWriteStore) WriteFile(path api.FSPathSpec) (api.FileWriter, error) {
+	close(s.started)
+	<-s.resume
+	return s.FileStore.WriteFile(path)
+}
+
+func (self *MemcacheTestSuite) TestMoveWaitsForInFlightFlush() {
+	store := NewTestMemcacheFilestore(self.config_obj)
+	defer store.Close()
+	blocked := &blockedWriteStore{store.delegate, make(chan struct{}), make(chan struct{})}
+	store.delegate = blocked
+	release := sync.OnceFunc(func() { close(blocked.resume) })
+	defer release()
+
+	src := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("pending_%d", utils.GetId()))
+	dest := path_specs.NewSafeFilestorePath("test", "published")
+	fd, err := store.WriteFileWithCompletion(src, utils.BackgroundWriter)
+	self.Require().NoError(err)
+	_, err = fd.Write([]byte("new"))
+	self.Require().NoError(err)
+	self.Require().NoError(fd.Close())
+	self.Require().NoError(fd.Flush())
+	select {
+	case <-blocked.started:
+	case <-time.After(5 * time.Second):
+		self.T().Fatal("flush did not start")
+	}
+
+	moved := make(chan error, 1)
+	go func() { moved <- store.Move(src, dest) }()
+	select {
+	case err := <-moved:
+		self.T().Fatalf("move finished before the write completed: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	release()
+	select {
+	case err := <-moved:
+		self.Require().NoError(err)
+	case <-time.After(5 * time.Second):
+		self.T().Fatal("move did not finish after flush")
+	}
 }
