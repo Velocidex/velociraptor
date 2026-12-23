@@ -115,3 +115,91 @@ Output: [
  }
 ]
 
+# The default ArtifactGlobs must reach the session transcripts, which sit
+# several directories below each agent's own folder. This runs the /home/
+# globs shipped with the artifact against the fixtures.
+Query: LET Definition = SELECT parameters
+  FROM artifact_definitions(names="Generic.Applications.AICodingAgents")
+
+Output: []
+
+Query: LET GlobParameter = SELECT *
+  FROM foreach(row=Definition[0].parameters)
+  WHERE name = "ArtifactGlobs"
+
+Output: []
+
+Query: LET DefaultGlobs <= SELECT Agent, Kind, srcDir + AgentDir + Glob AS Glob
+  FROM parse_csv(accessor="data", filename=GlobParameter[0].default)
+  WHERE Glob =~ (AgentDir + "/home/")
+
+Output: []
+
+Query: SELECT Agent, Kind, User,
+       regex_replace(
+         source=regex_replace(source=OSPath.String, re='''[\\]''', replace="/"),
+         re="^.+/alice/", replace="") AS File
+FROM Artifact.Generic.Applications.AICodingAgents(
+  source="Artifacts",
+  Accessor="file",
+  ArtifactGlobs=DefaultGlobs)
+WHERE Kind =~ "transcript|session_db"
+ORDER BY File
+
+Output: [
+ {
+  "Agent": "Claude Code",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".claude/projects/-home-alice-app/0b5c1f0e.jsonl"
+ },
+ {
+  "Agent": "Claude Code",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".claude/projects/-home-alice-app/0b5c1f0e/subagents/agent-a1b2c3d.jsonl"
+ },
+ {
+  "Agent": "OpenAI Codex",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".codex/archived_sessions/rollout-2026-11-01T09-00-00-0b5c1f0e.jsonl"
+ },
+ {
+  "Agent": "OpenAI Codex",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".codex/sessions/2026/12/01/rollout-2026-12-01T09-00-00-0b5c1f0e.jsonl"
+ },
+ {
+  "Agent": "Cursor",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".cursor/projects/home-alice-app/agent-transcripts/0b5c1f0e/0b5c1f0e.jsonl"
+ },
+ {
+  "Agent": "Gemini CLI",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".gemini/tmp/app/chats/0b5c1f0e/a1b2c3d.jsonl"
+ },
+ {
+  "Agent": "Gemini CLI",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".gemini/tmp/app/chats/session-2026-12-01T09-00-0b5c1f0e.jsonl"
+ },
+ {
+  "Agent": "OpenClaw",
+  "Kind": "session_db",
+  "User": "alice",
+  "File": ".openclaw/agents/main/agent/openclaw-agent.sqlite"
+ },
+ {
+  "Agent": "OpenClaw",
+  "Kind": "transcript",
+  "User": "alice",
+  "File": ".openclaw/agents/main/sessions/0b5c1f0e.jsonl"
+ }
+]
+
