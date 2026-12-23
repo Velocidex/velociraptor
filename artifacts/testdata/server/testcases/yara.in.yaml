@@ -23,9 +23,22 @@ Parameters:
        condition: any of them
     }
 
+  manyRules: |
+    rule NoStrings {
+       condition: true
+    }
+
+    rule A {
+       strings: $a = "aa"
+       condition: $a
+    }
+
+    rule B {
+       strings: $a = "bb"
+       condition: $a
+    }
+
 Queries:
-  - SELECT mock(plugin='info', results=[dict(OS='windows'), dict(OS='windows')] )
-    FROM scope()
 
   # Check the yara plugin works. For large block size the entire file
   # will be in memory.
@@ -98,3 +111,181 @@ Queries:
   - |
     SELECT * FROM yara(files='This is a secret', accessor="data",
        rules=read_file(filename=srcDir+"/artifacts/testdata/files/test.yarac"))
+
+  # Now test the yarax() plugin with the same rules. First initialize
+  # it by fetching the correct shared object.
+  - |
+    LET _URL = SELECT * FROM switch(a={
+       SELECT "https://github.com/Velocidex/yara-x-go/releases/download/0.1/yara_x_capi.dll" AS URL
+       FROM info() WHERE OS =~ 'windows'
+    }, b={
+       SELECT "https://github.com/Velocidex/yara-x-go/releases/download/0.1/libyara_x_capi.so" AS URL
+       FROM info() WHERE OS =~ 'linux'
+    })
+
+  # Fetch the correct dll.
+  - LET Content = SELECT * FROM http_client(url=_URL[0].URL, remove_last=TRUE,
+      tempfile_extension='.dll')
+
+  # You can cache the dll locally here.
+  - LET DllPath <= ""
+  - LET Lmd <= if(condition=DllPath AND stat(filename=DllPath), then="x=>DllPath", else="x=>Content[0].Content")
+
+  # Check the yarax plugin works. For large block size the entire file
+  # will be in memory.
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=hiveSig, blocksize=10, dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=hiveSig, blocksize=1000, dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=findX, number=1, dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=findX, number=2, dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=findX, start=10, number=1,
+    dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=findX, start=10, end=12, number=20,
+    dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=findX, number=1, context=2,
+    dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=findX, number=1, context=10,
+    dll_path=Lmd,
+    files="regfXXXXXXXXXXXXXXXXXXXXXXprogram", accessor="data")
+
+  # We stop after the number of hits we asked for. Hits are counted
+  # across all the rules, in the order the rules are declared.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=1, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=3, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=10, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  # Each file has its own limit.
+  - |
+    SELECT FileName, Rule, String.Offset
+    FROM yarax(rules=manyRules, number=2, dll_path=Lmd,
+    files=["aa bb aa bb", "bb aa bb aa"], accessor="data")
+
+  # When scanning in blocks, hits in the first block are reported once
+  # and the limit is for the entire file.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=100, blocksize=6, dll_path=Lmd,
+    files="aa bb aa bb aa bb", accessor="data")
+
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=4, blocksize=6, dll_path=Lmd,
+    files="aa bb aa bb aa bb", accessor="data")
+
+  # A rule can match strings in different blocks, even when other rules
+  # already matched in the first block.
+  - |
+    SELECT Rule, String.Name, String.Offset
+    FROM yarax(rules=manyRules + '''
+       rule AandB {
+          strings: $a = "aa" $b = "bb"
+          condition: all of them
+       }''', number=10, blocksize=6, dll_path=Lmd,
+    files="aa .. .. bb", accessor="data")
+
+  # Do not read past the end offset.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=10, blocksize=10, end=15,
+    dll_path=Lmd,
+    files="..........aa bb aa bb", accessor="data")
+
+  # There is nothing to scan past the end of the file.
+  - |
+    SELECT Rule, String.Offset
+    FROM yarax(rules=manyRules, number=10, start=100, dll_path=Lmd,
+    files="aa bb aa bb", accessor="data")
+
+  # In compressed files the last data is read together with the EOF.
+  - |
+    SELECT Rule, String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=remoteYara, dll_path=Lmd, accessor="gzip",
+    files=srcDir+"/artifacts/testdata/files/hi.gz")
+
+  # Compressed files are read in 32kb pieces, but a rule can match
+  # strings in different pieces. This file is "regf", 40000 times "X",
+  # and "program".
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=hiveSig, dll_path=Lmd, accessor="gzip",
+    files=pathspec(
+       DelegateAccessor="data",
+       DelegatePath=base64decode(string="H4sIAAAAAAAC/+3BoREAIAwEsDWxCKji6P3+AscUSbJqDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4OvcyjwPsrMCLEucAAA=")))
+
+  # In sparse files, offsets are relative to the start of the file.
+  - |
+    SELECT Rule, String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=manyRules, number=10, context=1, dll_path=Lmd,
+    accessor="sparse",
+    files=pathspec(
+       path_type="pathspec",
+       DelegateAccessor="data", DelegatePath="aa .. bb .. aa",
+       Path=[dict(Offset=0,Length=5), dict(Offset=9,Length=5)]))
+
+  # For "file" accessors we mmap the file and so blocksize is
+  # ignored. This should work as above.
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=hiveSig, blocksize=10,
+    dll_path=Lmd,
+    files=srcDir+"/artifacts/testdata/files/Amcache.hve")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=hiveSig, context=10,
+    dll_path=Lmd,
+    files=srcDir+"/artifacts/testdata/files/yara_test.txt")
+
+  - |
+    SELECT String.Offset, str(str=String.Data) AS Hit
+    FROM yarax(rules=hiveSig, context=10, accessor="file",
+    dll_path=Lmd,
+    files=srcDir+"/artifacts/testdata/files/yara_test.txt")
+
+
+  # Imphash should also work
+  - |
+    SELECT "imphash", basename(path=FileName)
+    FROM yarax(rules=imphashSig, accessor="file",
+    dll_path=Lmd,
+    files=srcDir+"/artifacts/testdata/files/3DBuilder.ResourceResolver.exe")
