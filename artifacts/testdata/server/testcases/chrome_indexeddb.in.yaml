@@ -1,0 +1,49 @@
+Parameters:
+  RemappingTemplate: |
+    remappings:
+      - type: shadow
+        from:
+          accessor: data
+        on:
+          accessor: data
+
+      - type: mount
+        from:
+          accessor: zip
+          path_type: linux
+          prefix: |
+            {
+              "DelegateAccessor": "file",
+              "DelegatePath": %q,
+              "Path": "/"
+            }
+        on:
+          accessor: "ntfs"
+          prefix: "C:/Users/Admin/AppData/Local/Google/Chrome/User Data"
+          path_type: "windows"
+
+Queries:
+- LET X <= format(format=RemappingTemplate,
+       args=[srcDir + '/artifacts/testdata/files/IndexedDB.zip'])
+- LET _ <= remap(config=X, clear=TRUE)
+
+- SELECT OSPath, Status, Type, Kind, Origin, Database, ObjectStore,
+         Key, KeyType, RecordVersion, WrapperMode, Value, ExternalBlobs, Sequence
+  FROM Artifact.Generic.Applications.Chrome.IndexedDB(Accessor="ntfs")
+  ORDER BY Sequence
+
+- SELECT Status, Type, Kind, Origin, Database, ObjectStore,
+         Key, RecordVersion, WrapperMode, Value, Sequence
+  FROM Artifact.Generic.Applications.Chrome.IndexedDB(
+    Accessor="ntfs",
+    OriginRegex="example\\.com$",
+    IncludeHistorical=TRUE)
+  ORDER BY Sequence
+
+- SELECT Status, Kind, Origin, Database, ObjectStore, Key, Value
+  FROM Artifact.Generic.Applications.Chrome.IndexedDB(
+    Accessor="ntfs",
+    DatabaseRegex="^VaultDB$",
+    KeyRegex="^acct_",
+    IncludeMetadata=TRUE)
+  ORDER BY Kind
