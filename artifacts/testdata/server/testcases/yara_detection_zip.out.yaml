@@ -22,6 +22,36 @@ Output: [
  }
 ]
 
+# A rule can match the file header and a string deep inside a
+# compressed file.
+Query: SELECT FilePath, Size, Rule, HitOffset FROM Artifact.Generic.Detection.Yara.Zip(TargetGlob=srcDir + '/artifacts/testdata/files/system.journal.zip', YaraRule=JournalRule) ORDER BY FilePath
+Output: [
+ {
+  "FilePath": "/2004.journal",
+  "Size": 8388608,
+  "Rule": "Journal",
+  "HitOffset": 3734672
+ },
+ {
+  "FilePath": "/2404.journal",
+  "Size": 8388608,
+  "Rule": "Journal",
+  "HitOffset": 3734752
+ },
+ {
+  "FilePath": "/compact.journal",
+  "Size": 4096000,
+  "Rule": "Journal",
+  "HitOffset": 3735008
+ },
+ {
+  "FilePath": "/system.journal",
+  "Size": 153600,
+  "Rule": "Journal",
+  "HitOffset": 148472
+ }
+]
+
 # test Windows.Detection.Yara.UEFI
 # OSPath, relpath(path=DevicePath, base=srcDir, sep="/") as TestPath, Rule, HitOffset
 Query: SELECT OSPath, Size, Rule, HitOffset FROM Artifact.Windows.Detection.Yara.UEFI(ImagePath=srcDir + "/artifacts/testdata/files/fat_very_small.dd",TargetGlob="**/*",YaraRule=YaraRule)
