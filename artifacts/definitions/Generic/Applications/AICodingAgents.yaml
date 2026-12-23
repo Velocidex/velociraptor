@@ -642,11 +642,13 @@ export: |
     FROM items(item=Servers)
     WHERE _value
 
-  -- Some agents accept comments and trailing commas in their settings.
+  -- Some agents accept comments and trailing commas in their settings,
+  -- and PowerShell can add a byte order mark. parse_json() would copy the
+  -- start of such a file into the log.
   LET DropComments(Text) = regex_replace(
     source=regex_replace(
       source=Text, replace="$1",
-      re='''("(?:\\.|[^"\\])*")|//[^\n]*|/\*(?s:.*?)\*/'''),
+      re='''("(?:\\.|[^"\\])*")|^\x{FEFF}|//[^\n]*|/\*(?s:.*?)\*/'''),
     replace="$1$2", re='''("(?:\\.|[^"\\])*")|,(\s*[\]}])''')
 
   -- VQL has no parser for TOML. The lines of a table are valid YAML
@@ -666,7 +668,7 @@ export: |
            source=TomlToYaml(Text=Table.Body), re="(?m)^", replace=" "),
          else=TomlToYaml(Text=Table.Body)) AS Yaml
     FROM foreach(
-      row=split(string="\n" + Text, sep='''\n[ \t]*\['''),
+      row=split(string="\n" + Text, sep='''\n[ \t\x{FEFF}]*\['''),
       query={
         SELECT parse_string_with_regex(
           string=_value,
@@ -712,7 +714,7 @@ export: |
   LET ParseMCPConfig(File, Text) = if(
     condition=File.Basename =~ "[.]toml$",
     then=dict(mcpServers=ParseCodex(Text=Text)),
-    else=parse_json(data=Text) || parse_json(data=DropComments(Text=Text)))
+    else=parse_json(data=DropComments(Text=Text)))
 
   -- Windows paths are recorded in several forms. Use one of them, so a
   -- folder is only searched once.

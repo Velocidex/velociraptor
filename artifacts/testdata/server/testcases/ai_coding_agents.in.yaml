@@ -4,9 +4,10 @@ Parameters:
 Queries:
   # MCPServers source: parses top-level mcpServers, project-scoped Claude Code
   # mcpServers, OpenCode mcp maps (both string and array commands), VS Code
-  # servers in JSON with comments, and Codex tables in TOML. Secret values
-  # inside env and headers must never appear in output; only sorted key names
-  # are emitted. The default globs are used, below the home folder of the test.
+  # servers in JSON with comments and a byte order mark, and Codex tables in
+  # TOML. Secret values inside env and headers must never appear in output;
+  # only sorted key names are emitted. The default globs are used, below the
+  # home folder of the test.
   - LET Defaults <= SELECT parameters
       FROM artifact_definitions(names="Generic.Applications.AICodingAgents")
   - LET DefaultOf(Parameter) = filter(list=Defaults[0].parameters,
