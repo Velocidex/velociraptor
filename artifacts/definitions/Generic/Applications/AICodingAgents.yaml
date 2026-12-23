@@ -323,17 +323,6 @@ parameters:
         condition:
           filesize < 1MB and all of them
       }
-      rule ObfuscatedCode {
-        meta:
-          severity = "Medium"
-          description = "Script is obfuscated"
-        strings:
-          $name = /_0x[a-f0-9]{4,6}\b/
-          $hex = /\\x[0-9a-fA-F]{2}\\x[0-9a-fA-F]{2}(\\x[0-9a-fA-F]{2}){58}/
-          $chr = /String\.fromCharCode\((\s*[0-9]{1,3}\s*,){20}/
-        condition:
-          #name > 20 or $hex or $chr
-      }
       rule ReverseShell {
         meta:
           severity = "High"
@@ -499,6 +488,10 @@ parameters:
       }
 
       // Skill features that run commands without the model deciding to
+      private rule Frontmatter {
+        condition:
+          for any i in (0..3) : (uint16be(i) == 0x2D2D and uint8(i + 2) == 0x2D)
+      }
       rule LoadTimeCommand {
         meta:
           severity = "Low"
@@ -506,9 +499,8 @@ parameters:
         strings:
           $inline = /\s!`([A-Za-z.\/~]|\$\()[ -_a-~]{3,400}`/
           $block = /\n```!\s*\n[^`]{2,2000}```/
-          $start = "---"
         condition:
-          $start in (0..3) and ($inline or $block)
+          Frontmatter and ($inline or $block)
       }
       rule LoadTimeCommandRisky {
         meta:
@@ -518,9 +510,8 @@ parameters:
           $tool = /\s!`[ -_a-~]{0,300}\b(curl|wget|nc|ncat|base64|powershell|iwr|irm|osascript|eval|printenv|gh auth token)\b[ -_a-~]{0,300}`/
           $path = /\s!`[ -_a-~]{0,300}(\/dev\/tcp|\.ssh\/|\.aws\/|\.env\b|\/etc\/passwd|\.credentials)[ -_a-~]{0,300}`/
           $block = /\n```!\s*\n[^`]{0,1000}\b(curl|wget|nc|ncat|base64|powershell|iwr|irm|osascript|eval|printenv|gh auth token)\b[^`]{0,1000}```/
-          $start = "---"
         condition:
-          $start in (0..3) and ($tool or $path or $block)
+          Frontmatter and ($tool or $path or $block)
       }
       rule SkillHook {
         meta:
@@ -528,9 +519,8 @@ parameters:
           description = "Frontmatter registers hooks that run commands on agent events"
         strings:
           $hook = /\nhooks:[ \t]*\r?\n[ \t]+\w/
-          $start = "---"
         condition:
-          $start in (0..3) and $hook in (0..4096)
+          Frontmatter and $hook in (0..4096)
       }
       rule BroadToolGrant {
         meta:
@@ -539,9 +529,22 @@ parameters:
         strings:
           $line = /\nallowed-tools:[^\n]{0,400}\bBash(\(\s*\*\s*\)|\(:\*\)|["']?\s*[,\]\r\n]|\s+[A-Z])/
           $list = /\nallowed-tools:\s*\n(\s*-\s*[^\n]{1,80}\n){0,20}\s*-\s*["']?Bash(\(\*\))?["']?\s*\n/
-          $start = "---"
         condition:
-          $start in (0..3) and ($line in (0..4096) or $list in (0..4096))
+          Frontmatter and ($line in (0..4096) or $list in (0..4096))
+      }
+
+      // An obfuscated script can match this thousands of times. Keep it last,
+      // so that it cannot use up the limit on matches before another rule.
+      rule ObfuscatedCode {
+        meta:
+          severity = "Medium"
+          description = "Script is obfuscated"
+        strings:
+          $name = /_0x[a-f0-9]{4,6}\b/
+          $hex = /\\x[0-9a-fA-F]{2}\\x[0-9a-fA-F]{2}(\\x[0-9a-fA-F]{2}){58}/
+          $chr = /String\.fromCharCode\((\s*[0-9]{1,3}\s*,){20}/
+        condition:
+          #name > 20 or $hex or $chr
       }
   - name: MaxFileSize
     type: int
@@ -804,6 +807,26 @@ export: |
     map=dict(`f3a080a(.)`="2$1", `f3a080b(.)`="3$1", `f3a0818(.)`="4$1",
              `f3a0819(.)`="5$1", `f3a081a(.)`="6$1", `f3a081b(.)`="7$1")))
 
+  -- Report the first match of each rule. Up to version 2, yara() does
+  -- this when number is 1, and some of those clients have no dedup().
+  -- Later versions count the matches of all rules together, so get many
+  -- and keep the first one of each rule.
+  LET YaraMatches(File, FileAccessor, Number) = SELECT * FROM yara(
+    files=File, accessor=FileAccessor, rules=SkillYara,
+    context=ContextBytes, number=Number)
+
+  LET MatchRules(File, FileAccessor) = SELECT * FROM if(
+    condition=version(plugin="yara") > 2,
+    then={
+      SELECT * FROM dedup(key="Rule", query={
+        SELECT * FROM YaraMatches(
+          File=File, FileAccessor=FileAccessor, Number=10000)
+      })
+    },
+    else={
+      SELECT * FROM YaraMatches(File=File, FileAccessor=FileAccessor, Number=1)
+    })
+
   -- SHA256 is only set for a regular file that is not too large. Read
   -- the start of other files, because a link can point at anything.
   LET ScanSkill(Files) = SELECT *
@@ -816,11 +839,10 @@ export: |
                   HitOffset=String.Offset))),
                 else="") AS HitContext,
              OSPath, Size, Mtime, SHA256
-      FROM yara(
-        files=if(condition=SHA256, then=OSPath,
-                 else=read_file(filename=OSPath, accessor=Accessor, length=MaxFileSize)),
-        accessor=if(condition=SHA256, then=Accessor, else="data"),
-        rules=SkillYara, context=ContextBytes)
+      FROM MatchRules(
+        File=if(condition=SHA256, then=OSPath,
+                else=read_file(filename=OSPath, accessor=Accessor, length=MaxFileSize)),
+        FileAccessor=if(condition=SHA256, then=Accessor, else="data"))
     })
 
   LET RuleNames(Findings) = SELECT Rule FROM Findings GROUP BY Rule ORDER BY Rule

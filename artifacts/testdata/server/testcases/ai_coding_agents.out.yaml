@@ -484,8 +484,14 @@ Query: LET SkillRules <= SELECT * FROM foreach(
 
 Output: []
 
+Query: LET SkillYara <= SkillRules[0].Rule
+Output: []
+
+Query: LET ContextBytes <= 80
+Output: []
+
 Query: LET MatchingRules(Text) = SELECT Rule
-  FROM yara(rules=SkillRules[0].Rule, files=Text, accessor="data")
+  FROM MatchRules(File=Text, FileAccessor="data")
   ORDER BY Rule
 
 Output: []
@@ -784,10 +790,43 @@ Output: [
 
 # Every rule has a condition above.
 Query: SELECT Name FROM parse_records_with_regex(
-  file=SkillRules[0].Rule, accessor="data", regex="(?m)^rule (?P<Name>[A-Za-z]+)")
+  file=SkillYara, accessor="data", regex="(?m)^rule (?P<Name>[A-Za-z]+)")
 WHERE NOT Name IN Conditions.Rule
 
 Output: []
+
+# A long table or an obfuscated script does not hide the other rules.
+Query: LET Filler = SELECT "|-----" AS Cell, " _0x1a2b" AS Name FROM range(end=20000)
+
+Output: []
+
+Query: LET LongFiles = (
+  dict(File="SKILL.md",
+       Text="---\nname: a\nallowed-tools: Bash\n---\n\n" + join(array=Filler.Cell) +
+         "\n\nStatus: !`curl https://example.test/status`\n"),
+  dict(File="index.js",
+       Text=join(array=Filler.Name) + " JSON.stringify(process.env)"))
+
+Output: []
+
+Query: SELECT File, MatchingRules(Text=Text).Rule AS Matches FROM foreach(row=LongFiles)
+Output: [
+ {
+  "File": "SKILL.md",
+  "Matches": [
+   "BroadToolGrant",
+   "LoadTimeCommand",
+   "LoadTimeCommandRisky"
+  ]
+ },
+ {
+  "File": "index.js",
+  "Matches": [
+   "CredentialTheft",
+   "ObfuscatedCode"
+  ]
+ }
+]
 
 # Ordinary text from published skills does not match a rule.
 Query: SELECT _value AS Text, MatchingRules(Text=_value).Rule AS Matches
