@@ -26,6 +26,20 @@ type WriteCryptFilePluginArgs struct {
 	MaxSize  uint64              `vfilter:"optional,field=max_size,doc=When the file grows to this size, truncate it (default 1Gb)."`
 }
 
+func applyWriteCryptoFileDefaults(arg *WriteCryptFilePluginArgs) {
+	if arg.MaxRows == 0 {
+		arg.MaxRows = 1000
+	}
+
+	if arg.MaxWait == 0 {
+		arg.MaxWait = 60
+	}
+
+	if arg.MaxSize == 0 {
+		arg.MaxSize = 1024 * 1024 * 1024 // 1Gb
+	}
+}
+
 type WriteCryptFilePlugin struct{}
 
 func (self WriteCryptFilePlugin) Call(
@@ -69,17 +83,7 @@ func (self WriteCryptFilePlugin) Call(
 			return
 		}
 
-		if arg.MaxRows == 0 {
-			arg.MaxRows = 1000
-		}
-
-		if arg.MaxWait == 0 {
-			arg.MaxWait = 60
-		}
-
-		if arg.MaxSize == 0 {
-			arg.MaxSize = 1024 * 1024 * 1024 * 1024 // 1Gb
-		}
+		applyWriteCryptoFileDefaults(arg)
 
 		fd, err := storage.NewCryptoFileWriter(ctx, &config_proto.Config{
 			Client: config_obj,
