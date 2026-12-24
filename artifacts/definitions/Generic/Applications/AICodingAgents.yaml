@@ -224,7 +224,7 @@ parameters:
       Kiro,.kiro/**/SKILL.md
       Cline,"{.cline,.clinerules}/**/SKILL.md"
       Roo Code,.roo/**/SKILL.md
-      OpenCode,"{.config/opencode,.opencode}/**/SKILL.md"
+      OpenCode,"{.config/opencode,.cache/opencode,.opencode}/**/SKILL.md"
       Goose,.config/goose/**/SKILL.md
       Continue,.continue/**/SKILL.md
       Amp,.config/amp/**/SKILL.md
@@ -234,11 +234,12 @@ parameters:
     type: regex
     description: |
       Folders to leave out, as a regex on the path below the home or
-      project folder: packages, browser caches, copies of repositories,
-      and catalogs of plugins that are not installed. Folders below one
-      with `skill` in its name are always searched. Extensions of VS Code
-      are left out if they do not register skills.
-    default: '(^|[\\/])(node_modules|Cache_Data|Code Cache|[.]git|[.]tmp|[.]?worktrees|marketplaces|marketplace-cache|vendor_imports|hermes-agent)$'
+      project folder: packages, caches, temporary files, copies of
+      repositories, and catalogs of plugins that are not installed.
+      Editor extensions are large, so they are only searched three levels
+      deep. Folders below one with `skill` in its name are always
+      searched.
+    default: '(^|[\\/])(node_modules|[.]cache|Cache_Data|Code Cache|AppData[\\/]Local[\\/]Temp|[.]tmp|[.]git|[.]?worktrees|marketplaces|marketplace-cache|vendor_imports|hermes-agent|extensions[\\/][^\\/]+([\\/][^\\/]+){3})$'
   - name: ProjectGlobs
     description: |
       Project folders to search for skills, in addition to the ones that
@@ -832,21 +833,10 @@ export: |
     })
     GROUP BY Root
 
-  -- Extensions of VS Code can have thousands of files. They register
-  -- skills and plugins in their manifest, so skip those that do not.
-  LET ExtensionManifest(Folder) = SELECT parse_json(data=read_file(
-      filename=OSPath, accessor=Accessor, length=2000000)) AS Data
-    FROM glob(globs="/package.json", root=Folder, accessor=Accessor)
-
-  LET HasNoSkills(Manifest) = Manifest.engines.vscode AND NOT (
-    Manifest.contributes.chatSkills || Manifest.contributes.chatPlugins)
-
   -- FindFiles() follows the links in skill folders.
   LET EnterFolder = '''x=>NOT x.Mode.IsRegular AND if(
-    condition=x.OSPath[Depth:] =~ "skill", then=x.IsDir,
-    else=NOT x.OSPath[Depth:] =~ SkillExclude AND NOT if(
-      condition=x.OSPath.Dirname.Basename =~ "^extensions$",
-      then=HasNoSkills(Manifest=ExtensionManifest(Folder=x.OSPath)[0].Data)))'''
+    condition=x.OSPath[Depth:] =~ "skill",
+    then=x.IsDir, else=NOT x.OSPath[Depth:] =~ SkillExclude)'''
 
   -- Split each glob into the folder of an agent and the files to find
   -- below it, for example `.codex` and `**/SKILL.md`.

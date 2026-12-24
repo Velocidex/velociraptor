@@ -69,10 +69,9 @@ Queries:
   # Skills source: one row for each skill or command, whichever agent,
   # plugin or project it belongs to. An agent without its own row in
   # SkillGlobs is named after its folder. Not listed, because no agent loads
-  # them: a skill in a marketplace clone or plugin catalog, one that an
-  # extension of VS Code does not register, and a copy that is deeper in a
-  # hidden folder of a project. release-notes has nothing to flag, and the
-  # skill in its node_modules has its own row.
+  # them: a skill in a marketplace clone or plugin catalog, and a copy that
+  # is deeper in a hidden folder of a project. release-notes has nothing to
+  # flag, and the skill in its node_modules has its own row.
   - |
     LET RelPath(Path) = regex_replace(
       source=regex_replace(source=Path, re='''\\''', replace="/"),

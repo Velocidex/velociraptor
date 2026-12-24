@@ -1,9 +1,0 @@
-{
-  "name": "reviewer",
-  "publisher": "acme",
-  "version": "1.0.0",
-  "engines": { "vscode": "^1.110.0" },
-  "contributes": {
-    "chatSkills": [{ "path": "./skills/review-code/SKILL.md" }]
-  }
-}
