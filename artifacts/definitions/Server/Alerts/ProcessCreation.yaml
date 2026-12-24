@@ -11,6 +11,11 @@ author: Jos Clephas - @DfirJos
 
 type: SERVER_EVENT
 
+required_permissions:
+  - NETWORK
+  - READ_RESULTS
+  - SERVER_ADMIN
+
 parameters:
   - name: SlackToken
     description: The token URL obtained from Slack/Teams/Discord (or basically any communication-service that supports webhooks). Leave blank to use server metadata. e.g. https://hooks.slack.com/services/XXXX/YYYY/ZZZZ

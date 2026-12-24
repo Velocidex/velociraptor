@@ -10,6 +10,14 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - COLLECT_SERVER
+  - FILESYSTEM_READ
+  - FILESYSTEM_WRITE
+  - MACHINE_STATE
+  - READ_RESULTS
+  - SERVER_ADMIN
+
 parameters:
   - name: OS
     default: Windows

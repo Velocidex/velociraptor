@@ -24,6 +24,8 @@ description: |
 
 required_permissions:
   - EXECVE
+  - FILESYSTEM_WRITE
+  - READ_RESULTS
 
 parameters:
   - name: NotebookId

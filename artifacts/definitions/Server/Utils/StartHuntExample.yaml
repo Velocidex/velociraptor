@@ -59,6 +59,8 @@ type: SERVER
 # artifact.
 required_permissions:
   - COLLECT_BASIC
+  - ORG_ADMIN
+  - START_HUNT
 
 # Collect this artifact under the admin user permissions.
 impersonate: admin

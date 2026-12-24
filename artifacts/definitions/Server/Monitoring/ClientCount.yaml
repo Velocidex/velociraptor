@@ -9,6 +9,10 @@ description: |
 
 type: SERVER_EVENT
 
+required_permissions:
+  - MACHINE_STATE
+  - NETWORK
+
 parameters:
    - name: EmailAddress
      default: admin@example.com
