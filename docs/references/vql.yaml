@@ -5353,9 +5353,6 @@
   - name: start_row
     type: int64
     description: The first row to show (used for paging).
-  - name: limit
-    type: int64
-    description: Number of rows to show (used for paging).
   - name: basic_info
     type: bool
     description: If specified we only return basic information like flow id and client
@@ -5364,7 +5361,7 @@
   metadata:
     File: vql/server/hunts/hunts.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.HuntFlowsPlugin.Info
-    Line: "480"
+    Line: "474"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
