@@ -16410,8 +16410,21 @@
     the absolute path to the YaraX DLL on disk. Once the dll is
     loaded, it is not unloaded again. This way you can avoid having to
     download or hash the dll until actually needed.
+
+    ### Limiting the number of hits.
+
+    At most `number` hits are reported for each file (by default
+    1). Hits are counted across all the rules, and rules are reported
+    in the order they are declared. Therefore by default only the first
+    matching rule is reported for each file.
+
+    To see hits from all the matching rules, increase `number` and
+    declare the most important rules first.
+
+    When a large file has to be read in blocks, hits from the first
+    block are reported before hits from the rest of the file.
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: rules
     type: string
@@ -16435,7 +16448,7 @@
     description: End scanning at this offset (100mb)
   - name: number
     type: int64
-    description: Stop after this many hits (1).
+    description: Stop scanning each file after this many hits across all rules (1).
   - name: blocksize
     type: uint64
     description: Blocksize for scanning (10mb).
