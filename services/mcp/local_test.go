@@ -103,7 +103,8 @@ type: SERVER_EVENT
 		require.NoError(self.T(), client_info_manager.Set(self.Ctx, &services.ClientInfo{
 			ClientInfo: &actions_proto.ClientInfo{
 				ClientId: id, Hostname: host, System: "linux",
-				Ping: uint64(utils.GetTime().Now().UnixNano() / 1000),
+				FirstSeenAt: 1700000000,
+				Ping:        uint64(utils.GetTime().Now().UnixNano() / 1000),
 			}}))
 	}
 	indexer, err := services.GetIndexer(self.ConfigObj)
@@ -166,6 +167,7 @@ func (self *LocalToolsTest) TestReadTools() {
 	require.NoError(t, err)
 	assert.Equal(t, "alpha", client.Hostname)
 	assert.Equal(t, "linux", client.OS)
+	assert.Equal(t, "2023-11-14T22:13:20Z", client.FirstSeen)
 
 	_, err = s.getClient(ctx, ClientIn{ClientID: "C.404"})
 	assert.ErrorContains(t, err, "no client C.404")

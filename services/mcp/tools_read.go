@@ -287,14 +287,15 @@ func fromFlowTime(us uint64) string {
 func summarizeClient(c *api_proto.ApiClient) ClientSummary {
 	os := c.GetOsInfo()
 	return ClientSummary{
-		ClientID:  c.GetClientId(),
-		Hostname:  os.GetHostname(),
-		FQDN:      os.GetFqdn(),
-		OS:        os.GetSystem(),
-		Release:   os.GetRelease(),
-		Arch:      os.GetMachine(),
-		LastSeen:  fromMicros(c.GetLastSeenAt()),
-		FirstSeen: fromMicros(c.GetFirstSeenAt()),
+		ClientID: c.GetClientId(),
+		Hostname: os.GetHostname(),
+		FQDN:     os.GetFqdn(),
+		OS:       os.GetSystem(),
+		Release:  os.GetRelease(),
+		Arch:     os.GetMachine(),
+		LastSeen: fromMicros(c.GetLastSeenAt()),
+		// Seconds, unlike the other times.
+		FirstSeen: fromMicros(c.GetFirstSeenAt() * 1000000),
 		LastIP:    c.GetLastIp(),
 		Labels:    c.GetLabels(),
 		Agent:     c.GetAgentInformation().GetVersion(),
