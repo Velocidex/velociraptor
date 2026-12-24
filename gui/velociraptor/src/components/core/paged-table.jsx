@@ -829,7 +829,9 @@ class VeloPagedTable extends Component {
             // We are trying to seek past the end of the table, reset
             // to the start.
             let total_size = parseInt(response.data.total_rows || 0);
+            let start_row = params.start_row;
             if(total_size < params.start_row) {
+                start_row = 0;
                 this.setState({start_row: 0});
                 if(this.props.setPageState) {
                     this.props.setPageState({start_row: 0});
@@ -848,7 +850,7 @@ class VeloPagedTable extends Component {
             if(this.props.setPageState) {
                 this.props.setPageState({
                     total_size: parseInt(response.data.total_rows || 0),
-                    start_row: this.state.start_row,
+                    start_row: start_row,
                     page_size: page_size,
                     onRowChange: row_offset=>this.setState({
                         start_row: row_offset}),
@@ -860,7 +862,8 @@ class VeloPagedTable extends Component {
             if(this.state.select_on_load >= 0 &&
                this.state.select_on_load < pageData.rows.length) {
                 let row = pageData.rows[this.state.select_on_load];
-                this.selectRow(row, this.state.select_on_load, false);
+                this.selectRow(row, this.state.select_on_load, false,
+                               pageData.rows);
                 this.setState({select_on_load: -1});
             }
 
@@ -1301,7 +1304,7 @@ class VeloPagedTable extends Component {
                </React.Fragment>;
     };
 
-    selectRow = (row, idx, start_region)=>{
+    selectRow = (row, idx, start_region, table_rows = this.state.rows)=>{
         if (!this.props.selectRow) {
             return;
         }
@@ -1324,7 +1327,7 @@ class VeloPagedTable extends Component {
                 }
 
                 for(let i=first;i<=last;i++) {
-                    rows.push(this.state.rows[i]);
+                    rows.push(table_rows[i]);
                 };
 
                 this.props.selectRow.onMultiSelect(rows);
