@@ -295,7 +295,7 @@ Ask the model "Which Velociraptor clients can you see?". It should call
 |---|---|---|
 | Every call fails with a connection error | The key points at `127.0.0.1:8001` from another machine, or the port is blocked | Step 2 |
 | The client shows the server as failed at start | A relative path, a binary without `mcp`, or a file that is not an API client config | Run the configured command by hand |
-| `PermissionDenied ... COLLECT_CLIENT` | `--enable collect` without the `collect_client` permission | Grant it, or drop `--enable collect` |
+| `PermissionDenied ... COLLECT_CLIENT` | `--enable collect` without the `collect_client` permission (`collect_basic` is enough for artifacts marked basic) | Grant it, or drop `--enable collect` |
 | `PermissionDenied ... COLLECT_SERVER` | `--enable server` without the `collect_server` permission | Grant it, or drop `--enable server` |
 | `--enable query with collect ...` at start | The query tier enabled together with `collect`, `hunt` or `server` | Run `query` as its own `velociraptor mcp` with its own API user, or pass `--allow_query_with_collect` |
 | `--enable query: API user ... has more than the api role` at start, or `run_vql is refused` | The query tier's API user has a permission besides `any_query` and `read_results`, in some org | Give the query tier its own API user with only the `api` role, or pass `--allow_query_with_collect` |

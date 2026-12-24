@@ -36,6 +36,7 @@ import (
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
+	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	crypto_proto "www.velocidex.com/golang/velociraptor/crypto/proto"
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store"
@@ -733,6 +734,37 @@ func (self *LocalToolsTest) TestPermissions() {
 		Artifacts: []string{"Test.Client.Pslist"}, Description: "x"})
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, ErrVQLDenied), err.Error())
+}
+
+// A user with only collect_basic can collect an artifact marked basic,
+// with parameters too, and no other.
+func (self *LocalToolsTest) TestCollectBasic() {
+	t := self.T()
+	self.LoadArtifacts(`
+name: Test.NotBasic
+sources:
+- query: SELECT * FROM scope()
+`)
+	require.NoError(t, services.SetPolicy(self.ConfigObj, "basic",
+		&acl_proto.ApiClientACL{Roles: []string{"reader"}, CollectBasic: true}))
+	manager, err := services.GetRepositoryManager(self.ConfigObj)
+	require.NoError(t, err)
+	require.NoError(t, manager.SetArtifactMetadata(self.Ctx, self.ConfigObj,
+		"admin", "Test.Client.Pslist", &artifacts_proto.ArtifactMetadata{Basic: true}))
+
+	in := CollectIn{ClientID: "C.1", Artifact: "Test.Client.Pslist",
+		Parameters: map[string]string{"ProcessRegex": "bash"}}
+	_, err = self.server("basic").collectArtifact(self.Ctx, in)
+	require.NoError(t, err)
+
+	// Marked basic, but the user has no permission to collect.
+	_, err = self.server("reader").collectArtifact(self.Ctx, in)
+	assert.True(t, errors.Is(err, ErrVQLDenied), "%v", err)
+
+	// Not marked basic.
+	_, err = self.server("basic").collectArtifact(self.Ctx, CollectIn{
+		ClientID: "C.1", Artifact: "Test.NotBasic"})
+	assert.True(t, errors.Is(err, ErrVQLDenied), "%v", err)
 }
 
 // get_policy asks the server, in VQL, about the user the connection
