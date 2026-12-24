@@ -42,8 +42,9 @@ const (
 	YAML_ERROR_MSG = "YAML Error: %[1]v"
 
 	// Warnings
-	REQUIRED_PERMISSIONS     = "required_permissions"
-	REQUIRED_PERMISSIONS_MSG = "Add %[1]v to artifact's required_permissions or implied_permissions fields"
+	REQUIRED_PERMISSIONS            = "required_permissions"
+	REQUIRED_PERMISSIONS_MSG        = "Add %[1]v to artifact's required_permissions or implied_permissions fields"
+	REQUIRED_PERMISSIONS_SERVER_MSG = "Add %[1]v to artifact's required_permissions field"
 
 	SYMBOL_MASK_WARN     = "symbol_mask_warn"
 	SYMBOL_MASK_WARN_MSG = "Use of symbol `%[1]v` which might mask a %[2]v of the same name"

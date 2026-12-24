@@ -117,38 +117,48 @@ func (self *AnalysisState) AnalyseArtifactRequiredPermissions(
 	artifact *artifacts_proto.Artifact) {
 	artifact_mode := artifact_modes.ModeNameToMode(artifact.Type)
 
-	// Only client artifacts enforce required permissions
-	if artifact_mode != artifact_modes.MODE_CLIENT &&
-		artifact_mode != artifact_modes.MODE_CLIENT_EVENT {
+	var implied_permissions []string
+	message := REQUIRED_PERMISSIONS_MSG
+
+	switch artifact_mode {
+	case artifact_modes.MODE_CLIENT, artifact_modes.MODE_CLIENT_EVENT:
+		// When a user runs an artifact on a client they implicitly
+		// have these permissions.
+		implied_permissions = []string{
+			"FILESYSTEM_READ", "MACHINE_STATE",
+		}
+
+		// The artifact writer can also declare which permission are
+		// safely controlled.
+		implied_permissions = append(implied_permissions,
+			artifact.ImpliedPermissions...)
+
+	case artifact_modes.MODE_SERVER, artifact_modes.MODE_SERVER_EVENT:
+		// Server artifacts run with the ACLs of the calling user, so
+		// a missing permission fails the query at runtime. Nothing
+		// is implied: declaring all the permissions used allows the
+		// GUI to warn the user before they schedule the artifact.
+		message = REQUIRED_PERMISSIONS_SERVER_MSG
+
+	default:
 		return
 	}
 
-	// When a user runs an artifact on a client they implicitly have
-	// these permissions.
-	implied_permissions := []string{
-		"FILESYSTEM_READ", "MACHINE_STATE",
-	}
-
-	// They also receive permissions required by the artifact because
-	// this will be enforced on the server.
+	// Permissions required by the artifact are checked by the server
+	// before the artifact is scheduled.
 	implied_permissions = append(implied_permissions,
 		artifact.RequiredPermissions...)
 
-	// The artifact writer can also declare which permission are
-	// safely controlled.
-	implied_permissions = append(implied_permissions,
-		artifact.ImpliedPermissions...)
-
 	// Now go over all the permissions used by the artifact an warn
 	// about all permissions that are not required
-	for _, perm := range self.Permissions {
+	for _, perm := range utils.DeduplicateStringSlice(self.Permissions) {
 		if !utils.InString(implied_permissions, perm) {
 			emitWarning(
 				self.ArtifactName,
 				REQUIRED_PERMISSIONS,
 				vfilter.RangePosition{},
 				self,
-				REQUIRED_PERMISSIONS_MSG, perm)
+				message, perm)
 		}
 	}
 }
