@@ -5344,7 +5344,7 @@
     You can use this to figure out if all the collections were
     successful by looking at the result of each flow object.
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: hunt_id
     type: string
