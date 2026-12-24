@@ -49,7 +49,12 @@ func IpFilter(config_obj *config_proto.Config,
 			}
 
 			// Try to check the remote address now.
-			remote_address := strings.Split(r.RemoteAddr, ":")[0]
+			remote_address, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				remote_address = r.RemoteAddr
+			}
+			// A link local IPv6 address comes with its interface.
+			remote_address, _, _ = strings.Cut(remote_address, "%")
 			if matchCidr(ranges, remote_address) {
 				parent.ServeHTTP(w, r)
 				return
