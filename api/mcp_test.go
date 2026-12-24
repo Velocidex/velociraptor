@@ -420,6 +420,34 @@ func (self *MCPServiceTest) TestPortClash() {
 	assert.ErrorContains(self.T(), err, "also Frontend.bind_port")
 }
 
+// The IP filter goes by the connection's own address: a caller can't
+// claim another one with the GUI's proxy header.
+func (self *MCPServiceTest) TestIPFilter() {
+	t := self.T()
+	alice := self.addUser("alice", &acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true})
+	restart := func(cidr string) {
+		self.cancel()
+		self.wg.Wait()
+		self.ConfigObj.GUI.AllowedCidr = []string{cidr}
+		self.ConfigObj.GUI.ForwardedProxyHeader = "X-Forwarded-For"
+		ctx, cancel := context.WithCancel(self.Ctx)
+		self.cancel = cancel
+		require.NoError(t, api.StartMCPService(ctx, self.wg, self.ConfigObj))
+	}
+
+	restart("10.0.0.0/8")
+	status, _, body, err := self.post(&alice, "", mcpInitialize,
+		"X-Forwarded-For", "10.0.0.1")
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusUnauthorized, status, body)
+
+	restart("127.0.0.0/8")
+	status, session, body, err := self.post(&alice, "", mcpInitialize)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status, body)
+	assert.NotEmpty(t, session)
+}
+
 // Without a usable certificate the service stays off, and the rest of
 // the server still starts.
 func (self *MCPServiceTest) TestNoCertificate() {

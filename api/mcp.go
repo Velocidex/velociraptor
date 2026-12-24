@@ -119,7 +119,13 @@ func StartMCPService(
 		session_timeout = time.Duration(cfg.SessionTimeout) * time.Second
 	}
 
-	handler := ipFilter(config_obj, mcp_service.NewFrontendHandler(
+	// No proxy can sit in front of mutual TLS, so a forwarded address
+	// could only come from the caller: leave out
+	// GUI.forwarded_proxy_header.
+	filter_config := &config_proto.Config{GUI: &config_proto.GUIConfig{
+		AllowedCidr: config_obj.GUI.GetAllowedCidr(),
+	}}
+	handler := ipFilter(filter_config, mcp_service.NewFrontendHandler(
 		mcp_service.FrontendOptions{
 			Server:   opts,
 			Identify: mcpIdentify(config_obj, ca_pool),
@@ -154,6 +160,22 @@ func StartMCPService(
 		err := server.Serve(listener)
 		if err != nil && err != http.ErrServerClosed {
 			logger.Error("MCP service: %v", err)
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			warning := mcpExpiryWarning(tls_config.Certificates[0].Leaf)
+			if warning != "" {
+				logger.Warn("MCP service: %v", warning)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(24 * time.Hour):
+			}
 		}
 	}()
 
@@ -244,6 +266,21 @@ func mcpCertificates(config_obj *config_proto.Config) ([]tls.Certificate, error)
 			"Frontend.hostname (%w): %v", err, fix)
 	}
 	return []tls.Certificate{cert}, nil
+}
+
+// mcpExpiryWarning says so if cert has expired or will within 30 days.
+func mcpExpiryWarning(cert *x509.Certificate) string {
+	now := utils.GetTime().Now()
+	expires := cert.NotAfter.Format(time.RFC3339)
+	if now.After(cert.NotAfter) {
+		return "the certificate expired at " + expires +
+			", so agents can't connect: replace it and restart the server"
+	}
+	if now.Add(30 * 24 * time.Hour).After(cert.NotAfter) {
+		return "the certificate expires at " + expires +
+			": replace it and restart the server before then"
+	}
+	return ""
 }
 
 // mcpCAPool is the Velociraptor CA alone: a caller's certificate must

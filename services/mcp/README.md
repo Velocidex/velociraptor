@@ -359,13 +359,15 @@ certificate instead and this step isn't needed.
 
 Run it again before the certificate expires (after a year, or as set
 with `--validity`), or if `Frontend.hostname` changes. Without a valid
-certificate the server starts without the MCP service and logs why. If
+certificate the server starts without the MCP service and logs why. A
+running server logs a warning each day from 30 days before it expires. If
 the frontend's own certificate has expired too, the server replaces
 both at each start until the config is updated.
 
-`GUI.allowed_cidr`, if set, applies to the service as it
-does to the GUI. If `GUI.forwarded_proxy_header` is also set, the
-address comes from that header, and requests without it are refused.
+`GUI.allowed_cidr`, if set, applies to the service as it does to the
+GUI, but always to the connection's own address:
+`GUI.forwarded_proxy_header` is ignored, since no proxy can sit in
+front of mutual TLS.
 The server's log shows `Launched MCP service on https://...`. With several
 frontends, only the master serves MCP.
 

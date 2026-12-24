@@ -33,8 +33,15 @@ func TestMCPCertificate(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, first[0].Leaf.Raw, again[0].Leaf.Raw)
 
+	assert.Empty(t, mcpExpiryWarning(first[0].Leaf))
 	closer := utils.MockTime(utils.NewMockClock(
+		first[0].Leaf.NotAfter.Add(-29 * 24 * time.Hour)))
+	assert.Contains(t, mcpExpiryWarning(first[0].Leaf), "expires at")
+	closer()
+
+	closer = utils.MockTime(utils.NewMockClock(
 		first[0].Leaf.NotAfter.Add(time.Hour)))
+	assert.Contains(t, mcpExpiryWarning(first[0].Leaf), "expired at")
 	_, err = mcpCertificates(config_obj)
 	closer()
 	assert.ErrorContains(t, err, "MCP.certificate is valid from")
