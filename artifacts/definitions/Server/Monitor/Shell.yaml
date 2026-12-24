@@ -20,8 +20,14 @@ description: |
 # Can be CLIENT, EVENT, SERVER, SERVER_EVENT
 type: SERVER_EVENT
 
+required_permissions:
+  - READ_RESULTS
+
 sources:
   - query: |
+      -- collect_client()/get_flow()/cancel_flow() check the COLLECT_*
+      -- permission for the actual target at runtime.
+      -- linter: required_permissions:^(COLLECT_CLIENT|COLLECT_SERVER)$
       -- Watch for shell flow completions.
       LET collections = SELECT Flow
          FROM watch_monitoring(artifact="System.Flow.Completion")

@@ -16,6 +16,10 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - ORG_ADMIN
+  - SERVER_ADMIN
+
 parameters:
 - name: OrgName
   default: "New Org"
@@ -34,6 +38,11 @@ parameters:
 
 sources:
 - query: |
+    -- collect_client()/get_flow()/cancel_flow() check the COLLECT_*
+    -- permission for the actual target at runtime.
+    -- query() over-declares permissions for the static analysis -
+    -- the inner query is checked at runtime.
+    -- linter: required_permissions:^(COLLECT_BASIC|COLLECT_CLIENT|COLLECT_SERVER|EXECVE|FILESYSTEM_WRITE|IMPERSONATION|MACHINE_STATE)$
     LET org_record <= org_create(name=OrgName)
     LET _ <= log(message="Created New Org with ID %v", args=org_record.id)
 
