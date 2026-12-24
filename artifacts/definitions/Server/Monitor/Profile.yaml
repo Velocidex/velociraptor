@@ -6,7 +6,7 @@ description: |
   This is useful when you notice a high CPU load in the server
   and want to understand why it's happening.
 
-  The following options are most useful:
+  The artifact collects all profiles. The most useful are:
 
   1. Goroutines: This shows the backtraces of all currently running
      goroutines. It will generally show most of the code working in the
@@ -32,44 +32,16 @@ description: |
 type: SERVER
 
 parameters:
-  - name: Allocs
-    description: A sampling of all past memory allocations
-    type: bool
-    default: Y
-  - name: Block
-    description: Stack traces that led to blocking on synchronization primitives
-    type: bool
-  - name: Goroutine
-    description: Stack traces of all current goroutines
-    type: bool
-    default: Y
-  - name: Heap
-    description: A sampling of memory allocations of live objects
-    type: bool
-  - name: Mutex
-    description: Stack traces of holders of contended mutexes
-    type: bool
-  - name: Profile
-    description: CPU profile
-    type: bool
-  - name: Trace
-    description: CPU trace
-    type: bool
-  - name: Logs
-    description: Get logs
-    type: bool
-  - name: QueryLogs
-    description: Get recent queries logs
-    type: bool
-  - name: Metrics
-    description: Get server metrics
-    type: bool
-  - name: Verbose
-    description: Print more detail
-    type: bool
+  - name: Type
+    description: |
+      A regex of the profile types to collect. By default everything is
+      collected - only change this to skip providers that are too large.
+    type: regex
+    default: .+
   - name: Duration
-    description: Duration of sampling for Profile and Trace.
-    default: "30"
+    description: Duration in seconds of the CPU profile and trace samples.
+    type: int
+    default: 30
 
 export: |
     LET CleanUp(Name) = regex_replace(
@@ -78,14 +50,10 @@ export: |
 
 sources:
   - query: |
-      SELECT Type,
+      SELECT *,
              if(condition=get(field="OSPath"),
-             then=upload(name=Type + ".bin", file=OSPath)) AS File,
-             get(member="Line") AS Line
-      FROM profile(allocs=Allocs, block=Block, goroutine=Goroutine,
-                   heap=Heap, mutex=Mutex, profile=Profile, trace=Trace,
-                   debug=if(condition=Verbose, then=2, else=1),
-                   duration=atoi(string=Duration))
+                then=upload(name=Type + ".bin", file=OSPath)) AS File
+      FROM profile(type=Type, debug=1, duration=Duration)
 
   - name: Goroutines
     query: |
@@ -129,9 +97,6 @@ sources:
     query: |
       SELECT *
       FROM profile(type='Metrics')
-
-  - name: Everything
-    query: SELECT * FROM profile(type='.+')
 
 column_types:
   - name: InUseBytes

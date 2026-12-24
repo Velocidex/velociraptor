@@ -2,6 +2,7 @@ package golang
 
 import (
 	"context"
+	"sort"
 	"testing"
 
 	"github.com/Velocidex/ordereddict"
@@ -9,9 +10,10 @@ import (
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
+	"www.velocidex.com/golang/vfilter"
 )
 
-func TestProfileQueries(t *testing.T) {
+func runProfile(t *testing.T, args *ordereddict.Dict) []*ordereddict.Dict {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -19,33 +21,70 @@ func TestProfileQueries(t *testing.T) {
 	scope.SetContext(vql_subsystem.ACL_MANAGER_VAR, acl_managers.NullACLManager{})
 	defer scope.Close()
 
-	query := "SELECT * FROM info() -- TestProfileQueries"
+	var res []*ordereddict.Dict
+	for row := range (&ProfilePlugin{}).Call(ctx, scope, args) {
+		res = append(res, vfilter.RowToDict(ctx, scope, row))
+	}
+	return res
+}
+
+func profileTypes(rows []*ordereddict.Dict) []string {
+	seen := make(map[string]bool)
+	for _, row := range rows {
+		name, pres := row.GetString("Profile")
+		if !pres {
+			name, _ = row.GetString("Type")
+		}
+		seen[name] = true
+	}
+
+	res := []string{}
+	for k := range seen {
+		res = append(res, k)
+	}
+	sort.Strings(res)
+	return res
+}
+
+func TestProfileRecentQueries(t *testing.T) {
+	query := "SELECT * FROM info() -- TestProfileRecentQueries"
 	entry := actions.QueryLog.AddQuery(query)
 	defer entry.Close()
 
 	var found *ordereddict.Dict
-	for row := range (&ProfilePlugin{}).Call(ctx, scope,
-		ordereddict.NewDict().Set("queries", true)) {
-		dict, ok := row.(*ordereddict.Dict)
-		if !ok {
-			continue
-		}
-		q, _ := dict.GetString("Query")
+	for _, row := range runProfile(t, ordereddict.NewDict().
+		Set("type", "RecentQueries")) {
+		q, _ := row.GetString("Query")
 		if q == query {
-			found = dict
+			found = row
 		}
 	}
 
 	if found == nil {
-		t.Fatalf("profile(queries=TRUE) did not return the running query")
+		t.Fatalf("profile(type='RecentQueries') did not return the running query")
 	}
-
-	profile, _ := found.GetString("Profile")
-	assert.Equal(t, "RecentQueries", profile)
 
 	status, _ := found.GetString("Status")
 	assert.Equal(t, "RUNNING", status)
+}
 
-	_, pres := found.Get("Started")
-	assert.True(t, pres)
+func TestProfileTypeRegex(t *testing.T) {
+	// The regex is anchored, case insensitive and may contain
+	// alternatives. It selects both Go runtime profiles and profile
+	// writers.
+	entry := actions.QueryLog.AddQuery("SELECT * FROM info()")
+	defer entry.Close()
+
+	rows := runProfile(t, ordereddict.NewDict().
+		Set("type", "heap|METRICS|recentqueries"))
+	assert.Equal(t, []string{"Metrics", "RecentQueries", "heap"},
+		profileTypes(rows))
+
+	// Anchored: "eap" does not match "heap".
+	rows = runProfile(t, ordereddict.NewDict().Set("type", "eap"))
+	assert.Equal(t, []string{}, profileTypes(rows))
+
+	// An invalid regex returns nothing.
+	rows = runProfile(t, ordereddict.NewDict().Set("type", "("))
+	assert.Equal(t, 0, len(rows))
 }

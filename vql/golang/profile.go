@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"runtime/pprof"
 	"runtime/trace"
-	"strings"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -22,19 +21,9 @@ import (
 )
 
 type ProfilePluginArgs struct {
-	Allocs    bool   `vfilter:"optional,field=allocs,doc=A sampling of all past memory allocations"`
-	Block     bool   `vfilter:"optional,field=block,doc=Stack traces that led to blocking on synchronization primitives"`
-	Goroutine bool   `vfilter:"optional,field=goroutine,doc=Stack traces of all current goroutines"`
-	Heap      bool   `vfilter:"optional,field=heap,doc=A sampling of memory allocations of live objects."`
-	Mutex     bool   `vfilter:"optional,field=mutex,doc=Stack traces of holders of contended mutexes"`
-	Profile   bool   `vfilter:"optional,field=profile,doc=CPU profile."`
-	Trace     bool   `vfilter:"optional,field=trace,doc=CPU trace."`
-	Debug     int64  `vfilter:"optional,field=debug,doc=Debug level"`
-	Logs      bool   `vfilter:"optional,field=logs,doc=Recent logs (deprecated: use type='logs')"`
-	Queries   bool   `vfilter:"optional,field=queries,doc=Recent Queries run (deprecated: use type='RecentQueries')"`
-	Metrics   bool   `vfilter:"optional,field=metrics,doc=Collect metrics (deprecated: use type='Metrics')"`
-	Duration  int64  `vfilter:"optional,field=duration,doc=Duration of samples (default 30 sec)"`
-	Type      string `vfilter:"optional,field=type,doc=The type of profile (this is a regex of debug output types that will be shown)."`
+	Type     string `vfilter:"optional,field=type,doc=A regex of the profile types to collect (default all). Types are the Go runtime profiles (allocs block goroutine heap mutex profile trace) and all the registered debug profile writers (e.g. logs RecentQueries Metrics)."`
+	Debug    int64  `vfilter:"optional,field=debug,doc=Debug level for the Go runtime profiles"`
+	Duration int64  `vfilter:"optional,field=duration,doc=Duration of the CPU profile and trace samples (default 30 sec)"`
 }
 
 func remove(scope vfilter.Scope, name string) {
@@ -226,72 +215,45 @@ func (self *ProfilePlugin) Call(ctx context.Context,
 
 		principal := vql_subsystem.GetPrincipal(scope)
 
-		types := []string{}
-		if arg.Type != "" {
-			types = append(types, arg.Type)
-		}
-
 		if arg.Duration == 0 {
 			arg.Duration = 30
 		}
 
-		if arg.Allocs {
-			writeProfile(ctx, scope, principal, output_chan, "allocs", arg.Debug)
+		// By default collect everything.
+		type_regex := arg.Type
+		if type_regex == "" {
+			type_regex = ".+"
 		}
 
-		if arg.Block {
-			writeProfile(ctx, scope, principal, output_chan, "block", arg.Debug)
+		re, err := regexp.Compile("(?i)^(?:" + type_regex + ")$")
+		if err != nil {
+			scope.Log("profile: %s", err.Error())
+			return
 		}
 
-		if arg.Goroutine {
-			writeProfile(ctx, scope, principal, output_chan, "goroutine", arg.Debug)
+		for _, name := range []string{
+			"allocs", "block", "goroutine", "heap", "mutex"} {
+			if re.MatchString(name) {
+				writeProfile(ctx, scope, principal, output_chan, name, arg.Debug)
+			}
 		}
 
-		if arg.Heap {
-			writeProfile(ctx, scope, principal, output_chan, "heap", arg.Debug)
-		}
-
-		if arg.Mutex {
-			writeProfile(ctx, scope, principal, output_chan, "mutex", arg.Debug)
-		}
-
-		if arg.Profile {
+		if re.MatchString("profile") {
 			writeCPUProfile(ctx, scope, principal, output_chan, arg.Duration)
 		}
 
-		if arg.Trace {
+		if re.MatchString("trace") {
 			writeTraceProfile(ctx, scope, principal, output_chan, arg.Duration)
 		}
 
-		if arg.Metrics {
-			types = append(types, "metrics")
-		}
-
-		if arg.Logs {
-			types = append(types, "logs")
-		}
-
-		if arg.Queries {
-			types = append(types, "RecentQueries")
-		}
-
-		// Now add any other interesting things
-		if len(types) > 0 {
-			re, err := regexp.Compile("(?i)^" + strings.Join(types, "|") + "$")
-			if err != nil {
-				scope.Log("profile: %s", err.Error())
-				return
-			}
-			for _, writer := range debug.GetProfileWriters() {
-				if re.MatchString(writer.Name) {
-					debug.Decorate(ctx, scope, output_chan, writer.ProfileWriter,
-						func(item *ordereddict.Dict) *ordereddict.Dict {
-							return item.Set("Profile", writer.Name)
-						})
-				}
+		for _, writer := range debug.GetProfileWriters() {
+			if re.MatchString(writer.Name) {
+				debug.Decorate(ctx, scope, output_chan, writer.ProfileWriter,
+					func(item *ordereddict.Dict) *ordereddict.Dict {
+						return item.Set("Profile", writer.Name)
+					})
 			}
 		}
-
 	}()
 
 	return output_chan
@@ -305,7 +267,7 @@ func (self ProfilePlugin) Info(
 		ArgType: type_map.AddType(scope, &ProfilePluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(
 			acls.MACHINE_STATE).Build(),
-		Version: 2,
+		Version: 3,
 	}
 }
 

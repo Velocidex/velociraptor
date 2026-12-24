@@ -10482,53 +10482,24 @@
 - name: profile
   description: Returns a profile dump from the running process.
   type: Plugin
-  version: 2
+  version: 3
   args:
-  - name: allocs
-    type: bool
-    description: A sampling of all past memory allocations
-  - name: block
-    type: bool
-    description: Stack traces that led to blocking on synchronization primitives
-  - name: goroutine
-    type: bool
-    description: Stack traces of all current goroutines
-  - name: heap
-    type: bool
-    description: A sampling of memory allocations of live objects.
-  - name: mutex
-    type: bool
-    description: Stack traces of holders of contended mutexes
-  - name: profile
-    type: bool
-    description: CPU profile.
-  - name: trace
-    type: bool
-    description: CPU trace.
-  - name: debug
-    type: int64
-    description: Debug level
-  - name: logs
-    type: bool
-    description: 'Recent logs (deprecated: use type=''logs'')'
-  - name: queries
-    type: bool
-    description: 'Recent Queries run (deprecated: use type=''RecentQueries'')'
-  - name: metrics
-    type: bool
-    description: 'Collect metrics (deprecated: use type=''Metrics'')'
-  - name: duration
-    type: int64
-    description: Duration of samples (default 30 sec)
   - name: type
     type: string
-    description: The type of profile (this is a regex of debug output types that will
-      be shown).
+    description: A regex of the profile types to collect (default all). Types are the
+      Go runtime profiles (allocs block goroutine heap mutex profile trace) and all
+      the registered debug profile writers (e.g. logs RecentQueries Metrics).
+  - name: debug
+    type: int64
+    description: Debug level for the Go runtime profiles
+  - name: duration
+    type: int64
+    description: Duration of the CPU profile and trace samples (default 30 sec)
   category: developer
   metadata:
     File: vql/golang/profile.go
     Fn: www.velocidex.com/golang/velociraptor/vql/golang.ProfilePlugin.Info
-    Line: "299"
+    Line: "262"
     permissions: MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
