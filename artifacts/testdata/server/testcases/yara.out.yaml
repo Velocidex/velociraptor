@@ -209,6 +209,46 @@ Output: [
  }
 ]
 
+# Do not read past the end offset.
+Query: SELECT Rule, String.Offset
+FROM yara(rules=manyRules, number=10, blocksize=10, end=15,
+files="..........aa bb aa bb", accessor="data")
+
+Output: [
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "NoStrings",
+  "String.Offset": 0
+ },
+ {
+  "Rule": "A",
+  "String.Offset": 10
+ },
+ {
+  "Rule": "B",
+  "String.Offset": 13
+ }
+]
+
+# Compressed files are read in 32kb pieces, but a rule can match
+# strings in different pieces. This file is "regf", 40000 times "X",
+# and "program".
+Query: SELECT String.Offset, str(str=String.Data) AS Hit
+FROM yara(rules=hiveSig, accessor="gzip",
+files=pathspec(
+   DelegateAccessor="data",
+   DelegatePath=base64decode(string="H4sIAAAAAAAC/+3BoREAIAwEsDWxCKji6P3+AscUSbJqDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4OvcyjwPsrMCLEucAAA=")))
+
+Output: [
+ {
+  "String.Offset": 40004,
+  "Hit": "program"
+ }
+]
+
 # For "file" accessors we mmap the file and so blocksize is
 # ignored. This should work as above.
 Query: SELECT String.Offset, str(str=String.Data) AS Hit

@@ -320,19 +320,13 @@ func (self *scanReporter) scanRange(start, end uint64, f accessors.ReadSeekClose
 
 	// base_offset reflects the file offset where we scan.
 	for self.base_offset = start; self.base_offset < end; {
-		// Try to seek to the start offset - if it does not work then
-		// don't worry about it - just start from the beginning. This
-		// is needed for scanning devices which may not advance their
-		// own file pointer when read so we force a seek on each read.
-		_, _ = f.Seek(int64(self.base_offset), 0)
-
 		// Only read up to the end of the range
-		to_read := end - start
+		to_read := end - self.base_offset
 		if to_read > self.blocksize {
 			to_read = self.blocksize
 		}
 
-		n, _ := f.Read(buf[:to_read])
+		n := yaraReadBlock(f, self.base_offset, buf[:to_read])
 		if n == 0 {
 			return
 		}
@@ -378,6 +372,31 @@ func (self *scanReporter) scanRange(start, end uint64, f accessors.ReadSeekClose
 			return
 		}
 	}
+}
+
+// Fills the buffer with the data at this offset. Some accessors return
+// less data than we asked for (e.g. for compressed files), so keep
+// reading until we have it all. Otherwise we would scan each piece on
+// its own and miss rules that need strings from several pieces. Returns
+// the number of bytes read.
+func yaraReadBlock(
+	f accessors.ReadSeekCloser, offset uint64, buf []byte) int {
+	total := 0
+	for total < len(buf) {
+		// Try to seek to the start offset - if it does not work then
+		// don't worry about it - just start from the beginning. This
+		// is needed for scanning devices which may not advance their
+		// own file pointer when read so we force a seek on each read.
+		_, _ = f.Seek(int64(offset)+int64(total), 0)
+
+		// We can get the last of the data together with an EOF.
+		n, err := f.Read(buf[total:])
+		total += n
+		if n == 0 || err != nil {
+			break
+		}
+	}
+	return total
 }
 
 // Scan a file called when no accessor is specified. We pass the

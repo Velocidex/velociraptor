@@ -112,7 +112,10 @@ sources:
                                     args=[ OSPath.HumanString, String.Offset ]
                                    ))) as HitContext
                               FROM yara(accessor='zip',files=OSPath,rules=YaraRule,
-                                context=ContextBytes, number=NumberOfHits)
+                                context=ContextBytes, number=NumberOfHits,
+                                blocksize=if(condition= Size < 10000000,
+                                             then= Size,
+                                             else= 10000000 ))
                             })
                     })
           })
