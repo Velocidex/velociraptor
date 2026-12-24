@@ -346,7 +346,8 @@ Then give the service a certificate, and restart the server with the
 new config:
 
 ```bash
-velociraptor --config server.config.yaml config reissue_certs > new.config.yaml
+(umask 077; velociraptor --config server.config.yaml \
+    config reissue_certs > new.config.yaml)
 ```
 
 This adds `MCP.certificate` and `MCP.private_key`, issued by the
@@ -358,7 +359,9 @@ certificate instead and this step isn't needed.
 
 Run it again before the certificate expires (after a year, or as set
 with `--validity`), or if `Frontend.hostname` changes. Without a valid
-certificate the server starts without the MCP service and logs why.
+certificate the server starts without the MCP service and logs why. If
+the frontend's own certificate has expired too, the server replaces
+both at each start until the config is updated.
 
 `GUI.allowed_cidr`, if set, applies to the service as it
 does to the GUI. If `GUI.forwarded_proxy_header` is also set, the

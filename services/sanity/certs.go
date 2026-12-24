@@ -70,6 +70,12 @@ func (self *SanityChecks) CheckCertificates(
 				config_obj.GUI.GwPrivateKey = gw_certificate.PrivateKey
 			}
 
+			// Usually issued with the others, so expired too.
+			err = crypto.UpdateMCPCert(config_obj, true)
+			if err != nil {
+				return fmt.Errorf("Unable to create MCP cert: %w", err)
+			}
+
 			// Make sure the user knows about the issue!
 			_ = services.MessageAllUsers(context.Background(),
 				utils.GetSuperuserName(config_obj),

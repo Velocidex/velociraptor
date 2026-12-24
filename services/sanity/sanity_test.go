@@ -12,6 +12,7 @@ import (
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/crypto"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/json"
 	"www.velocidex.com/golang/velociraptor/paths"
@@ -81,6 +82,24 @@ func (self *ServicesTestSuite) TestBasePath() {
 }
 
 // Check tool upgrade.
+// When the server's certificates have expired, the MCP service's is
+// replaced with them.
+func (self *ServicesTestSuite) TestExpiredCertificates() {
+	config_obj := proto.Clone(self.ConfigObj).(*config_proto.Config)
+	config_obj.MCP = &config_proto.MCPConfig{BindPort: 8443}
+	assert.NoError(self.T(), crypto.UpdateMCPCert(config_obj, true))
+	frontend, mcp := config_obj.Frontend.Certificate, config_obj.MCP.Certificate
+
+	closer := utils.MockTime(utils.NewMockClock(
+		time.Now().Add(100 * 365 * 24 * time.Hour)))
+	defer closer()
+
+	checker := &sanity.SanityChecks{}
+	assert.NoError(self.T(), checker.CheckCertificates(config_obj))
+	assert.NotEqual(self.T(), frontend, config_obj.Frontend.Certificate)
+	assert.NotEqual(self.T(), mcp, config_obj.MCP.Certificate)
+}
+
 func (self *ServicesTestSuite) TestUpgradeTools() {
 	closer := utils.MockTime(utils.NewMockClock(time.Unix(100, 0)))
 	defer closer()

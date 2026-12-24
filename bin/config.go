@@ -294,6 +294,12 @@ func doReissueServerKeys() error {
 			config_obj.Defaults = &config_proto.Defaults{}
 		}
 		config_obj.Defaults.CertificateValidityDays = *config_reissue_server_key_validity
+
+		// A new certificate takes its validity from here.
+		if config_obj.Security == nil {
+			config_obj.Security = &config_proto.Security{}
+		}
+		config_obj.Security.CertificateValidityDays = *config_reissue_server_key_validity
 	}
 
 	logger := logging.GetLogger(config_obj, &logging.ToolComponent)
