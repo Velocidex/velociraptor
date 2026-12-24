@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "skills": {
+    "triage": {
+      "source": "example-org/skills",
+      "sourceType": "github",
+      "computedHash": "93c36952d8843b33e68ae970ebabcc03e1687c9bb0dd1ecaf357060318952f55"
+    }
+  }
+}

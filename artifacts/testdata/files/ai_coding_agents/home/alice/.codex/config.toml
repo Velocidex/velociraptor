@@ -1,0 +1,38 @@
+model = "example"
+
+[projects."/srv/codex-app"]
+trust_level = "trusted"
+
+[projects."C:\\src\\codex app"]
+trust_level = "trusted"
+
+[projects.'\\?\C:\src\codex app']
+trust_level = "trusted"
+
+[projects.'\\server.example.test\share\app']
+trust_level = "trusted"
+
+[mcp_servers]
+inline = { command = 'C:\tools\inline.exe', args = ["--filter", "a = b"] }
+
+[mcp_servers.search]
+command = "npx"
+args = [
+  "-y",
+  "sample-search-mcp",  # the public index
+]
+env_vars = ["HTTPS_PROXY"]
+
+[mcp_servers.search.env]
+SEARCH_TOKEN = "SUPER_SECRET_NEVER_EMIT"
+
+[mcp_servers.search.tools.query]
+approval_mode = "approve"
+
+[mcp_servers."issue tracker"]
+url = "https://issues.example.test/mcp#v1"
+bearer_token_env_var = "ISSUES_TOKEN"
+http_headers = { "X-Key" = "TOP_SECRET_NEVER_EMIT" }
+
+[features]
+example = true

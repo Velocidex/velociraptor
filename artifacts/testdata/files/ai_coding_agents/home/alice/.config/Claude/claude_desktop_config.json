@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "node",
+      "args": ["/srv/notes/index.js"],
+      "env": {
+        "NOTES_KEY": "SUPER_SECRET_NEVER_EMIT"
+      }
+    }
+  }
+}
