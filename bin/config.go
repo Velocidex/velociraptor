@@ -295,7 +295,8 @@ func doReissueServerKeys() error {
 		}
 		config_obj.Defaults.CertificateValidityDays = *config_reissue_server_key_validity
 
-		// A new certificate takes its validity from here.
+		// Certificates take their validity from here, but Defaults
+		// replaces it when the config is next loaded, so set both.
 		if config_obj.Security == nil {
 			config_obj.Security = &config_proto.Security{}
 		}

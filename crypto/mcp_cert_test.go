@@ -3,6 +3,7 @@ package crypto
 import (
 	"crypto/tls"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
@@ -41,6 +42,15 @@ func TestUpdateMCPCert(t *testing.T) {
 	cert2, key2 := update(false)
 	require.NotEqual(t, cert1, cert2)
 	require.Equal(t, key1, key2)
+
+	// Reissuing uses the configured validity, as a new certificate does.
+	config_obj.Security = &config_proto.Security{CertificateValidityDays: 730}
+	update(false)
+	pair, err := tls.X509KeyPair([]byte(config_obj.MCP.Certificate),
+		[]byte(config_obj.MCP.PrivateKey))
+	require.NoError(t, err)
+	require.Equal(t, 730*24*time.Hour,
+		pair.Leaf.NotAfter.Sub(pair.Leaf.NotBefore))
 
 	// Rotating replaces the key.
 	_, key3 := update(true)
