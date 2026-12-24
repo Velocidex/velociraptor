@@ -80,8 +80,8 @@ func TestProfileTypeRegex(t *testing.T) {
 	assert.Equal(t, []string{"Metrics", "RecentQueries", "heap"},
 		profileTypes(rows))
 
-	// Anchored: "eap" does not match "heap".
-	rows = runProfile(t, ordereddict.NewDict().Set("type", "eap"))
+	// Anchored: "routine" does not match "goroutine".
+	rows = runProfile(t, ordereddict.NewDict().Set("type", "routine"))
 	assert.Equal(t, []string{}, profileTypes(rows))
 
 	// An invalid regex returns nothing.
