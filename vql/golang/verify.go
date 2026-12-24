@@ -34,8 +34,13 @@ func (self VerifyFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
-	if (arg.Artifact == "") == (arg.Query == "") {
+	if arg.Artifact == "" && arg.Query == "" {
 		scope.Log("verify: one of artifact or query is required")
+		return vfilter.Null{}
+	}
+
+	if arg.Artifact != "" && arg.Query != "" {
+		scope.Log("verify: specify either artifact or query, not both")
 		return vfilter.Null{}
 	}
 
