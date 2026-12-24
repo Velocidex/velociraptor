@@ -30,9 +30,9 @@ type ProfilePluginArgs struct {
 	Profile   bool   `vfilter:"optional,field=profile,doc=CPU profile."`
 	Trace     bool   `vfilter:"optional,field=trace,doc=CPU trace."`
 	Debug     int64  `vfilter:"optional,field=debug,doc=Debug level"`
-	Logs      bool   `vfilter:"optional,field=logs,doc=Recent logs"`
-	Queries   bool   `vfilter:"optional,field=queries,doc=Recent Queries run"`
-	Metrics   bool   `vfilter:"optional,field=metrics,doc=Collect metrics"`
+	Logs      bool   `vfilter:"optional,field=logs,doc=Recent logs (deprecated: use type='logs')"`
+	Queries   bool   `vfilter:"optional,field=queries,doc=Recent Queries run (deprecated: use type='RecentQueries')"`
+	Metrics   bool   `vfilter:"optional,field=metrics,doc=Collect metrics (deprecated: use type='Metrics')"`
 	Duration  int64  `vfilter:"optional,field=duration,doc=Duration of samples (default 30 sec)"`
 	Type      string `vfilter:"optional,field=type,doc=The type of profile (this is a regex of debug output types that will be shown)."`
 }

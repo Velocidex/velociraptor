@@ -113,23 +113,22 @@ sources:
 
   - name: Logs
     query: |
-      SELECT * FROM profile(logs=TRUE)
+      SELECT * FROM profile(type='logs')
 
   - name: RunningQueries
     query: |
       SELECT Started AS Timestamp, Duration, Query
-      FROM profile(queries=TRUE)
-      WHERE Status = 'RUNNING'
+      FROM profile(type='ActiveQueries')
 
   - name: AllQueries
     query: |
       SELECT Started AS Timestamp, Status, Duration, Query
-      FROM profile(queries=TRUE)
+      FROM profile(type='RecentQueries')
 
   - name: Metrics
     query: |
       SELECT *
-      FROM profile(metrics=TRUE)
+      FROM profile(type='Metrics')
 
   - name: Everything
     query: SELECT * FROM profile(type='.+')

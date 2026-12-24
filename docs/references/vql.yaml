@@ -10510,13 +10510,13 @@
     description: Debug level
   - name: logs
     type: bool
-    description: Recent logs
+    description: 'Recent logs (deprecated: use type=''logs'')'
   - name: queries
     type: bool
-    description: Recent Queries run
+    description: 'Recent Queries run (deprecated: use type=''RecentQueries'')'
   - name: metrics
     type: bool
-    description: Collect metrics
+    description: 'Collect metrics (deprecated: use type=''Metrics'')'
   - name: duration
     type: int64
     description: Duration of samples (default 30 sec)
