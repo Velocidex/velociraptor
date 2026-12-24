@@ -121,13 +121,13 @@ sources:
 
   - name: RunningQueries
     query: |
-      SELECT Line.Start AS Timestamp, Line.Query AS Query
+      SELECT Started AS Timestamp, Duration, Query
       FROM profile(queries=TRUE)
-      WHERE NOT Line.Duration
+      WHERE Status = 'RUNNING'
 
   - name: AllQueries
     query: |
-      SELECT Line.Start AS Timestamp, int(int = Line.Duration / 1000000) AS DurationSec, Line.Query AS Query
+      SELECT Started AS Timestamp, Status, Duration, Query
       FROM profile(queries=TRUE)
 
   - name: Metrics

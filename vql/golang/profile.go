@@ -272,7 +272,7 @@ func (self *ProfilePlugin) Call(ctx context.Context,
 		}
 
 		if arg.Queries {
-			types = append(types, "queries")
+			types = append(types, "RecentQueries")
 		}
 
 		// Now add any other interesting things
