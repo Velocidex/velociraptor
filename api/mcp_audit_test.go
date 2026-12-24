@@ -1,59 +1,47 @@
 package api
 
 import (
-	"crypto/tls"
-	"crypto/x509"
-	"errors"
 	"testing"
 	"time"
 
-	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
-	"www.velocidex.com/golang/velociraptor/logging"
+	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/crypto"
 	"www.velocidex.com/golang/velociraptor/utils"
 )
 
-// The service's certificate is replaced in the last quarter of its
-// life, and kept if that fails.
-func TestMCPCertificateRenewal(t *testing.T) {
-	issued := time.Unix(1700000000, 0)
-	day := 24 * time.Hour
-	at := func(now time.Time) func() { return utils.MockTime(utils.NewMockClock(now)) }
-	cert := func(from time.Time) *tls.Certificate {
-		return &tls.Certificate{Leaf: &x509.Certificate{
-			NotBefore: from, NotAfter: from.Add(100 * day)}}
-	}
-	calls := 0
-	var fail error
-	first := cert(issued)
-	get := renewCertificate(first, &logging.LogContext{Logger: logrus.New()},
-		func() ([]tls.Certificate, error) {
-			calls++
-			if fail != nil {
-				return nil, fail
-			}
-			return []tls.Certificate{*cert(utils.GetTime().Now())}, nil
-		})
-	served := func(day_number int) *tls.Certificate {
-		defer at(issued.Add(time.Duration(day_number) * day))()
-		got, err := get(nil)
-		assert.NoError(t, err)
-		return got
+// The service uses the certificate in the config as it is, and
+// refuses one that agents would refuse.
+func TestMCPCertificate(t *testing.T) {
+	ca, err := crypto.GenerateCACert(2048)
+	assert.NoError(t, err)
+	config_obj := &config_proto.Config{
+		Client:   &config_proto.ClientConfig{CaCertificate: ca.Cert},
+		CA:       &config_proto.CAConfig{PrivateKey: ca.PrivateKey},
+		Frontend: &config_proto.FrontendConfig{Hostname: "vr.example.com"},
+		MCP:      &config_proto.MCPConfig{BindPort: 8443},
 	}
 
-	assert.Same(t, first, served(74))
-	assert.Equal(t, 0, calls)
+	_, err = mcpCertificates(config_obj)
+	assert.ErrorContains(t, err, "no MCP.certificate")
+	assert.ErrorContains(t, err, "config reissue_certs")
 
-	fail = errors.New("no CA")
-	assert.Same(t, first, served(76))
-	assert.Same(t, first, served(76))
-	assert.Equal(t, 1, calls)
+	assert.NoError(t, crypto.UpdateMCPCert(config_obj, false))
+	first, err := mcpCertificates(config_obj)
+	assert.NoError(t, err)
+	again, err := mcpCertificates(config_obj)
+	assert.NoError(t, err)
+	assert.Equal(t, first[0].Leaf.Raw, again[0].Leaf.Raw)
 
-	fail = nil
-	renewed := served(77)
-	assert.Equal(t, issued.Add(177*day), renewed.Leaf.NotAfter)
-	assert.Same(t, renewed, served(100))
-	assert.Equal(t, 2, calls)
+	closer := utils.MockTime(utils.NewMockClock(
+		first[0].Leaf.NotAfter.Add(time.Hour)))
+	_, err = mcpCertificates(config_obj)
+	closer()
+	assert.ErrorContains(t, err, "MCP.certificate is valid from")
+
+	config_obj.Frontend.Hostname = "other.example.com"
+	_, err = mcpCertificates(config_obj)
+	assert.ErrorContains(t, err, "not for Frontend.hostname")
 }
 
 // Refusals are audited at most mcpAuditMax a minute; the rest are

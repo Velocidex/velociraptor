@@ -47,7 +47,6 @@ import (
 	acl_proto "www.velocidex.com/golang/velociraptor/acls/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
-	"www.velocidex.com/golang/velociraptor/crypto"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
 	mcp_service "www.velocidex.com/golang/velociraptor/services/mcp"
@@ -106,17 +105,9 @@ func StartMCPService(
 	}
 	tls_config.Certificates, err = mcpCertificates(config_obj)
 	if err != nil {
-		return err
-	}
-	if config_obj.Frontend.TlsCertificateFilename == "" {
-		// Go skips GetCertificate for a caller that sends no hostname
-		// if there are Certificates too.
-		issued := &tls_config.Certificates[0]
-		tls_config.Certificates = nil
-		tls_config.GetCertificate = renewCertificate(issued, logger,
-			func() ([]tls.Certificate, error) {
-				return mcpCertificates(config_obj)
-			})
+		// An expired certificate must not stop the whole server.
+		logger.Error("MCP service: not started: %v", err)
+		return nil
 	}
 	err = addClientCerts(config_obj, tls_config)
 	if err != nil {
@@ -217,74 +208,42 @@ func checkMCPPort(config_obj *config_proto.Config) error {
 	return nil
 }
 
-// mcpCertificates is the certificate the MCP service presents. AI
-// clients check it against the hostname they connect to, unlike
-// Velociraptor clients, which pin the frontend certificate's fixed
-// name. So the service uses the frontend's own certificate only when
-// the operator gave one (Frontend.tls_certificate_filename), which
-// is issued for the real hostname; otherwise it issues itself one
-// from the Velociraptor CA for Frontend.hostname. Agents trust that
-// CA already: it is the ca_certificate of their api_client config.
+// mcpCertificates is the certificate the MCP service presents: the
+// operator's own (Frontend.tls_certificate_filename) or the one in the
+// MCP section. AI clients check it against the hostname they connect
+// to, unlike Velociraptor clients, which pin the frontend
+// certificate's fixed name, so that one won't do.
 func mcpCertificates(config_obj *config_proto.Config) ([]tls.Certificate, error) {
 	if config_obj.Frontend == nil {
-		return nil, errors.New("MCP service: no Frontend section in the config")
+		return nil, errors.New("no Frontend section in the config")
 	}
 	if config_obj.Frontend.TlsCertificateFilename != "" {
 		return getCertificates(config_obj)
 	}
-	hostname := config_obj.Frontend.Hostname
-	if hostname == "" {
-		return nil, errors.New("MCP service: set Frontend.hostname, the name " +
-			"agents connect to, or give Frontend.tls_certificate_filename")
+
+	const fix = "run `velociraptor config reissue_certs` and use the " +
+		"config it prints, or set Frontend.tls_certificate_filename"
+	if config_obj.MCP.Certificate == "" || config_obj.MCP.PrivateKey == "" {
+		return nil, errors.New("no MCP.certificate and MCP.private_key " +
+			"in the config: " + fix)
 	}
-	if config_obj.CA == nil || config_obj.CA.PrivateKey == "" {
-		return nil, errors.New("MCP service: the config has no CA key to " +
-			"issue a certificate for " + hostname +
-			"; give Frontend.tls_certificate_filename")
-	}
-	bundle, err := crypto.GenerateServerCert(config_obj, hostname)
+	cert, err := tls.X509KeyPair(
+		[]byte(config_obj.MCP.Certificate), []byte(config_obj.MCP.PrivateKey))
 	if err != nil {
-		return nil, fmt.Errorf("MCP service: issuing a certificate for %v: %w",
-			hostname, err)
+		return nil, fmt.Errorf("MCP.certificate: %w", err)
 	}
-	cert, err := tls.X509KeyPair([]byte(bundle.Cert), []byte(bundle.PrivateKey))
+	now := utils.GetTime().Now()
+	if now.Before(cert.Leaf.NotBefore) || now.After(cert.Leaf.NotAfter) {
+		return nil, fmt.Errorf("MCP.certificate is valid from %v to %v: %v",
+			cert.Leaf.NotBefore.Format(time.RFC3339),
+			cert.Leaf.NotAfter.Format(time.RFC3339), fix)
+	}
+	err = cert.Leaf.VerifyHostname(config_obj.Frontend.Hostname)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("MCP.certificate is not for "+
+			"Frontend.hostname (%w): %v", err, fix)
 	}
 	return []tls.Certificate{cert}, nil
-}
-
-// renewCertificate serves cert, and replaces it from issue once less
-// than a quarter of its life is left, so that a server that runs for
-// longer than that keeps accepting agents.
-func renewCertificate(cert *tls.Certificate, logger *logging.LogContext,
-	issue func() ([]tls.Certificate, error)) func(
-	*tls.ClientHelloInfo) (*tls.Certificate, error) {
-	var mu sync.Mutex
-	var last_try time.Time
-
-	return func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-		mu.Lock()
-		defer mu.Unlock()
-
-		now := utils.GetTime().Now()
-		life := cert.Leaf.NotAfter.Sub(cert.Leaf.NotBefore)
-		if now.Before(cert.Leaf.NotAfter.Add(-life/4)) ||
-			now.Sub(last_try) < time.Minute {
-			return cert, nil
-		}
-
-		last_try = now
-		fresh, err := issue()
-		if err != nil {
-			logger.Error("MCP service: can't renew the certificate, which "+
-				"expires at %v: %v", cert.Leaf.NotAfter, err)
-			return cert, nil
-		}
-		cert = &fresh[0]
-		logger.Info("MCP service: renewed the certificate, to %v", cert.Leaf.NotAfter)
-		return cert, nil
-	}
 }
 
 // mcpCAPool is the Velociraptor CA alone: a caller's certificate must

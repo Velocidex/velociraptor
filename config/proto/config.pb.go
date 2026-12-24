@@ -3618,8 +3618,13 @@ type MCPConfig struct {
 	CollectCpuLimit              float32                `protobuf:"fixed32,10,opt,name=collect_cpu_limit,json=collectCpuLimit,proto3" json:"collect_cpu_limit,omitempty"`
 	CallTimeout                  uint64                 `protobuf:"varint,11,opt,name=call_timeout,json=callTimeout,proto3" json:"call_timeout,omitempty"`
 	SessionTimeout               uint64                 `protobuf:"varint,12,opt,name=session_timeout,json=sessionTimeout,proto3" json:"session_timeout,omitempty"`
-	unknownFields                protoimpl.UnknownFields
-	sizeCache                    protoimpl.SizeCache
+	// Made by config reissue_certs or rotate_keys for
+	// Frontend.hostname, since agents check the name they connect to.
+	// Frontend.tls_certificate_filename is used instead if it is set.
+	Certificate   string `protobuf:"bytes,13,opt,name=certificate,proto3" json:"certificate,omitempty"`
+	PrivateKey    string `protobuf:"bytes,14,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MCPConfig) Reset() {
@@ -3734,6 +3739,20 @@ func (x *MCPConfig) GetSessionTimeout() uint64 {
 		return x.SessionTimeout
 	}
 	return 0
+}
+
+func (x *MCPConfig) GetCertificate() string {
+	if x != nil {
+		return x.Certificate
+	}
+	return ""
+}
+
+func (x *MCPConfig) GetPrivateKey() string {
+	if x != nil {
+		return x.PrivateKey
+	}
+	return ""
 }
 
 type MonitoringConfig struct {
@@ -5858,7 +5877,7 @@ const file_config_proto_rawDesc = "" +
 	"\x14remote_syslog_server\x18\b \x01(\tR\x12remoteSyslogServer\x124\n" +
 	"\x16remote_syslog_protocol\x18\t \x01(\tR\x14remoteSyslogProtocol\x128\n" +
 	"\x18remote_syslog_components\x18\n" +
-	" \x03(\tR\x16remoteSyslogComponents\"\xe9\v\n" +
+	" \x03(\tR\x16remoteSyslogComponents\"\x9d\r\n" +
 	"\tMCPConfig\x12N\n" +
 	"\fbind_address\x18\x01 \x01(\tB+\xe2\xfc\xe3\xc4\x01%\x12#Address to bind the MCP service to.R\vbindAddress\x12\x95\x01\n" +
 	"\tbind_port\x18\x02 \x01(\rBx\xe2\xfc\xe3\xc4\x01r\x12pPort for the MCP service. The service is off unless this is set. It can't share a port with the frontend or GUI.R\bbindPort\x12^\n" +
@@ -5872,7 +5891,10 @@ const file_config_proto_rawDesc = "" +
 	"\x11collect_cpu_limit\x18\n" +
 	" \x01(\x02BI\xe2\xfc\xe3\xc4\x01C\x12ACPU limit in percent for collections a model starts (default 50).R\x0fcollectCpuLimit\x12m\n" +
 	"\fcall_timeout\x18\v \x01(\x04BJ\xe2\xfc\xe3\xc4\x01D\x12BSeconds before a tool call that gets no answer fails (default 60).R\vcallTimeout\x12i\n" +
-	"\x0fsession_timeout\x18\f \x01(\x04B@\xe2\xfc\xe3\xc4\x01:\x128Seconds before an idle session is closed (default 3600).R\x0esessionTimeout\"\x99\x02\n" +
+	"\x0fsession_timeout\x18\f \x01(\x04B@\xe2\xfc\xe3\xc4\x01:\x128Seconds before an idle session is closed (default 3600).R\x0esessionTimeout\x12N\n" +
+	"\vcertificate\x18\r \x01(\tB,\xe2\xfc\xe3\xc4\x01&\x12$X509 Certificate of the MCP service.R\vcertificate\x12b\n" +
+	"\vprivate_key\x18\x0e \x01(\tBA\xe2\xfc\xe3\xc4\x01;\x129The private key of the MCP service encoded in PEM format.R\n" +
+	"privateKey\"\x99\x02\n" +
 	"\x10MonitoringConfig\x12\x9f\x01\n" +
 	"\fbind_address\x18\x01 \x01(\tB|\xe2\xfc\xe3\xc4\x01v\x12tAddress to bind monitoring endpoint. This should usually only be 127.0.0.1, otherwise be sure to properly secure it.R\vbindAddress\x12B\n" +
 	"\tbind_port\x18\x02 \x01(\rB%\xe2\xfc\xe3\xc4\x01\x1f\x12\x1dPort to bind monitoring port.R\bbindPort\x12\x1f\n" +

@@ -333,7 +333,7 @@ uses, and each certificate names a Velociraptor user:
 
 ### 1. Turn the service on
 
-In `server.config.yaml`, then restart the server:
+In `server.config.yaml`:
 
 ```yaml
 MCP:
@@ -342,10 +342,25 @@ MCP:
   enable: [collect]        # tiers beyond read: collect, hunt, server, query
 ```
 
-The service presents the frontend's certificate
-(`Frontend.tls_certificate_filename`) if one is set, and otherwise one
-from the Velociraptor CA for `Frontend.hostname`: agents must connect
-by that name. `GUI.allowed_cidr`, if set, applies to the service as it
+Then give the service a certificate, and restart the server with the
+new config:
+
+```bash
+velociraptor --config server.config.yaml config reissue_certs > new.config.yaml
+```
+
+This adds `MCP.certificate` and `MCP.private_key`, issued by the
+Velociraptor CA for `Frontend.hostname`: agents must connect by that
+name. It also reissues the server's other certificates for their
+existing keys, and needs the CA's private key in the config. If
+`Frontend.tls_certificate_filename` is set, the service presents that
+certificate instead and this step isn't needed.
+
+Run it again before the certificate expires (after a year, or as set
+with `--validity`), or if `Frontend.hostname` changes. Without a valid
+certificate the server starts without the MCP service and logs why.
+
+`GUI.allowed_cidr`, if set, applies to the service as it
 does to the GUI. If `GUI.forwarded_proxy_header` is also set, the
 address comes from that header, and requests without it are refused.
 The server's log shows `Launched MCP service on https://...`. With several

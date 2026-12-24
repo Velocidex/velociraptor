@@ -1239,6 +1239,17 @@ message MCPConfig {
     uint64 session_timeout = 12 [(sem_type) = {
             description: "Seconds before an idle session is closed (default 3600).",
         }];
+
+    // Made by config reissue_certs or rotate_keys for
+    // Frontend.hostname, since agents check the name they connect to.
+    // Frontend.tls_certificate_filename is used instead if it is set.
+    string certificate = 13 [(sem_type) = {
+            description: "X509 Certificate of the MCP service."
+        }];
+
+    string private_key = 14 [(sem_type) = {
+            description: "The private key of the MCP service encoded in PEM format."
+        }];
 }
 
 message MonitoringConfig {

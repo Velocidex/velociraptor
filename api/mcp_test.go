@@ -61,6 +61,7 @@ func (self *MCPServiceTest) SetupTest() {
 		BindAddress: "127.0.0.1",
 		BindPort:    uint32(port),
 	}
+	require.NoError(self.T(), crypto.UpdateMCPCert(self.ConfigObj, true))
 	self.url = fmt.Sprintf("https://127.0.0.1:%d/mcp", port)
 
 	self.ca_pool = x509.NewCertPool()
@@ -417,6 +418,14 @@ func (self *MCPServiceTest) TestPortClash() {
 	config_obj.MCP.BindPort = config_obj.Frontend.BindPort
 	err := api.StartMCPService(self.Ctx, &sync.WaitGroup{}, config_obj)
 	assert.ErrorContains(self.T(), err, "also Frontend.bind_port")
+}
+
+// Without a usable certificate the service stays off, and the rest of
+// the server still starts.
+func (self *MCPServiceTest) TestNoCertificate() {
+	config_obj := proto_clone(self.ConfigObj)
+	config_obj.MCP.Certificate = ""
+	assert.NoError(self.T(), api.StartMCPService(self.Ctx, &sync.WaitGroup{}, config_obj))
 }
 
 // With pinning off the service can't tell certificates apart, so it

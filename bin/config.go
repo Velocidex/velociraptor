@@ -266,6 +266,11 @@ func doRotateKeyConfig() error {
 	config_obj.GUI.GwCertificate = gw_certificate.Cert
 	config_obj.GUI.GwPrivateKey = gw_certificate.PrivateKey
 
+	err = crypto.UpdateMCPCert(config_obj, true)
+	if err != nil {
+		return fmt.Errorf("Unable to create MCP cert: %w", err)
+	}
+
 	res, err := yaml.Marshal(config_obj)
 	if err != nil {
 		return err
@@ -314,6 +319,11 @@ func doReissueServerKeys() error {
 
 	config_obj.GUI.GwCertificate = gw_certificate.Cert
 	config_obj.GUI.GwPrivateKey = gw_certificate.PrivateKey
+
+	err = crypto.UpdateMCPCert(config_obj, false)
+	if err != nil {
+		return fmt.Errorf("Unable to create MCP cert: %w", err)
+	}
 
 	res, err := yaml.Marshal(config_obj)
 	if err != nil {
