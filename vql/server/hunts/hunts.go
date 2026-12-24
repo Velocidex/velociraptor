@@ -438,14 +438,20 @@ func (self HuntFlowsPlugin) Call(
 		options := services.FlowSearchOptions{
 			BasicInformation: arg.BasicInformation,
 		}
+
+		// Cancel the reader if we stop early because of the limit.
+		sub_ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
 		flow_chan, _, err := hunt_dispatcher.GetFlows(
-			ctx, config_obj, options,
+			sub_ctx, config_obj, options,
 			scope, arg.HuntId, int(arg.StartRow))
 		if err != nil {
 			scope.Log("hunt_flows: %v", err)
 			return
 		}
 
+		var count int64
 		for flow_details := range flow_chan {
 			if flow_details == nil || flow_details.Context == nil {
 				continue
@@ -465,6 +471,11 @@ func (self HuntFlowsPlugin) Call(
 			case <-ctx.Done():
 				return
 			case output_chan <- result:
+			}
+
+			count++
+			if arg.Limit > 0 && count >= arg.Limit {
+				return
 			}
 		}
 	}()
