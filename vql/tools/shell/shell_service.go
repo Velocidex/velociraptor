@@ -336,6 +336,19 @@ func (self *ShellSession) CloseStdin() {
 	self.input <- closeChannelMagic
 }
 
+// Kill terminates the session's process immediately and closes the
+// session. Unlike CloseStdin() this does not rely on the process
+// exiting by itself.
+func (self *ShellSession) Kill() {
+	if self.command.Process != nil {
+		_ = self.command.Process.Kill()
+	}
+
+	// Cancelling the context also stops the pumping goroutines.
+	self.cancel()
+	self.Close()
+}
+
 type StartShellFunctionArgs struct {
 	Argv   []string          `vfilter:"required,field=argv,doc=Argv to run the command with."`
 	Env    *ordereddict.Dict `vfilter:"optional,field=env,doc=Environment variables to launch with."`

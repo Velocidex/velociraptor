@@ -49,6 +49,11 @@ func (self *ShellSessionControl) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
+	if arg.Kill {
+		session.Kill()
+		return session
+	}
+
 	if arg.Stdin != "" {
 		session.WriteStdin(ctx, arg.Stdin)
 	}
