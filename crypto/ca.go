@@ -302,8 +302,9 @@ func ReissueServerCert(config_obj *config_proto.Config,
 
 // UpdateMCPCert puts a new certificate for the MCP service, valid for
 // Frontend.hostname, in the config. It does nothing if the service is
-// off or uses the operator's own certificate. The private key is kept
-// unless new_key is set or the hostname changed.
+// off or uses the operator's own certificate, from a file or from
+// another CA in the MCP section. The private key is kept unless new_key
+// is set or the hostname changed.
 func UpdateMCPCert(config_obj *config_proto.Config, new_key bool) error {
 	mcp := config_obj.MCP
 	if mcp == nil || mcp.BindPort == 0 ||
@@ -316,8 +317,17 @@ func UpdateMCPCert(config_obj *config_proto.Config, new_key bool) error {
 		return errors.New("No Frontend.hostname config")
 	}
 
+	ca_cert, err := crypto_utils.ParseX509CertFromPemStr([]byte(
+		config_obj.Client.CaCertificate))
+	if err != nil {
+		return err
+	}
+
 	var bundle *CertBundle
 	old_cert, err := crypto_utils.ParseX509CertFromPemStr([]byte(mcp.Certificate))
+	if err == nil && old_cert.CheckSignatureFrom(ca_cert) != nil {
+		return nil
+	}
 	if !new_key && err == nil && mcp.PrivateKey != "" &&
 		old_cert.VerifyHostname(hostname) == nil {
 		bundle, err = ReissueServerCert(

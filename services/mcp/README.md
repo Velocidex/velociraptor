@@ -355,7 +355,8 @@ Velociraptor CA for `Frontend.hostname`: agents must connect by that
 name. It also reissues the server's other certificates for their
 existing keys, and needs the CA's private key in the config. If
 `Frontend.tls_certificate_filename` is set, the service presents that
-certificate instead and this step isn't needed.
+certificate instead and this step isn't needed. A certificate from
+another CA in the `MCP` section is left as it is.
 
 Run it again before the certificate expires (after a year, or as set
 with `--validity`), or if `Frontend.hostname` changes. Without a valid
@@ -366,8 +367,9 @@ both at each start until the config is updated.
 
 `GUI.allowed_cidr`, if set, applies to the service as it does to the
 GUI, but always to the connection's own address:
-`GUI.forwarded_proxy_header` is ignored, since no proxy can sit in
-front of mutual TLS.
+`GUI.forwarded_proxy_header` is ignored, since no HTTP proxy can sit in
+front of mutual TLS. Behind a TCP proxy or load balancer that is the
+proxy's address, so filter agents there instead.
 The server's log shows `Launched MCP service on https://...`. With several
 frontends, only the master serves MCP.
 

@@ -119,8 +119,8 @@ func StartMCPService(
 		session_timeout = time.Duration(cfg.SessionTimeout) * time.Second
 	}
 
-	// No proxy can sit in front of mutual TLS, so a forwarded address
-	// could only come from the caller: leave out
+	// No HTTP proxy can sit in front of mutual TLS, so a forwarded
+	// address could only come from the caller: leave out
 	// GUI.forwarded_proxy_header.
 	filter_config := &config_proto.Config{GUI: &config_proto.GUIConfig{
 		AllowedCidr: config_obj.GUI.GetAllowedCidr(),

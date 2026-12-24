@@ -98,6 +98,13 @@ func (self *ServicesTestSuite) TestExpiredCertificates() {
 	assert.NoError(self.T(), checker.CheckCertificates(config_obj))
 	assert.NotEqual(self.T(), frontend, config_obj.Frontend.Certificate)
 	assert.NotEqual(self.T(), mcp, config_obj.MCP.Certificate)
+
+	// A hostname no certificate can have doesn't stop the server.
+	config_obj = proto.Clone(self.ConfigObj).(*config_proto.Config)
+	config_obj.MCP = &config_proto.MCPConfig{BindPort: 8443}
+	config_obj.Frontend.Hostname = "vr.ex\u00e4mple.com"
+	assert.NoError(self.T(), checker.CheckCertificates(config_obj))
+	assert.Equal(self.T(), "", config_obj.MCP.Certificate)
 }
 
 func (self *ServicesTestSuite) TestUpgradeTools() {

@@ -56,6 +56,24 @@ func TestUpdateMCPCert(t *testing.T) {
 	_, key3 := update(true)
 	require.NotEqual(t, key2, key3)
 
+	// A certificate from another CA is the operator's: keep it.
+	other_ca, err := GenerateCACert(2048)
+	require.NoError(t, err)
+	other := &config_proto.Config{
+		Client: &config_proto.ClientConfig{CaCertificate: other_ca.Cert},
+		CA:     &config_proto.CAConfig{PrivateKey: other_ca.PrivateKey},
+	}
+	foreign, err := GenerateServerCert(other, "vr.example.com")
+	require.NoError(t, err)
+	our_cert, our_key := config_obj.MCP.Certificate, config_obj.MCP.PrivateKey
+	config_obj.MCP.Certificate = foreign.Cert
+	config_obj.MCP.PrivateKey = "a key in another format"
+	require.NoError(t, UpdateMCPCert(config_obj, false))
+	require.NoError(t, UpdateMCPCert(config_obj, true))
+	require.Equal(t, foreign.Cert, config_obj.MCP.Certificate)
+	config_obj.MCP.Certificate = our_cert
+	config_obj.MCP.PrivateKey = our_key
+
 	// The new name gets a certificate of its own.
 	config_obj.Frontend.Hostname = "192.0.2.1"
 	update(false)
