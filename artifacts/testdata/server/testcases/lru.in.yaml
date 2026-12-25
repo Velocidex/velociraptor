@@ -5,7 +5,9 @@ Queries:
   FROM range(start=0, end=10, step=1)
   WHERE Set AND FALSE
 
-# Message 6 is expired but 8 should be in cache.
+# Message 6 is expired but the last 3 messages should be in cache.
 - SELECT get(item=Cache, field="6"),
-         get(item=Cache, field="8")
+         get(item=Cache, field="7"),
+         get(item=Cache, field="8"),
+         get(item=Cache, field="9")
   FROM scope()
