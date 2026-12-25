@@ -1,0 +1,6 @@
+Queries:
+  # Each read of a raw disk starts at the beginning, no matter where the
+  # last one stopped.
+  - SELECT read_file(accessor="file", filename="C:", length=7)[3:] AS First,
+           read_file(accessor="file", filename="C:", length=7)[3:] AS Second
+    FROM scope()
