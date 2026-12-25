@@ -2,7 +2,7 @@ import './css/_variables.css';
 import 'bootstrap/dist/css/bootstrap.css';
 
 import React from 'react';
-import ReactDOM from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import './css/index.css';
 import App from './App';
 import * as serviceWorker from './serviceWorker';
@@ -59,11 +59,10 @@ library.add(faHome, faCrosshairs, faWrench, faEye, faServer, faBook, faLaptop,
             faListOl,
            );
 
-ReactDOM.render(
+createRoot(document.getElementById('root')).render(
     <HashRouter>
         <App />
-    </HashRouter>,
-    document.getElementById('root')
+    </HashRouter>
 );
 
 // If you want your app to work offline and load faster, you can change

@@ -873,7 +873,7 @@ export default class TimelineRenderer extends React.Component {
         let columns = [];
         let toggles = {...this.state.toggles};
 
-        _.each(this.state.rows, row=>{
+        _.each(rows || this.state.rows, row=>{
             _.each(row, (v, k)=>{
                 if (_.isUndefined(_columns[k]) && !FixedColumns[k]) {
                     _columns[k]=1;

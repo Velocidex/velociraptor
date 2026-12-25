@@ -413,14 +413,16 @@ export default class EventTimelineViewer extends React.Component {
                 av_t = resp.data.logs[0].log_timestamps;
             }
 
+            let start_time = this.state.start_time;
             if (av_t && av_t.length > 0) {
                 let ts = av_t[av_t.length-1]*1000;
+                start_time = ts || 0;
                 this.setState({
                     start_time: ts || 0,
                     table_start: ts,
                     end_time: ts + 60*60*24*1000,
                 });
-                this.centerPage();
+                this.centerPage(ts);
             }
             this.setState({
                 available_timestamps: resp.data.logs[0].row_timestamps || [],
@@ -428,11 +430,11 @@ export default class EventTimelineViewer extends React.Component {
                 toggles: {},
             });
 
-            this.fetchRows();
+            this.fetchRows(start_time);
         });
     }
 
-    fetchRows = () => {
+    fetchRows = (start_time = this.state.start_time) => {
         let url = "v1/GetTable";
 
         this.source.cancel();
@@ -456,7 +458,7 @@ export default class EventTimelineViewer extends React.Component {
             client_id: this.props.client_id,
             artifact: this.props.artifact,
             type: mode,
-            start_time: parseInt(this.state.start_time / 1000),
+            start_time: parseInt(start_time / 1000),
             end_time: 2000000000,
             rows: this.state.row_count || 10,
         };
@@ -537,15 +539,15 @@ export default class EventTimelineViewer extends React.Component {
                </Dropdown>;
     }
 
-    centerPage = () => {
+    centerPage = (table_start = this.state.table_start) => {
         let page_size = this.state.visibleTimeEnd - this.state.visibleTimeStart;
         if (page_size === 0) {
             page_size = 60*60*24*1000;
         }
-        let visibleTimeStart = this.state.table_start - page_size/2;
-        let visibleTimeEnd = this.state.table_start + page_size/2;
+        let visibleTimeStart = table_start - page_size/2;
+        let visibleTimeEnd = table_start + page_size/2;
         this.setState({
-            start_time: this.state.table_start,
+            start_time: table_start,
             visibleTimeStart: visibleTimeStart,
             visibleTimeEnd: visibleTimeEnd,
         });

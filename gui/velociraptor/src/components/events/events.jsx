@@ -373,17 +373,19 @@ class EventMonitoring extends React.Component {
                   {options.length > 0 &&
                    <ToolTip tooltip={this.state.artifact.artifact ||
                                      T("Select artifact")}>
-                     <Select
-                       defaultValue={defaultValue}
-                       className="event-artifacts"
-                       classNamePrefix="velo"
-                       spellCheck="false"
-                       options={options}
-                       placeholder={T("Select artifact")}
-                       onChange={e=>{
-                           this.setArtifact(e.artifact);
-                       }}
-                     />
+                     <span className="d-inline-block">
+                       <Select
+                         defaultValue={defaultValue}
+                         className="event-artifacts"
+                         classNamePrefix="velo"
+                         spellCheck="false"
+                         options={options}
+                         placeholder={T("Select artifact")}
+                         onChange={e=>{
+                             this.setArtifact(e.artifact);
+                         }}
+                       />
+                     </span>
                    </ToolTip>}
                 </ButtonGroup>
 
