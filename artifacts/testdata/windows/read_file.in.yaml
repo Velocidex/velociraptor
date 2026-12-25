@@ -1,0 +1,14 @@
+# Check that read_file() can read raw disks from an offset. NTFS volumes
+# have "NTFS" at offset 3. The file accessor uses the same reader for
+# all the reads of a disk, so we read it more than once.
+Queries:
+  - |
+    SELECT read_file(accessor="file",
+                filename="C:", offset=3, length=4) AS File,
+      read_file(accessor="file",
+                filename="C:", offset=3, length=4) AS SecondRead,
+      read_file(accessor="raw_file",
+                filename='\\\\.\\C:', offset=3, length=4) AS RawFile,
+      read_file(accessor="ntfs",
+                filename='\\\\.\\C:', offset=3, length=4) AS NTFS
+    FROM scope()

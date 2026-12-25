@@ -1,0 +1,19 @@
+Query: SELECT read_file(accessor="file",
+            filename="C:", offset=3, length=4) AS File,
+  read_file(accessor="file",
+            filename="C:", offset=3, length=4) AS SecondRead,
+  read_file(accessor="raw_file",
+            filename='\\\\.\\C:', offset=3, length=4) AS RawFile,
+  read_file(accessor="ntfs",
+            filename='\\\\.\\C:', offset=3, length=4) AS NTFS
+FROM scope()
+
+Output: [
+ {
+  "File": "NTFS",
+  "SecondRead": "NTFS",
+  "RawFile": "NTFS",
+  "NTFS": "NTFS"
+ }
+]
+
