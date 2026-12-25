@@ -28,6 +28,9 @@ func TestSanitize(t *testing.T) {
 		"foo.",
 
 		"../../foo.",
+
+		"foo_.",
+		"bar.db.",
 	} {
 		sanitized := SanitizeString(name)
 		unsanitized := UnsanitizeComponent(sanitized)
