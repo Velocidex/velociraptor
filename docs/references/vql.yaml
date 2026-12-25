@@ -5391,7 +5391,7 @@
     You can use this to figure out if all the collections were
     successful by looking at the result of each flow object.
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: hunt_id
     type: string
@@ -5400,9 +5400,6 @@
   - name: start_row
     type: int64
     description: The first row to show (used for paging).
-  - name: limit
-    type: int64
-    description: Number of rows to show (used for paging).
   - name: basic_info
     type: bool
     description: If specified we only return basic information like flow id and client
@@ -5411,7 +5408,7 @@
   metadata:
     File: vql/server/hunts/hunts.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.HuntFlowsPlugin.Info
-    Line: "480"
+    Line: "474"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo

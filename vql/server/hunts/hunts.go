@@ -388,7 +388,6 @@ func (self HuntResultsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMa
 type HuntFlowsPluginArgs struct {
 	HuntId           string `vfilter:"required,field=hunt_id,doc=The hunt id to inspect."`
 	StartRow         int64  `vfilter:"optional,field=start_row,doc=The first row to show (used for paging)."`
-	Limit            int64  `vfilter:"optional,field=limit,doc=Number of rows to show (used for paging)."`
 	BasicInformation bool   `vfilter:"optional,field=basic_info,doc=If specified we only return basic information like flow id and client id."`
 }
 
@@ -478,7 +477,7 @@ func (self HuntFlowsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap)
 		Doc:      "Retrieve the flows launched by a hunt.",
 		ArgType:  type_map.AddType(scope, &HuntFlowsPluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.READ_RESULTS).Build(),
-		Version:  2,
+		Version:  3,
 	}
 }
 
