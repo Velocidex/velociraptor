@@ -56,6 +56,8 @@ func TestSanitizeForZip(t *testing.T) {
 
 		// Windows can not represent a name with a trailing .
 		"foo.",
+
+		"foo\uFFFDbar",
 	} {
 		sanitized := SanitizeStringForZip(name)
 		unsanitized := UnsanitizeComponentForZip(sanitized)
