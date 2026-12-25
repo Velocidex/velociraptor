@@ -1,4 +1,4 @@
-Query: SELECT * FROM profile(metrics=TRUE) WHERE name =~ "client_comms_current_connections"
+Query: SELECT * FROM profile(type="Metrics") WHERE name =~ "client_comms_current_connections"
 Output: [
  {
   "name": "client_comms_current_connections",

@@ -6,7 +6,7 @@ description: |
   This is useful when you notice a high CPU load in the client and
   want to understand why that's happening.
 
-  The following options are most useful:
+  The artifact collects all profiles. The most useful are:
 
   1. Goroutines: This shows the backtraces of all currently running
      goroutines. It will generally show most of the code working in the
@@ -34,44 +34,16 @@ description: |
   way.
 
 parameters:
-  - name: Allocs
-    description: A sampling of all past memory allocations
-    type: bool
-    default: Y
-  - name: Block
-    description: Stack traces that led to blocking on synchronization primitives
-    type: bool
-  - name: Goroutine
-    description: Stack traces of all current goroutines
-    type: bool
-    default: Y
-  - name: Heap
-    description: A sampling of memory allocations of live objects
-    type: bool
-  - name: Mutex
-    description: Stack traces of holders of contended mutexes
-    type: bool
-  - name: Profile
-    description: CPU profile
-    type: bool
-  - name: Trace
-    description: CPU trace
-    type: bool
-  - name: Logs
-    description: Get logs
-    type: bool
-  - name: QueryLogs
-    description: Get recent queries logs
-    type: bool
-  - name: Metrics
-    description: Get client metrics
-    type: bool
-  - name: Verbose
-    description: Print more detail
-    type: bool
+  - name: Type
+    description: |
+      A regex of the profile types to collect. By default everything is
+      collected - only change this to skip providers that are too large.
+    type: regex
+    default: .+
   - name: Duration
-    description: Duration of sampling for Profile and Trace.
-    default: "30"
+    description: Duration in seconds of the CPU profile and trace samples.
+    type: int
+    default: 30
 
 export: |
     LET CleanUp(Name) = regex_replace(
@@ -80,14 +52,18 @@ export: |
 
 sources:
   - query: |
+      -- Older clients do not support selecting the Go runtime
+      -- profiles by type, so just collect everything there.
+      LET ProfileArgs <= if(condition=version(plugin="profile") >= 3,
+         then=dict(type=Type, debug=1, duration=Duration),
+         else=dict(allocs=TRUE, block=TRUE, goroutine=TRUE, heap=TRUE,
+                   mutex=TRUE, profile=TRUE, trace=TRUE, type='.+',
+                   debug=1, duration=Duration))
+
       LET X = scope()
 
       SELECT *, X.OSPath && X.Type && upload(name=X.Type + ".bin", file=X.OSPath) AS File
-      FROM profile(allocs=Allocs, block=Block, goroutine=Goroutine,
-                   heap=Heap, mutex=Mutex, profile=Profile, trace=Trace,
-                   logs=Logs, queries=QueryLogs, metrics=Metrics,
-                   debug=if(condition=Verbose, then=2, else=1),
-                   duration=atoi(string=Duration))
+      FROM profile(`**`=ProfileArgs)
 
   - name: Goroutines
     query: |
@@ -117,26 +93,22 @@ sources:
 
   - name: Logs
     query: |
-      SELECT * FROM profile(logs=TRUE)
+      SELECT * FROM profile(type='logs')
 
   - name: RunningQueries
     query: |
-      SELECT Line.Start AS Timestamp, Line.Query AS Query
-      FROM profile(queries=TRUE)
-      WHERE NOT Line.Duration
+      SELECT Started AS Timestamp, Duration, Query
+      FROM profile(type='ActiveQueries')
 
   - name: AllQueries
     query: |
-      SELECT Line.Start AS Timestamp, int(int = Line.Duration / 1000000) AS DurationSec, Line.Query AS Query
-      FROM profile(queries=TRUE)
+      SELECT Started AS Timestamp, Status, Duration, Query
+      FROM profile(type='RecentQueries')
 
   - name: Metrics
     query: |
       SELECT *
-      FROM profile(metrics=TRUE)
-
-  - name: Everything
-    query: SELECT * FROM profile(type='.+')
+      FROM profile(type='Metrics')
 
 column_types:
   - name: InUseBytes
