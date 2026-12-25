@@ -235,3 +235,84 @@ func (self *LauncherTestSuite) TestVerifyArtifact() {
 		}
 	}
 }
+
+var verifier_required_permissions_cases = []struct {
+	desc     string
+	artifact string
+	warnings []string
+}{
+	{"Client artifacts imply FILESYSTEM_READ", `
+name: TestClientPerms
+sources:
+- query: SELECT * FROM glob(globs="/*")
+`, nil},
+
+	{"Server artifacts imply nothing", `
+name: TestServerPerms
+type: SERVER
+sources:
+- query: SELECT * FROM glob(globs="/*")
+`, []string{"FILESYSTEM_READ"}},
+
+	{"Server artifacts declare required permissions", `
+name: TestServerPerms
+type: SERVER
+required_permissions:
+- FILESYSTEM_READ
+sources:
+- query: SELECT * FROM glob(globs="/*")
+`, nil},
+
+	{"Server artifacts ignore implied permissions", `
+name: TestServerPerms
+type: SERVER
+implied_permissions:
+- FILESYSTEM_READ
+sources:
+- query: SELECT * FROM glob(globs="/*")
+`, []string{"FILESYSTEM_READ"}},
+
+	{"Server event artifacts are checked too", `
+name: TestServerEventPerms
+type: SERVER_EVENT
+sources:
+- query: SELECT * FROM glob(globs="/*")
+`, []string{"FILESYSTEM_READ"}},
+
+	{"Server artifacts can suppress the warning", `
+name: TestServerPerms
+type: SERVER
+sources:
+- query: |
+    // linter: required_permissions:FILESYSTEM_READ
+    SELECT * FROM glob(globs="/*")
+`, nil},
+}
+
+func (self *LauncherTestSuite) TestVerifyArtifactRequiredPermissions() {
+	manager, err := services.GetRepositoryManager(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	repository, err := manager.GetGlobalRepository(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	for _, tc := range verifier_required_permissions_cases {
+		state := launcher.NewAnalysisState("")
+
+		artifact, err := repository.LoadYaml(tc.artifact, services.ArtifactOptions{
+			ValidateArtifact: true,
+		})
+		assert.NoError(self.T(), err, tc.desc)
+
+		launcher.VerifyArtifact(self.Ctx, self.ConfigObj, repository, artifact, state)
+		assert.Equal(self.T(), 0, len(state.Errors), tc.desc)
+
+		var missing []string
+		for _, w := range state.Warnings {
+			if w.Name == launcher.REQUIRED_PERMISSIONS {
+				missing = append(missing, fmt.Sprintf("%v", w.Args[0]))
+			}
+		}
+		assert.Equal(self.T(), tc.warnings, missing, tc.desc)
+	}
+}

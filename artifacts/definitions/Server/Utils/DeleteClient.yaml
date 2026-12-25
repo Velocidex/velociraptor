@@ -11,6 +11,10 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - FILESYSTEM_READ
+  - SERVER_ADMIN
+
 parameters:
   - name: ClientIdList
     description: A list of client ids to delete.

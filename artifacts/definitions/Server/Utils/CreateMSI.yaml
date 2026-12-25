@@ -20,6 +20,12 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - COLLECT_SERVER
+  - FILESYSTEM_READ
+  - FILESYSTEM_WRITE
+  - SERVER_ADMIN
+
 imports:
   - Server.Utils.Policy
 

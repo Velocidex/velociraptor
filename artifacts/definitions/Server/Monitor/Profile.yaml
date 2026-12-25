@@ -31,6 +31,10 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - FILESYSTEM_READ
+  - MACHINE_STATE
+
 parameters:
   - name: Allocs
     description: A sampling of all past memory allocations

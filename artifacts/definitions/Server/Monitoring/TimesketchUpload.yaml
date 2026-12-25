@@ -26,6 +26,8 @@ parameters:
 
 required_permissions:
   - EXECVE
+  - FILESYSTEM_WRITE
+  - READ_RESULTS
 
 imports:
   - Server.Utils.TimesketchUpload

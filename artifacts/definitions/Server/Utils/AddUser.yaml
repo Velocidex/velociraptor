@@ -13,6 +13,9 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - SERVER_ADMIN
+
 parameters:
   - name: UserName
     description: The new username to add

@@ -30,6 +30,10 @@ parameters:
 
 type: SERVER
 
+required_permissions:
+  - FILESYSTEM_READ
+  - SERVER_ADMIN
+
 sources:
   - query: |
       SELECT Country(IP=_value) AS Country,

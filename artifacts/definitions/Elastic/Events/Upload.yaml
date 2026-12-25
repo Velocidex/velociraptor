@@ -16,6 +16,10 @@ description: |
 
 type: SERVER_EVENT
 
+required_permissions:
+  - NETWORK
+  - READ_RESULTS
+
 parameters:
   - name: ElasticAddresses
     default: http://127.0.0.1:9200/

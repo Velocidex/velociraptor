@@ -11,6 +11,10 @@ description: |
   available as a new download item on the hunt's overview tab.
 
 type: SERVER
+
+required_permissions:
+  - FILESYSTEM_READ
+  - PREPARE_RESULTS
 parameters:
   - name: TargetFlowId
     description: The FlowId to export.

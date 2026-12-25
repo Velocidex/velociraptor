@@ -20,6 +20,9 @@ description: |
 
 type: SERVER_EVENT
 
+required_permissions:
+  - READ_RESULTS
+
 sources:
   - query: |
       // You can add more queries to this chain to automatically

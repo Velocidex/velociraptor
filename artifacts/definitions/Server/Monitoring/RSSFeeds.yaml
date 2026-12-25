@@ -7,6 +7,10 @@ description: |
   inform users of critical CVEs or blog posts.
 
 type: SERVER_EVENT
+
+required_permissions:
+  - FILESYSTEM_READ
+  - NETWORK
 parameters:
 - name: FeedURLs
   type: csv

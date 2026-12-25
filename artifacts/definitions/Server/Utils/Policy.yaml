@@ -6,6 +6,10 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - FILESYSTEM_READ
+  - FILESYSTEM_WRITE
+
 parameters:
 - name: ServerConfigFile
   type: string

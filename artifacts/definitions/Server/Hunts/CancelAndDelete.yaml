@@ -22,6 +22,11 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - READ_RESULTS
+  - SERVER_ADMIN
+  - START_HUNT
+
 parameters:
   - name: HuntId
     description: hunt_id you would like to kill all associated flows.
@@ -38,6 +43,9 @@ parameters:
 sources:
   - name: CancelFlows
     query: |
+      -- collect_client()/get_flow()/cancel_flow() check the COLLECT_*
+      -- permission for the actual target at runtime.
+      -- linter: required_permissions:^(COLLECT_CLIENT|COLLECT_SERVER)$
       LET all_flows(HuntId) = SELECT Flow.client_id AS client_id, Flow.session_id AS flow_id
       FROM hunt_flows(hunt_id=HuntId)
       WHERE NOT Flow.state =~ "ERROR|FINISHED"

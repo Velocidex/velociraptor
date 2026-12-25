@@ -9,6 +9,9 @@ description: |
 
 type: SERVER
 
+required_permissions:
+  - READ_RESULTS
+
 parameters:
   - name: StandardUserAccounts
     description: Well known SIDs to hide from the output.

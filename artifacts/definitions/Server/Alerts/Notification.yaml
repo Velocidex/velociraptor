@@ -7,6 +7,11 @@ author: Jos Clephas - @DfirJos
 
 type: SERVER_EVENT
 
+required_permissions:
+  - NETWORK
+  - READ_RESULTS
+  - SERVER_ADMIN
+
 parameters:
   - name: SlackToken
     description: |
