@@ -171,8 +171,8 @@ func (self *fakeHunts) GetHuntFlows(ctx context.Context, in *api_proto.GetTableR
 
 func newHuntServer(api *fakeHunts) *Server {
 	return &Server{
-		get_api: func() api_proto.APIClient { return api },
-		opts:    Options{}.withDefaults(),
+		backend: fakeBackendFor(api), ping: fakePing(api),
+		opts: Options{}.withDefaults(),
 	}
 }
 
@@ -183,7 +183,7 @@ func connectHunts(t *testing.T, api *fakeHunts, opts Options,
 	t.Helper()
 	ctx := context.Background()
 	opts.Tiers = map[string]bool{TierRead: true, TierHunt: true}
-	server := newServer(func() api_proto.APIClient { return api }, opts)
+	server := newServer(fakeBackendFor(api), fakePing(api), opts)
 	server_transport, client_transport := sdk.NewInMemoryTransports()
 	_, err := server.Connect(ctx, server_transport, nil)
 	require.NoError(t, err)
@@ -648,84 +648,57 @@ func TestGetHuntUnknownIsAnError(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestHuntResultsSaysWhenCapped(t *testing.T) {
+// hunt_results() reads every row, so get_hunt_results pages through
+// all of them, past the 100 the API returned.
+func TestHuntResultsPagesThroughAll(t *testing.T) {
 	api := newHuntFake()
-	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	api.results = table(0, 250, 10, "Hostname", "Name")
 	s := newHuntServer(api)
+	in := HuntResultsIn{HuntID: "H.STOPPED", Artifact: "Generic.Client.Info/BasicInformation"}
 
-	out, err := s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation",
-		StartRow: 90, Rows: 20})
+	in.StartRow, in.Rows = 90, 20
+	out, err := s.getHuntResults(context.Background(), in)
+	require.NoError(t, err)
+	assert.Len(t, out.Rows, 20)
+	assert.Equal(t, uint64(110), out.NextStartRow)
+	assert.Nil(t, out.TotalRows, "unknown until the last page")
+
+	in.StartRow = 240
+	out, err = s.getHuntResults(context.Background(), in)
 	require.NoError(t, err)
 	assert.Len(t, out.Rows, 10)
-	assert.Contains(t, out.Note, "first 100 rows only")
-	// 1 of its 4 clients has finished: the hunt's count covers that one.
-	assert.Contains(t, out.Note, "The hunt's own count, 4321 rows in all its result sets together, "+
-		"covers only the clients that have finished")
-	assert.Contains(t, out.Note, "get_hunt_flows")
-	assert.NotContains(t, out.Note, "run_vql")
+	assert.Equal(t, uint64(0), out.NextStartRow)
+	require.NotNil(t, out.TotalRows)
+	assert.Equal(t, int64(250), *out.TotalRows)
 
-	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
+	in.StartRow = 300
+	out, err = s.getHuntResults(context.Background(), in)
 	require.NoError(t, err)
-	assert.Len(t, out.Rows, 50)
-	assert.Equal(t, uint64(50), out.NextStartRow)
-	assert.Contains(t, out.Note, "total_rows counts only them", "the first page says so too")
+	assert.Empty(t, out.Rows)
+	assert.Contains(t, out.Note, "start_row 300 is past the end")
 
-	// With clients still running, the hunt's count covers only the
-	// finished ones, and can be below the rows already returned.
-	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
-		TotalClientsScheduled: 3, TotalFinishedClients: 0, TotalCollectedRows: 0}
-	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
-	require.NoError(t, err)
-	assert.Contains(t, out.Note, "The hunt's own count, 0 rows in all its result sets together, "+
-		"covers only the clients that have finished, so the full total isn't known yet.")
-	assert.NotContains(t, out.Note, "the hunt has collected 0 rows")
-
-	// Once every scheduled client has finished, the count is the total.
-	api.hunts["H.RUNNING"].Stats = &api_proto.HuntStats{
-		TotalClientsScheduled: 3, TotalFinishedClients: 3, TotalCollectedRows: 4321}
-	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
-	require.NoError(t, err)
-	assert.Contains(t, out.Note, "the hunt has collected 4321 rows in all its result sets together")
-
-	// The cap note is added to the page's own notes, not in their
-	// place: a page cut to fit, and a start_row past the end.
-	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	// A page cut to fit goes on from the row after the last shown.
 	for _, row := range api.results.Rows {
 		row.Json = strings.Replace(row.Json, `"`, `"`+strings.Repeat("w", 3000), 1)
 	}
-	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation", Rows: 50})
+	in.StartRow, in.Rows = 0, 50
+	out, err = s.getHuntResults(context.Background(), in)
 	require.NoError(t, err)
 	assert.Less(t, len(out.Rows), 50)
+	assert.Equal(t, uint64(len(out.Rows)), out.NextStartRow)
 	assert.Contains(t, out.Note, "Page cut to")
-	assert.Contains(t, out.Note, "first 100 rows only")
-
-	out, err = s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation", StartRow: 150})
-	require.NoError(t, err)
-	assert.Empty(t, out.Rows)
-	assert.Contains(t, out.Note, "start_row 150 is past the end")
-	assert.Contains(t, out.Note, "first 100 rows only")
 }
 
-// With the query tier, the model can read all of a hunt's rows.
-func TestHuntResultsPointsAtRunVQL(t *testing.T) {
+// A running hunt's rows are the rows so far.
+func TestHuntResultsOfARunningHunt(t *testing.T) {
 	api := newHuntFake()
-	api.results = table(0, huntResultsCap, 10, "Hostname", "Name")
+	api.results = table(0, 5, 10, "Hostname", "Name")
 	s := newHuntServer(api)
-	s.opts.Tiers = map[string]bool{TierQuery: true}
-
 	out, err := s.getHuntResults(context.Background(), HuntResultsIn{
-		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation",
-		StartRow: 90, Rows: 20})
+		HuntID: "H.RUNNING", Artifact: "Generic.Client.Info/BasicInformation"})
 	require.NoError(t, err)
-	assert.Contains(t, out.Note, "first 100 rows only")
-	assert.Contains(t, out.Note, `run_vql with SELECT * FROM hunt_results(hunt_id="H.RUNNING", `+
-		`artifact="Generic.Client.Info/BasicInformation")`)
+	assert.Len(t, out.Rows, 5)
+	assert.Contains(t, out.Note, "still running")
 }
 
 func TestHuntResultsUnknownSetListsTheRightOnes(t *testing.T) {

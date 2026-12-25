@@ -3872,6 +3872,7 @@
     Since a collection can collect multiple artifacts you must
     specify the artifact you are interested in.
   type: Plugin
+  version: 1
   args:
   - name: artifact
     type: string
@@ -3887,11 +3888,14 @@
     type: string
     description: The client id to extract
     required: true
+  - name: start_row
+    type: int64
+    description: Start reading the result set from this row
   category: server
   metadata:
     File: vql/server/flows/results.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.FlowResultsPlugin.Info
-    Line: "589"
+    Line: "601"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
@@ -5164,7 +5168,7 @@
     FROM scope()
     ```
   type: Function
-  version: 4
+  version: 5
   args:
   - name: description
     type: string
@@ -5205,6 +5209,9 @@
   - name: pause
     type: bool
     description: If specified the new hunt will be in the paused state
+  - name: client_limit
+    type: uint64
+    description: Schedule the hunt on at most this many clients
   - name: include_labels
     type: string
     description: If specified only include these labels
@@ -5233,7 +5240,7 @@
   metadata:
     File: vql/server/hunts/create.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.ScheduleHuntFunction.Info
-    Line: "316"
+    Line: "279"
     permissions: START_HUNT,ORG_ADMIN
   platforms:
   - darwin_amd64_cgo
@@ -5326,6 +5333,46 @@
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.DeleteHuntPlugin.Info
     Line: "178"
     permissions: SERVER_ADMIN
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
+- name: hunt_estimate
+  description: Count the clients a hunt with these conditions would schedule on.
+  type: Function
+  args:
+  - name: include_labels
+    type: string
+    description: If specified only include these labels
+    repeated: true
+  - name: exclude_labels
+    type: string
+    description: If specified exclude these labels
+    repeated: true
+  - name: os
+    type: string
+    description: If specified target this OS
+  - name: hostname_regex
+    type: string
+    description: If specified only include clients with a hostname or FQDN that matches
+      this regex
+  - name: metadata
+    type: ordereddict.Dict
+    description: If specified only include clients whose metadata matches each key's
+      regex (or every regex in a list)
+  - name: last_active
+    type: uint64
+    description: If specified only count clients seen within this many seconds
+  metadata:
+    File: vql/server/hunts/estimate.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.HuntEstimateFunction.Info
+    Line: "91"
+    execution: master
+    permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -5493,7 +5540,7 @@
     type: string
     description: Update hunt description
   - name: expires
-    type: time.Time
+    type: Any
     description: Update hunt expiry
   - name: add_labels
     type: string
@@ -5507,7 +5554,7 @@
   metadata:
     File: vql/server/hunts/stop.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/hunts.UpdateHuntFunction.Info
-    Line: "147"
+    Line: "160"
     permissions: START_HUNT
   platforms:
   - darwin_amd64_cgo
@@ -15012,17 +15059,19 @@
   category: windows
 - name: verify
   description: |
-    verify an artifact
+    verify an artifact or a VQL query
 
-    This function will verify the artifact and flag any potential errors or warnings.
+    This function will verify the artifact or query and flag any potential errors or warnings.
   type: Function
-  version: 2
+  version: 3
   args:
   - name: artifact
     type: string
     description: The artifact to verify. This can be an artifact source in yaml or
       json or the name of an artifact
-    required: true
+  - name: query
+    type: string
+    description: Verify this VQL instead of an artifact
   - name: repository
     type: string
     description: The repository to use for verification, if not set, we default to
@@ -15034,7 +15083,7 @@
   metadata:
     File: vql/golang/verify.go
     Fn: www.velocidex.com/golang/velociraptor/vql/golang.VerifyFunction.Info
-    Line: "131"
+    Line: "145"
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo

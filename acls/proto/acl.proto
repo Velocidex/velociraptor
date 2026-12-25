@@ -47,6 +47,11 @@ message ApiClientACL {
     bool delete_results = 23;
     bool datastore_access = 18;
 
+    // Allowed to use the MCP service in the frontend. It lets the
+    // user in, nothing more: every tool call is still checked
+    // against the user's other permissions.
+    bool mcp = 26;
+
     // A list of roles in lieu of the permissions above. These will be
     // interpolated into this ACL object.
     repeated string roles = 9;

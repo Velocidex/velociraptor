@@ -2,9 +2,11 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -51,22 +53,30 @@ func TestOnlyTheAPIRolePasses(t *testing.T) {
 		default:
 			t.Fatalf("ApiClientACL.%s is new: decide how the query tier treats it", name)
 		}
-		if name == "any_query" || name == "read_results" {
+		// mcp only lets the user into the frontend's MCP service.
+		if name == "any_query" || name == "read_results" || name == "mcp" {
 			assert.Empty(t, beyondAPIRole(p), name)
+			api := newFake()
+			api.permissions = p
+			_, err := CheckQueryUser(context.Background(), fakeBackendFor(api), false)
+			assert.NoError(t, err, name)
 			continue
 		}
 		assert.Equal(t, []string{name}, beyondAPIRole(p))
 
 		api := newFake()
 		api.permissions = p
-		_, err := CheckQueryUser(context.Background(), api, false)
+		_, err := CheckQueryUser(context.Background(), fakeBackendFor(api), false)
 		assert.ErrorContains(t, err, "(any_query, read_results): "+name+".")
 		checked++
 	}
 	assert.GreaterOrEqual(t, checked, 21)
 
-	assert.Equal(t, []string{"collect_client", "something_new"}, namesBeyondAPIRole(
-		[]string{"READ_RESULTS", "ANY_QUERY", "COLLECT_CLIENT", "SOMETHING_NEW"}))
+	// A permission this build doesn't know, from a newer server.
+	assert.Equal(t, []string{"collect_client", "something_new"}, policyBeyondAPIRole(
+		ordereddict.NewDict().Set("read_results", true).Set("any_query", true).
+			Set("mcp", true).Set("collect_client", true).Set("artifact_writer", false).
+			Set("roles", []any{"x"}).Set("something_new", true)))
 }
 
 // At start: a query user with more than the api role is refused, or warned about
@@ -76,29 +86,29 @@ func TestCheckQueryUser(t *testing.T) {
 	ctx := context.Background()
 	api := newFake()
 
-	warning, err := CheckQueryUser(ctx, api, false)
+	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Empty(t, warning)
 
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, CollectClient: true, StartHunt: true}
-	_, err = CheckQueryUser(ctx, api, false)
+	_, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "--enable query: API user mcp-test has more than the api role "+
 		"(any_query, read_results): collect_client, start_hunt.")
 	assert.ErrorContains(t, err, "its own API user that has only the api role (config api_client --role api)")
 	assert.ErrorContains(t, err, "--allow_query_with_collect")
 
-	warning, err = CheckQueryUser(ctx, api, true)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), true)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "warning: --enable query: API user mcp-test has more than the api role")
 	assert.Contains(t, warning, "(allowed by --allow_query_with_collect)")
 
 	// query(runas=...) runs as a user that may collect.
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, Impersonation: true}
-	_, err = CheckQueryUser(ctx, api, false)
+	_, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "read_results): impersonation.")
 
 	api.down = true
-	warning, err = CheckQueryUser(ctx, api, false)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Empty(t, warning)
 }
@@ -118,7 +128,7 @@ func TestCheckQueryUserLooksAtEveryOrg(t *testing.T) {
 		"O3": status.Error(codes.NotFound, "Not Found"),
 	}
 
-	_, err := CheckQueryUser(ctx, api, false)
+	_, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "(any_query, read_results): collect_client, start_hunt in org Second (O1).")
 	assert.NotContains(t, err.Error(), "Closed")
 	assert.NotContains(t, err.Error(), "root", "the user's own org comes from its traits")
@@ -136,6 +146,101 @@ func TestCheckQueryUserLooksAtEveryOrg(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// In the frontend's MCP service the MCP permission is granted per org,
+// so the query tier needs it in every org where the user has a
+// permission: run_vql can act in any of them. allow_query_with_collect
+// doesn't waive that. velociraptor mcp has no MCP permission to check.
+func TestQueryTierNeedsMCPInEveryOrg(t *testing.T) {
+	ctx := context.Background()
+	api := newFake()
+	var missing []string
+	orgs := func(ctx context.Context) ([]string, error) { return missing, nil }
+	missing = []string{"Second (O1)"}
+
+	for _, allow := range []bool{false, true} {
+		_, err := CheckQueryUserFor(ctx, fakeBackendFor(api), allow, ConfigSettings, orgs)
+		require.ErrorContains(t, err, "MCP.enable query: user can act in org "+
+			"Second (O1) from run_vql (query(org_id=...), hunt(org_id=[...]), "+
+			"collect_client(org_id=...)), but has no MCP permission there.")
+	}
+	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
+	require.NoError(t, err)
+	assert.Empty(t, warning)
+
+	// run_vql checks again, with allow_query_with_collect too.
+	s := newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "run_vql is refused: MCP.enable query: user can act in org Second (O1)")
+
+	// Each run_vql asks again: a grant made or taken away counts at
+	// once, in a session already open.
+	missing = nil
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+	missing = []string{"Second (O1)"}
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "run_vql is refused")
+
+	missing = nil
+	warning, err = CheckQueryUserFor(ctx, fakeBackendFor(api), false, ConfigSettings, orgs)
+	require.NoError(t, err)
+	assert.Empty(t, warning)
+}
+
+// If the orgs without mcp can't be found, the check fails, with
+// allow_query_with_collect and a user with more than the api role too:
+// the session starts with a warning that says why, and run_vql refuses
+// until they can.
+func TestQueryTierMCPCheckFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	api := newFake()
+	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true,
+		CollectClient: true, Mcp: true}
+	fail := true
+	orgs := func(ctx context.Context) ([]string, error) {
+		if fail {
+			return nil, errors.New("boom")
+		}
+		return nil, nil
+	}
+
+	warning, err := CheckQueryUserFor(ctx, fakeBackendFor(api), true, ConfigSettings, orgs)
+	require.NoError(t, err)
+	assert.Contains(t, warning, "could not check what the user may do, so run_vql runs no query until it can")
+	assert.Contains(t, warning, "checking the MCP permission in other orgs: boom")
+
+	s := newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "boom")
+
+	// With no way to check, run_vql refuses too.
+	s = newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.ErrorContains(t, err, "no check of the MCP permission in other orgs")
+
+	fail = false
+	s = newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+
+	// allow_query_with_collect waives the api role check, and its
+	// failures: only the MCP permission is checked.
+	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true, Mcp: true}
+	api.orgs = []*api_proto.OrgRecord{{Id: "O1", Name: "Second"}}
+	api.orgErr = map[string]error{"O1": status.Error(codes.Internal, "boom")}
+	s = newVQLServer(&fakeVQL{fakeAPI: api, diagnostics: "[]"}, Options{
+		Settings: ConfigSettings, AllowQueryWithCollect: true, OrgsWithoutMCP: orgs})
+	_, err = s.runVQL(ctx, RunVQLIn{Query: "SELECT * FROM info()"})
+	require.NoError(t, err)
+	warning, err = CheckQueryUserFor(ctx, fakeBackendFor(api), true, ConfigSettings, orgs)
+	require.NoError(t, err)
+	assert.Empty(t, warning)
+}
+
 // A server that answers without the user's permissions can't pass the
 // check: it drops the error when it can't work them out.
 func TestQueryUserWithoutPermissionsIsRefused(t *testing.T) {
@@ -144,7 +249,7 @@ func TestQueryUserWithoutPermissionsIsRefused(t *testing.T) {
 	s := newVQLServer(api, Options{})
 	for i := 0; i < 2; i++ {
 		_, err := s.runVQL(context.Background(), RunVQLIn{Query: "SELECT * FROM info()"})
-		require.ErrorContains(t, err, "run_vql is refused: the server did not say what this API user may do")
+		require.ErrorContains(t, err, "run_vql is refused: the server did not say what this user may do")
 	}
 	assert.Empty(t, api.queries)
 	assert.Equal(t, 2, api.traitsCalls, "asked again each time")
@@ -232,24 +337,24 @@ func TestCheckQueryUserWarnsWhenTheCheckFails(t *testing.T) {
 	ctx := context.Background()
 	api := newFake()
 	api.noPermissions = true
-	warning, err := CheckQueryUser(ctx, api, false)
+	warning, err := CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "warning: --enable query: could not check what the API user may do")
-	assert.Contains(t, warning, "the server did not say what this API user may do")
+	assert.Contains(t, warning, "the server did not say what this user may do")
 
 	api = newFake()
 	api.orgs = []*api_proto.OrgRecord{{Id: "O2", Name: "Gone"}}
 	api.orgErr = map[string]error{"O2": status.Error(codes.Unavailable, "Org not found")}
-	warning, err = CheckQueryUser(ctx, api, false)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Contains(t, warning, "in org Gone (O2): Org not found")
 
-	warning, err = CheckQueryUser(ctx, api, true)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), true)
 	require.NoError(t, err)
 	assert.Empty(t, warning, "with the flag, run_vql doesn't check, so there is nothing to warn about")
 
 	api.down = true
-	warning, err = CheckQueryUser(ctx, api, false)
+	warning, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.NoError(t, err)
 	assert.Empty(t, warning, "an unreachable server is checked later")
 }
@@ -277,6 +382,6 @@ func TestQueryUserOrgErrors(t *testing.T) {
 	assert.NotContains(t, toolText(t, res), "can't reach")
 
 	api.permissions = &acl_proto.ApiClientACL{AnyQuery: true, ReadResults: true, CollectClient: true}
-	_, err = CheckQueryUser(ctx, api, false)
+	_, err = CheckQueryUser(ctx, fakeBackendFor(api), false)
 	require.ErrorContains(t, err, "(any_query, read_results): collect_client.")
 }

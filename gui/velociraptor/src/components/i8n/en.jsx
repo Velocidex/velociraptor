@@ -225,6 +225,7 @@ const English = {
     "Perm_PREPARE_RESULTS" : "Prepare Results",
     "Perm_DELETE_RESULTS" : "Delete Results",
     "Perm_DATASTORE_ACCESS" : "Datastore Access",
+    "Perm_MCP" : "MCP",
 
 
     "ToolPerm_ANY_QUERY" : "Issue any query at all ",
@@ -249,6 +250,7 @@ const English = {
     "ToolPerm_PREPARE_RESULTS" : "Allowed to create zip files",
     "ToolPerm_DELETE_RESULTS" : "Allowed to delete clients, flows and other data",
     "ToolPerm_DATASTORE_ACCESS" : " Allowed raw datastore access",
+    "ToolPerm_MCP" : "Use the MCP service, so AI agents can work as this user",
 
     "ToolUsernamePasswordless" :
     <>

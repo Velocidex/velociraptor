@@ -3599,6 +3599,162 @@ func (x *LoggingConfig) GetRemoteSyslogComponents() []string {
 	return nil
 }
 
+// The MCP service: an MCP endpoint in the frontend for AI agents. A
+// caller must present a client certificate issued by this server's
+// CA (config api_client), pinned to a Velociraptor user, and that
+// user needs the MCP permission. Tool calls then run as that user,
+// checked against the user's own permissions.
+type MCPConfig struct {
+	state                        protoimpl.MessageState `protogen:"open.v1"`
+	BindAddress                  string                 `protobuf:"bytes,1,opt,name=bind_address,json=bindAddress,proto3" json:"bind_address,omitempty"`
+	BindPort                     uint32                 `protobuf:"varint,2,opt,name=bind_port,json=bindPort,proto3" json:"bind_port,omitempty"`
+	Enable                       []string               `protobuf:"bytes,3,rep,name=enable,proto3" json:"enable,omitempty"`
+	AllowQueryWithCollect        bool                   `protobuf:"varint,4,opt,name=allow_query_with_collect,json=allowQueryWithCollect,proto3" json:"allow_query_with_collect,omitempty"`
+	ForceWithoutConfirmation     bool                   `protobuf:"varint,5,opt,name=force_without_confirmation,json=forceWithoutConfirmation,proto3" json:"force_without_confirmation,omitempty"`
+	StartHuntWithoutConfirmation bool                   `protobuf:"varint,6,opt,name=start_hunt_without_confirmation,json=startHuntWithoutConfirmation,proto3" json:"start_hunt_without_confirmation,omitempty"`
+	CollectMaxRows               uint64                 `protobuf:"varint,7,opt,name=collect_max_rows,json=collectMaxRows,proto3" json:"collect_max_rows,omitempty"`
+	CollectMaxUploadBytes        uint64                 `protobuf:"varint,8,opt,name=collect_max_upload_bytes,json=collectMaxUploadBytes,proto3" json:"collect_max_upload_bytes,omitempty"`
+	CollectTimeout               uint64                 `protobuf:"varint,9,opt,name=collect_timeout,json=collectTimeout,proto3" json:"collect_timeout,omitempty"`
+	CollectCpuLimit              float32                `protobuf:"fixed32,10,opt,name=collect_cpu_limit,json=collectCpuLimit,proto3" json:"collect_cpu_limit,omitempty"`
+	CallTimeout                  uint64                 `protobuf:"varint,11,opt,name=call_timeout,json=callTimeout,proto3" json:"call_timeout,omitempty"`
+	SessionTimeout               uint64                 `protobuf:"varint,12,opt,name=session_timeout,json=sessionTimeout,proto3" json:"session_timeout,omitempty"`
+	// Made by config reissue_certs or rotate_keys for
+	// Frontend.hostname, since agents check the name they connect to.
+	// Frontend.tls_certificate_filename is used instead if it is set.
+	Certificate   string `protobuf:"bytes,13,opt,name=certificate,proto3" json:"certificate,omitempty"`
+	PrivateKey    string `protobuf:"bytes,14,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPConfig) Reset() {
+	*x = MCPConfig{}
+	mi := &file_config_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPConfig) ProtoMessage() {}
+
+func (x *MCPConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_config_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPConfig.ProtoReflect.Descriptor instead.
+func (*MCPConfig) Descriptor() ([]byte, []int) {
+	return file_config_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *MCPConfig) GetBindAddress() string {
+	if x != nil {
+		return x.BindAddress
+	}
+	return ""
+}
+
+func (x *MCPConfig) GetBindPort() uint32 {
+	if x != nil {
+		return x.BindPort
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetEnable() []string {
+	if x != nil {
+		return x.Enable
+	}
+	return nil
+}
+
+func (x *MCPConfig) GetAllowQueryWithCollect() bool {
+	if x != nil {
+		return x.AllowQueryWithCollect
+	}
+	return false
+}
+
+func (x *MCPConfig) GetForceWithoutConfirmation() bool {
+	if x != nil {
+		return x.ForceWithoutConfirmation
+	}
+	return false
+}
+
+func (x *MCPConfig) GetStartHuntWithoutConfirmation() bool {
+	if x != nil {
+		return x.StartHuntWithoutConfirmation
+	}
+	return false
+}
+
+func (x *MCPConfig) GetCollectMaxRows() uint64 {
+	if x != nil {
+		return x.CollectMaxRows
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetCollectMaxUploadBytes() uint64 {
+	if x != nil {
+		return x.CollectMaxUploadBytes
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetCollectTimeout() uint64 {
+	if x != nil {
+		return x.CollectTimeout
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetCollectCpuLimit() float32 {
+	if x != nil {
+		return x.CollectCpuLimit
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetCallTimeout() uint64 {
+	if x != nil {
+		return x.CallTimeout
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetSessionTimeout() uint64 {
+	if x != nil {
+		return x.SessionTimeout
+	}
+	return 0
+}
+
+func (x *MCPConfig) GetCertificate() string {
+	if x != nil {
+		return x.Certificate
+	}
+	return ""
+}
+
+func (x *MCPConfig) GetPrivateKey() string {
+	if x != nil {
+		return x.PrivateKey
+	}
+	return ""
+}
+
 type MonitoringConfig struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	BindAddress string                 `protobuf:"bytes,1,opt,name=bind_address,json=bindAddress,proto3" json:"bind_address,omitempty"`
@@ -3612,7 +3768,7 @@ type MonitoringConfig struct {
 
 func (x *MonitoringConfig) Reset() {
 	*x = MonitoringConfig{}
-	mi := &file_config_proto_msgTypes[28]
+	mi := &file_config_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3624,7 +3780,7 @@ func (x *MonitoringConfig) String() string {
 func (*MonitoringConfig) ProtoMessage() {}
 
 func (x *MonitoringConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[28]
+	mi := &file_config_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3637,7 +3793,7 @@ func (x *MonitoringConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MonitoringConfig.ProtoReflect.Descriptor instead.
 func (*MonitoringConfig) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{28}
+	return file_config_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MonitoringConfig) GetBindAddress() string {
@@ -3671,7 +3827,7 @@ type AutoExecConfig struct {
 
 func (x *AutoExecConfig) Reset() {
 	*x = AutoExecConfig{}
-	mi := &file_config_proto_msgTypes[29]
+	mi := &file_config_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3683,7 +3839,7 @@ func (x *AutoExecConfig) String() string {
 func (*AutoExecConfig) ProtoMessage() {}
 
 func (x *AutoExecConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[29]
+	mi := &file_config_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3696,7 +3852,7 @@ func (x *AutoExecConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoExecConfig.ProtoReflect.Descriptor instead.
 func (*AutoExecConfig) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{29}
+	return file_config_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AutoExecConfig) GetArgv() []string {
@@ -3753,7 +3909,7 @@ type ServerServicesConfig struct {
 
 func (x *ServerServicesConfig) Reset() {
 	*x = ServerServicesConfig{}
-	mi := &file_config_proto_msgTypes[30]
+	mi := &file_config_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3765,7 +3921,7 @@ func (x *ServerServicesConfig) String() string {
 func (*ServerServicesConfig) ProtoMessage() {}
 
 func (x *ServerServicesConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[30]
+	mi := &file_config_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3778,7 +3934,7 @@ func (x *ServerServicesConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerServicesConfig.ProtoReflect.Descriptor instead.
 func (*ServerServicesConfig) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{30}
+	return file_config_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ServerServicesConfig) GetHuntManager() bool {
@@ -4121,7 +4277,7 @@ type Defaults struct {
 
 func (x *Defaults) Reset() {
 	*x = Defaults{}
-	mi := &file_config_proto_msgTypes[31]
+	mi := &file_config_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4133,7 +4289,7 @@ func (x *Defaults) String() string {
 func (*Defaults) ProtoMessage() {}
 
 func (x *Defaults) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[31]
+	mi := &file_config_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4146,7 +4302,7 @@ func (x *Defaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Defaults.ProtoReflect.Descriptor instead.
 func (*Defaults) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{31}
+	return file_config_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *Defaults) GetHuntExpiryHours() int64 {
@@ -4557,7 +4713,7 @@ type CryptoConfig struct {
 
 func (x *CryptoConfig) Reset() {
 	*x = CryptoConfig{}
-	mi := &file_config_proto_msgTypes[32]
+	mi := &file_config_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4569,7 +4725,7 @@ func (x *CryptoConfig) String() string {
 func (*CryptoConfig) ProtoMessage() {}
 
 func (x *CryptoConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[32]
+	mi := &file_config_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4582,7 +4738,7 @@ func (x *CryptoConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CryptoConfig.ProtoReflect.Descriptor instead.
 func (*CryptoConfig) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{32}
+	return file_config_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CryptoConfig) GetRootCerts() string {
@@ -4638,7 +4794,7 @@ type MountPoint struct {
 
 func (x *MountPoint) Reset() {
 	*x = MountPoint{}
-	mi := &file_config_proto_msgTypes[33]
+	mi := &file_config_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4650,7 +4806,7 @@ func (x *MountPoint) String() string {
 func (*MountPoint) ProtoMessage() {}
 
 func (x *MountPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[33]
+	mi := &file_config_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4663,7 +4819,7 @@ func (x *MountPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MountPoint.ProtoReflect.Descriptor instead.
 func (*MountPoint) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{33}
+	return file_config_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MountPoint) GetAccessor() string {
@@ -4717,7 +4873,7 @@ type RemappingConfig struct {
 
 func (x *RemappingConfig) Reset() {
 	*x = RemappingConfig{}
-	mi := &file_config_proto_msgTypes[34]
+	mi := &file_config_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4729,7 +4885,7 @@ func (x *RemappingConfig) String() string {
 func (*RemappingConfig) ProtoMessage() {}
 
 func (x *RemappingConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[34]
+	mi := &file_config_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4742,7 +4898,7 @@ func (x *RemappingConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemappingConfig.ProtoReflect.Descriptor instead.
 func (*RemappingConfig) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{34}
+	return file_config_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RemappingConfig) GetType() string {
@@ -4910,7 +5066,7 @@ type Security struct {
 
 func (x *Security) Reset() {
 	*x = Security{}
-	mi := &file_config_proto_msgTypes[35]
+	mi := &file_config_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4922,7 +5078,7 @@ func (x *Security) String() string {
 func (*Security) ProtoMessage() {}
 
 func (x *Security) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[35]
+	mi := &file_config_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4935,7 +5091,7 @@ func (x *Security) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Security.ProtoReflect.Descriptor instead.
 func (*Security) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{35}
+	return file_config_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Security) GetAllowedFileAccessorPrefix() []string {
@@ -5091,6 +5247,7 @@ type Config struct {
 	Verbose           bool              `protobuf:"varint,20,opt,name=verbose,proto3" json:"verbose,omitempty"`
 	AutocertCertCache string            `protobuf:"bytes,22,opt,name=autocert_cert_cache,json=autocertCertCache,proto3" json:"autocert_cert_cache,omitempty"`
 	Monitoring        *MonitoringConfig `protobuf:"bytes,25,opt,name=Monitoring,proto3" json:"Monitoring,omitempty"`
+	MCP               *MCPConfig        `protobuf:"bytes,44,opt,name=MCP,proto3" json:"MCP,omitempty"`
 	ApiConfig         *ApiClientConfig  `protobuf:"bytes,26,opt,name=api_config,json=apiConfig,proto3" json:"api_config,omitempty"`
 	Autoexec          *AutoExecConfig   `protobuf:"bytes,28,opt,name=autoexec,proto3" json:"autoexec,omitempty"`
 	ServerType        string            `protobuf:"bytes,30,opt,name=server_type,json=serverType,proto3" json:"server_type,omitempty"`
@@ -5133,7 +5290,7 @@ type Config struct {
 
 func (x *Config) Reset() {
 	*x = Config{}
-	mi := &file_config_proto_msgTypes[36]
+	mi := &file_config_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5145,7 +5302,7 @@ func (x *Config) String() string {
 func (*Config) ProtoMessage() {}
 
 func (x *Config) ProtoReflect() protoreflect.Message {
-	mi := &file_config_proto_msgTypes[36]
+	mi := &file_config_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5158,7 +5315,7 @@ func (x *Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Config.ProtoReflect.Descriptor instead.
 func (*Config) Descriptor() ([]byte, []int) {
-	return file_config_proto_rawDescGZIP(), []int{36}
+	return file_config_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Config) GetVersion() *Version {
@@ -5263,6 +5420,13 @@ func (x *Config) GetAutocertCertCache() string {
 func (x *Config) GetMonitoring() *MonitoringConfig {
 	if x != nil {
 		return x.Monitoring
+	}
+	return nil
+}
+
+func (x *Config) GetMCP() *MCPConfig {
+	if x != nil {
+		return x.MCP
 	}
 	return nil
 }
@@ -5713,7 +5877,24 @@ const file_config_proto_rawDesc = "" +
 	"\x14remote_syslog_server\x18\b \x01(\tR\x12remoteSyslogServer\x124\n" +
 	"\x16remote_syslog_protocol\x18\t \x01(\tR\x14remoteSyslogProtocol\x128\n" +
 	"\x18remote_syslog_components\x18\n" +
-	" \x03(\tR\x16remoteSyslogComponents\"\x99\x02\n" +
+	" \x03(\tR\x16remoteSyslogComponents\"\x9d\r\n" +
+	"\tMCPConfig\x12N\n" +
+	"\fbind_address\x18\x01 \x01(\tB+\xe2\xfc\xe3\xc4\x01%\x12#Address to bind the MCP service to.R\vbindAddress\x12\x95\x01\n" +
+	"\tbind_port\x18\x02 \x01(\rBx\xe2\xfc\xe3\xc4\x01r\x12pPort for the MCP service. The service is off unless this is set. It can't share a port with the frontend or GUI.R\bbindPort\x12^\n" +
+	"\x06enable\x18\x03 \x03(\tBF\xe2\xfc\xe3\xc4\x01@\x12>Tool tiers to offer beyond read: collect, hunt, server, query.R\x06enable\x12\xa6\x01\n" +
+	"\x18allow_query_with_collect\x18\x04 \x01(\bBm\xe2\xfc\xe3\xc4\x01g\x12eAllow the query tier together with collect, hunt or server, or for users with more than the api role.R\x15allowQueryWithCollect\x12\x9b\x01\n" +
+	"\x1aforce_without_confirmation\x18\x05 \x01(\bB]\xe2\xfc\xe3\xc4\x01W\x12ULet collect_artifact's force run without asking the user. Only for unattended agents.R\x18forceWithoutConfirmation\x12\x96\x01\n" +
+	"\x1fstart_hunt_without_confirmation\x18\x06 \x01(\bBO\xe2\xfc\xe3\xc4\x01I\x12GLet start_hunt run without asking the user. Only for unattended agents.R\x1cstartHuntWithoutConfirmation\x12k\n" +
+	"\x10collect_max_rows\x18\a \x01(\x04BA\xe2\xfc\xe3\xc4\x01;\x129Row limit for collections a model starts (default 10000).R\x0ecollectMaxRows\x12\x82\x01\n" +
+	"\x18collect_max_upload_bytes\x18\b \x01(\x04BI\xe2\xfc\xe3\xc4\x01C\x12AUpload byte limit for collections a model starts (default 100MB).R\x15collectMaxUploadBytes\x12q\n" +
+	"\x0fcollect_timeout\x18\t \x01(\x04BH\xe2\xfc\xe3\xc4\x01B\x12@Timeout in seconds for collections a model starts (default 600).R\x0ecollectTimeout\x12u\n" +
+	"\x11collect_cpu_limit\x18\n" +
+	" \x01(\x02BI\xe2\xfc\xe3\xc4\x01C\x12ACPU limit in percent for collections a model starts (default 50).R\x0fcollectCpuLimit\x12m\n" +
+	"\fcall_timeout\x18\v \x01(\x04BJ\xe2\xfc\xe3\xc4\x01D\x12BSeconds before a tool call that gets no answer fails (default 60).R\vcallTimeout\x12i\n" +
+	"\x0fsession_timeout\x18\f \x01(\x04B@\xe2\xfc\xe3\xc4\x01:\x128Seconds before an idle session is closed (default 3600).R\x0esessionTimeout\x12N\n" +
+	"\vcertificate\x18\r \x01(\tB,\xe2\xfc\xe3\xc4\x01&\x12$X509 Certificate of the MCP service.R\vcertificate\x12b\n" +
+	"\vprivate_key\x18\x0e \x01(\tBA\xe2\xfc\xe3\xc4\x01;\x129The private key of the MCP service encoded in PEM format.R\n" +
+	"privateKey\"\x99\x02\n" +
 	"\x10MonitoringConfig\x12\x9f\x01\n" +
 	"\fbind_address\x18\x01 \x01(\tB|\xe2\xfc\xe3\xc4\x01v\x12tAddress to bind monitoring endpoint. This should usually only be 127.0.0.1, otherwise be sure to properly secure it.R\vbindAddress\x12B\n" +
 	"\tbind_port\x18\x02 \x01(\rB%\xe2\xfc\xe3\xc4\x01\x1f\x12\x1dPort to bind monitoring port.R\bbindPort\x12\x1f\n" +
@@ -5857,7 +6038,7 @@ const file_config_proto_rawDesc = "" +
 	"\x14vql_must_use_secrets\x18\x05 \x01(\bR\x11vqlMustUseSecrets\x12*\n" +
 	"\x11shadowed_env_vars\x18\x04 \x03(\tR\x0fshadowedEnvVars\x127\n" +
 	"\x18client_self_labels_regex\x18> \x01(\tR\x15clientSelfLabelsRegex\x12E\n" +
-	"\x1fdisable_api_certificate_pinning\x18? \x01(\bR\x1cdisableApiCertificatePinning\"\xbd\r\n" +
+	"\x1fdisable_api_certificate_pinning\x18? \x01(\bR\x1cdisableApiCertificatePinning\"\xaf\x0e\n" +
 	"\x06Config\x12F\n" +
 	"\aversion\x18\b \x01(\v2\x0e.proto.VersionB\x1c\xe2\xfc\xe3\xc4\x01\x16\x12\x14Version information.R\aversion\x12J\n" +
 	"\x06Client\x18\x01 \x01(\v2\x13.proto.ClientConfigB\x1d\xe2\xfc\xe3\xc4\x01\x17\x12\x15Client configuration.R\x06Client\x12P\n" +
@@ -5875,7 +6056,8 @@ const file_config_proto_rawDesc = "" +
 	"\x13autocert_cert_cache\x18\x16 \x01(\tB,\xe2\xfc\xe3\xc4\x01&\x12$Path to store autocert certificates.R\x11autocertCertCache\x12n\n" +
 	"\n" +
 	"Monitoring\x18\x19 \x01(\v2\x17.proto.MonitoringConfigB5\xe2\xfc\xe3\xc4\x01/\x12-Where to bind prometheus monitoring endpoint.R\n" +
-	"Monitoring\x12\x7f\n" +
+	"Monitoring\x12p\n" +
+	"\x03MCP\x18, \x01(\v2\x10.proto.MCPConfigBL\xe2\xfc\xe3\xc4\x01F\x12DServe MCP to AI agents over mutual TLS. Off unless bind_port is set.R\x03MCP\x12\x7f\n" +
 	"\n" +
 	"api_config\x18\x1a \x01(\v2\x16.proto.ApiClientConfigBH\xe2\xfc\xe3\xc4\x01B\x12@If we loaded the api config we load this into the global config.R\tapiConfig\x12\x8f\x01\n" +
 	"\bautoexec\x18\x1c \x01(\v2\x15.proto.AutoExecConfigB\\\xe2\xfc\xe3\xc4\x01V\x12TIf this is specified we launch the binary with the given command line automatically.R\bautoexec\x12P\n" +
@@ -5908,7 +6090,7 @@ func file_config_proto_rawDescGZIP() []byte {
 	return file_config_proto_rawDescData
 }
 
-var file_config_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_config_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_config_proto_goTypes = []any{
 	(*Version)(nil),                 // 0: proto.Version
 	(*FlowCheckPoint)(nil),          // 1: proto.FlowCheckPoint
@@ -5938,25 +6120,26 @@ var file_config_proto_goTypes = []any{
 	(*MailConfig)(nil),              // 25: proto.MailConfig
 	(*LoggingRetentionConfig)(nil),  // 26: proto.LoggingRetentionConfig
 	(*LoggingConfig)(nil),           // 27: proto.LoggingConfig
-	(*MonitoringConfig)(nil),        // 28: proto.MonitoringConfig
-	(*AutoExecConfig)(nil),          // 29: proto.AutoExecConfig
-	(*ServerServicesConfig)(nil),    // 30: proto.ServerServicesConfig
-	(*Defaults)(nil),                // 31: proto.Defaults
-	(*CryptoConfig)(nil),            // 32: proto.CryptoConfig
-	(*MountPoint)(nil),              // 33: proto.MountPoint
-	(*RemappingConfig)(nil),         // 34: proto.RemappingConfig
-	(*Security)(nil),                // 35: proto.Security
-	(*Config)(nil),                  // 36: proto.Config
-	nil,                             // 37: proto.ClientConfig.FallbackAddressesEntry
-	nil,                             // 38: proto.ProxyConfig.ProxyUrlRegexpEntry
-	nil,                             // 39: proto.OIDCClaims.RoleMapEntry
-	nil,                             // 40: proto.Authenticator.OidcAuthUrlParamsEntry
-	(*proto.VQLEventTable)(nil),     // 41: proto.VQLEventTable
-	(*proto1.Artifact)(nil),         // 42: proto.Artifact
-	(*proto.VQLEnv)(nil),            // 43: proto.VQLEnv
+	(*MCPConfig)(nil),               // 28: proto.MCPConfig
+	(*MonitoringConfig)(nil),        // 29: proto.MonitoringConfig
+	(*AutoExecConfig)(nil),          // 30: proto.AutoExecConfig
+	(*ServerServicesConfig)(nil),    // 31: proto.ServerServicesConfig
+	(*Defaults)(nil),                // 32: proto.Defaults
+	(*CryptoConfig)(nil),            // 33: proto.CryptoConfig
+	(*MountPoint)(nil),              // 34: proto.MountPoint
+	(*RemappingConfig)(nil),         // 35: proto.RemappingConfig
+	(*Security)(nil),                // 36: proto.Security
+	(*Config)(nil),                  // 37: proto.Config
+	nil,                             // 38: proto.ClientConfig.FallbackAddressesEntry
+	nil,                             // 39: proto.ProxyConfig.ProxyUrlRegexpEntry
+	nil,                             // 40: proto.OIDCClaims.RoleMapEntry
+	nil,                             // 41: proto.Authenticator.OidcAuthUrlParamsEntry
+	(*proto.VQLEventTable)(nil),     // 42: proto.VQLEventTable
+	(*proto1.Artifact)(nil),         // 43: proto.Artifact
+	(*proto.VQLEnv)(nil),            // 44: proto.VQLEnv
 }
 var file_config_proto_depIdxs = []int32{
-	41, // 0: proto.Writeback.event_queries:type_name -> proto.VQLEventTable
+	42, // 0: proto.Writeback.event_queries:type_name -> proto.VQLEventTable
 	1,  // 1: proto.Writeback.checkpoints:type_name -> proto.FlowCheckPoint
 	11, // 2: proto.ClientConfig.proxy_config:type_name -> proto.ProxyConfig
 	4,  // 3: proto.ClientConfig.windows_installer:type_name -> proto.WindowsInstallerConfig
@@ -5964,13 +6147,13 @@ var file_config_proto_depIdxs = []int32{
 	0,  // 5: proto.ClientConfig.version:type_name -> proto.Version
 	0,  // 6: proto.ClientConfig.server_version:type_name -> proto.Version
 	6,  // 7: proto.ClientConfig.local_buffer:type_name -> proto.RingBufferConfig
-	32, // 8: proto.ClientConfig.Crypto:type_name -> proto.CryptoConfig
-	37, // 9: proto.ClientConfig.fallback_addresses:type_name -> proto.ClientConfig.FallbackAddressesEntry
+	33, // 8: proto.ClientConfig.Crypto:type_name -> proto.CryptoConfig
+	38, // 9: proto.ClientConfig.fallback_addresses:type_name -> proto.ClientConfig.FallbackAddressesEntry
 	27, // 10: proto.ClientConfig.Logging:type_name -> proto.LoggingConfig
 	10, // 11: proto.OrgRedirection.api_config:type_name -> proto.ApiClientConfig
-	38, // 12: proto.ProxyConfig.proxy_url_regexp:type_name -> proto.ProxyConfig.ProxyUrlRegexpEntry
-	39, // 13: proto.OIDCClaims.role_map:type_name -> proto.OIDCClaims.RoleMapEntry
-	40, // 14: proto.Authenticator.oidc_auth_url_params:type_name -> proto.Authenticator.OidcAuthUrlParamsEntry
+	39, // 12: proto.ProxyConfig.proxy_url_regexp:type_name -> proto.ProxyConfig.ProxyUrlRegexpEntry
+	40, // 13: proto.OIDCClaims.role_map:type_name -> proto.OIDCClaims.RoleMapEntry
+	41, // 14: proto.Authenticator.oidc_auth_url_params:type_name -> proto.Authenticator.OidcAuthUrlParamsEntry
 	14, // 15: proto.Authenticator.claims:type_name -> proto.OIDCClaims
 	15, // 16: proto.Authenticator.sub_authenticators:type_name -> proto.Authenticator
 	19, // 17: proto.GUIConfig.reverse_proxy:type_name -> proto.ReverseProxyConfig
@@ -5985,10 +6168,10 @@ var file_config_proto_depIdxs = []int32{
 	26, // 26: proto.LoggingConfig.debug:type_name -> proto.LoggingRetentionConfig
 	26, // 27: proto.LoggingConfig.info:type_name -> proto.LoggingRetentionConfig
 	26, // 28: proto.LoggingConfig.error:type_name -> proto.LoggingRetentionConfig
-	42, // 29: proto.AutoExecConfig.artifact_definitions:type_name -> proto.Artifact
-	33, // 30: proto.RemappingConfig.from:type_name -> proto.MountPoint
-	33, // 31: proto.RemappingConfig.on:type_name -> proto.MountPoint
-	43, // 32: proto.RemappingConfig.env:type_name -> proto.VQLEnv
+	43, // 29: proto.AutoExecConfig.artifact_definitions:type_name -> proto.Artifact
+	34, // 30: proto.RemappingConfig.from:type_name -> proto.MountPoint
+	34, // 31: proto.RemappingConfig.on:type_name -> proto.MountPoint
+	44, // 32: proto.RemappingConfig.env:type_name -> proto.VQLEnv
 	0,  // 33: proto.Config.version:type_name -> proto.Version
 	7,  // 34: proto.Config.Client:type_name -> proto.ClientConfig
 	9,  // 35: proto.Config.API:type_name -> proto.APIConfig
@@ -6001,19 +6184,20 @@ var file_config_proto_depIdxs = []int32{
 	25, // 42: proto.Config.Mail:type_name -> proto.MailConfig
 	27, // 43: proto.Config.Logging:type_name -> proto.LoggingConfig
 	24, // 44: proto.Config.Minion:type_name -> proto.MinionConfig
-	28, // 45: proto.Config.Monitoring:type_name -> proto.MonitoringConfig
-	10, // 46: proto.Config.api_config:type_name -> proto.ApiClientConfig
-	29, // 47: proto.Config.autoexec:type_name -> proto.AutoExecConfig
-	31, // 48: proto.Config.defaults:type_name -> proto.Defaults
-	34, // 49: proto.Config.remappings:type_name -> proto.RemappingConfig
-	30, // 50: proto.Config.services:type_name -> proto.ServerServicesConfig
-	35, // 51: proto.Config.security:type_name -> proto.Security
-	13, // 52: proto.OIDCClaims.RoleMapEntry.value:type_name -> proto.OIDCACL
-	53, // [53:53] is the sub-list for method output_type
-	53, // [53:53] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	29, // 45: proto.Config.Monitoring:type_name -> proto.MonitoringConfig
+	28, // 46: proto.Config.MCP:type_name -> proto.MCPConfig
+	10, // 47: proto.Config.api_config:type_name -> proto.ApiClientConfig
+	30, // 48: proto.Config.autoexec:type_name -> proto.AutoExecConfig
+	32, // 49: proto.Config.defaults:type_name -> proto.Defaults
+	35, // 50: proto.Config.remappings:type_name -> proto.RemappingConfig
+	31, // 51: proto.Config.services:type_name -> proto.ServerServicesConfig
+	36, // 52: proto.Config.security:type_name -> proto.Security
+	13, // 53: proto.OIDCClaims.RoleMapEntry.value:type_name -> proto.OIDCACL
+	54, // [54:54] is the sub-list for method output_type
+	54, // [54:54] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_config_proto_init() }
@@ -6027,7 +6211,7 @@ func file_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_config_proto_rawDesc), len(file_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   41,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

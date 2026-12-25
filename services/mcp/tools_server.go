@@ -81,9 +81,7 @@ func (self *Server) collectServerArtifact(ctx context.Context, in CollectServerI
 		return CollectOut{}, err
 	}
 
-	request := self.collectorArgs(name, in.Parameters)
-	request.ClientId = serverClientID
-	resp, err := self.api().CollectArtifact(ctx, request)
+	flow_id, err := self.collect(ctx, serverClientID, self.collectArgs(name, in.Parameters))
 	if err != nil {
 		return CollectOut{}, err
 	}
@@ -91,7 +89,7 @@ func (self *Server) collectServerArtifact(ctx context.Context, in CollectServerI
 	// Server collections start at once: there is no client to wait
 	// for.
 	out := CollectOut{Limits: self.limits()}
-	out.Collection = self.follow(ctx, serverClientID, resp.GetFlowId(),
+	out.Collection = self.follow(ctx, serverClientID, flow_id,
 		name, "running", in.WaitSeconds)
 	switch out.Collection.State {
 	case "running":

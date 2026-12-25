@@ -484,6 +484,7 @@ type FlowResultsPluginArgs struct {
 	Source   string `vfilter:"optional,field=source,doc=An optional source within the artifact."`
 	FlowId   string `vfilter:"required,field=flow_id,doc=The hunt id to read."`
 	ClientId string `vfilter:"required,field=client_id,doc=The client id to extract"`
+	StartRow int64  `vfilter:"optional,field=start_row,doc=Start reading the result set from this row"`
 }
 
 type FlowResultsPlugin struct{}
@@ -564,8 +565,19 @@ func (self FlowResultsPlugin) Call(
 		rs_reader, err := result_sets.NewResultSetReader(
 			file_store_factory, path_manager.Path())
 		if err != nil {
-			scope.Log("source: %v", err)
+			scope.Log("flow_results: %v", err)
 			return
+		}
+
+		if arg.StartRow > 0 {
+			err = rs_reader.SeekToRow(arg.StartRow)
+			if errors.Is(err, io.EOF) {
+				return
+			}
+			if err != nil {
+				scope.Log("flow_results: %v", err)
+				return
+			}
 		}
 
 		for row := range rs_reader.Rows(ctx) {
@@ -587,6 +599,7 @@ func (self FlowResultsPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMa
 		ArgType: type_map.AddType(scope, &FlowResultsPluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().
 			Permissions(acls.READ_RESULTS).Build(),
+		Version: 1,
 	}
 }
 

@@ -115,6 +115,10 @@ func DescribePermissions(token *acl_proto.ApiClientACL) []string {
 		result = append(result, "DATASTORE_ACCESS")
 	}
 
+	if token.Mcp {
+		result = append(result, "MCP")
+	}
+
 	return result
 }
 
@@ -164,6 +168,8 @@ func SetTokenPermission(
 			token.DeleteResults = true
 		case "DATASTORE_ACCESS":
 			token.DatastoreAccess = true
+		case "MCP":
+			token.Mcp = true
 
 		default:
 			return errors.New("Unknown permission")

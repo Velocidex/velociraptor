@@ -125,6 +125,9 @@ const (
 	// Allowed raw datastore access
 	DATASTORE_ACCESS
 
+	// Allowed to use the MCP service in the frontend.
+	MCP
+
 	// When adding new permission - update CheckAccess,
 	// GetRolePermissions and acl.proto
 )
@@ -185,6 +188,8 @@ func (self ACL_PERMISSION) String() string {
 		return "DELETE_RESULTS"
 	case DATASTORE_ACCESS:
 		return "DATASTORE_ACCESS"
+	case MCP:
+		return "MCP"
 
 	}
 	return fmt.Sprintf("%d", self)
@@ -238,6 +243,8 @@ func GetPermission(name string) ACL_PERMISSION {
 		return DELETE_RESULTS
 	case "DATASTORE_ACCESS":
 		return DATASTORE_ACCESS
+	case "MCP":
+		return MCP
 
 	}
 	return NO_PERMISSIONS

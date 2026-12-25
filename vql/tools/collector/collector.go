@@ -425,6 +425,15 @@ func CheckArtifactCollection(
 		return err
 	}
 
+	// As in the launcher, COLLECT_BASIC is enough for an artifact
+	// marked basic.
+	if artifact.Metadata != nil && artifact.Metadata.Basic {
+		ok, err = acl_manager.CheckAccess(acls.COLLECT_BASIC)
+		if ok && err == nil {
+			return nil
+		}
+	}
+
 	switch strings.ToUpper(artifact.Type) {
 	case "CLIENT", "CLIENT_EVENT":
 		ok, err = acl_manager.CheckAccess(acls.COLLECT_CLIENT)

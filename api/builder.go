@@ -57,6 +57,13 @@ func (self *Builder) StartServer(ctx context.Context, wg *sync.WaitGroup) error 
 		return err
 	}
 
+	// The MCP service, if the config asks for it, on a port of its
+	// own.
+	err = StartMCPService(ctx, wg, self.config_obj)
+	if err != nil {
+		return err
+	}
+
 	// Start in autocert mode, only put the GUI behind autocert if the
 	// GUI port is 443.
 	if self.AutocertCertCache != "" && self.config_obj.GUI != nil &&

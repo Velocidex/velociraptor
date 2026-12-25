@@ -111,7 +111,7 @@ func (self FlowsPlugin) Call(
 				return
 			}
 
-			if len(result.Items) == 0 {
+			if len(result.Items) == 0 && int64(result.Total) <= offset {
 				return
 			}
 
@@ -123,7 +123,9 @@ func (self FlowsPlugin) Call(
 				}
 			}
 
-			offset += int64(len(result.Items))
+			// GetFlows leaves out flows it can't load, so move on by
+			// the index rows read, not the flows sent.
+			offset += length
 		}
 	}()
 
@@ -195,6 +197,17 @@ func (self *CancelFlowFunction) Call(ctx context.Context,
 	if err != nil {
 		scope.Log("cancel_flow: %v", err.Error())
 		return vfilter.Null{}
+	}
+
+	// The same audit record as the API's CancelFlow.
+	err = services.LogAudit(ctx,
+		config_obj, principal, "CancelFlow",
+		ordereddict.NewDict().
+			Set("client", arg.ClientId).
+			Set("flow_id", arg.FlowId).
+			Set("details", vfilter.RowToDict(ctx, scope, arg)))
+	if err != nil {
+		scope.Log("cancel_flow: audit: %v", err)
 	}
 
 	return json.ConvertProtoToOrderedDict(res)

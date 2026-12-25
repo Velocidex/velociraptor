@@ -13,7 +13,8 @@ import (
 )
 
 type VerifyFunctionArgs struct {
-	Artifact        string `vfilter:"required,field=artifact,doc=The artifact to verify. This can be an artifact source in yaml or json or the name of an artifact"`
+	Artifact        string `vfilter:"optional,field=artifact,doc=The artifact to verify. This can be an artifact source in yaml or json or the name of an artifact"`
+	Query           string `vfilter:"optional,field=query,doc=Verify this VQL instead of an artifact"`
 	Repository      string `vfilter:"optional,field=repository,doc=The repository to use for verification, if not set, we default to the global repository."`
 	DisableOverride bool   `vfilter:"optional,field=disable_override,doc=If set, we do not allow override of built-in artifacts (allowed by default)"`
 }
@@ -30,6 +31,16 @@ func (self VerifyFunction) Call(ctx context.Context,
 	err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 	if err != nil {
 		scope.Log("verify: %v", err)
+		return vfilter.Null{}
+	}
+
+	if arg.Artifact == "" && arg.Query == "" {
+		scope.Log("verify: one of artifact or query is required")
+		return vfilter.Null{}
+	}
+
+	if arg.Artifact != "" && arg.Query != "" {
+		scope.Log("verify: specify either artifact or query, not both")
 		return vfilter.Null{}
 	}
 
@@ -72,6 +83,14 @@ func (self VerifyFunction) Call(ctx context.Context,
 	} else {
 		// Operate on a copy of the global repository
 		repository = repository.Copy()
+	}
+
+	if arg.Query != "" {
+		for _, err := range launcher.VerifyVQL(
+			ctx, config_obj, arg.Query, repository, state) {
+			state.Errors = append(state.Errors, launcher.NewVerifierError(err))
+		}
+		return stateToDict(state)
 	}
 
 	artifact, pres := repository.Get(ctx, config_obj, arg.Artifact)
@@ -124,12 +143,12 @@ func stateToDict(state *launcher.AnalysisState) *ordereddict.Dict {
 func (self VerifyFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
 		Name: "verify",
-		Doc: `verify an artifact
+		Doc: `verify an artifact or a VQL query
 
-This function will verify the artifact and flag any potential errors or warnings.
+This function will verify the artifact or query and flag any potential errors or warnings.
 `,
 		Metadata: vql_subsystem.VQLMetadata().Build(),
-		Version:  2,
+		Version:  3,
 		ArgType:  type_map.AddType(scope, &VerifyFunctionArgs{}),
 	}
 }

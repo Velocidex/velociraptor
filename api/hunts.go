@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Velocidex/ordereddict"
 	errors "github.com/go-errors/errors"
@@ -12,7 +11,6 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"www.velocidex.com/golang/velociraptor/acls"
-	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/api/tables"
 	"www.velocidex.com/golang/velociraptor/constants"
@@ -574,81 +572,15 @@ func (self *ApiServer) EstimateHunt(
 			"User is not allowed to view hunt results.")
 	}
 
-	client_info_manager, err := services.GetClientInfoManager(org_config_obj)
-	if err != nil {
-		return nil, Status(self.verbose, err)
-	}
-
-	indexer, err := services.GetIndexer(org_config_obj)
-	if err != nil {
-		return nil, Status(self.verbose, err)
-	}
-
-	now := uint64(time.Now().UnixNano() / 1000)
-
-	is_client_recent := func(client_id string, seen map[string]bool) {
-		// We don't care about last active status
-		if in.LastActive == 0 {
-			seen[client_id] = true
-			return
-		}
-
-		stats, err := client_info_manager.GetStats(ctx, client_id)
-		if err == nil && now-in.LastActive*1000000 < stats.Ping {
-			seen[client_id] = true
-		}
-	}
-
-	matcher, err := hunt_manager.ValidateHuntCondition(
-		org_config_obj, in.Condition)
-	if err != nil {
+	total, err := hunt_manager.EstimateHuntClients(
+		ctx, org_config_obj, in.Condition, in.LastActive)
+	if errors.Is(err, hunt_manager.ErrInvalidCondition) {
 		return nil, InvalidStatus(err.Error())
 	}
-
-	matches_client_info := func(client_id string) bool {
-		if !matcher.NeedsClientInfo() {
-			return true
-		}
-
-		matched, err := services.GetClientInfoItem(ctx, org_config_obj, client_id,
-			func(record *actions_proto.ClientInfo) (interface{}, error) {
-				return matcher.MatchClientInfo(record), nil
-			})
-		return err == nil && matched.(bool)
+	if err != nil {
+		return nil, Status(self.verbose, err)
 	}
-
-	// Start from the clients that have any one of the included
-	// labels, or from all the clients when there are none.
-	terms := []string{"all"}
-	labels := in.Condition.GetLabels().GetLabel()
-	if len(labels) > 0 {
-		terms = nil
-		for _, label := range labels {
-			terms = append(terms, "label:"+label)
-		}
-	}
-
-	seen := make(map[string]bool)
-	for _, term := range terms {
-		for hit := range indexer.SearchIndexWithPrefix(
-			ctx, org_config_obj, term) {
-			if !seen[hit.Entity] && matches_client_info(hit.Entity) {
-				is_client_recent(hit.Entity, seen)
-			}
-		}
-	}
-
-	// Remove any excluded labels.
-	for _, label := range in.Condition.GetExcludedLabels().GetLabel() {
-		for entity := range indexer.SearchIndexWithPrefix(
-			ctx, org_config_obj, "label:"+label) {
-			delete(seen, entity.Entity)
-		}
-	}
-
-	return &api_proto.HuntStats{
-		TotalClientsScheduled: uint64(len(seen)),
-	}, nil
+	return &api_proto.HuntStats{TotalClientsScheduled: total}, nil
 }
 
 func truncateHuntRequest(req *flows_proto.ArtifactCollectorArgs) {

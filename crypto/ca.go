@@ -235,9 +235,9 @@ func ReissueServerCert(config_obj *config_proto.Config,
 	}
 
 	days_valid := int64(365)
-	if config_obj.Defaults != nil &&
-		config_obj.Defaults.CertificateValidityDays > 0 {
-		days_valid = config_obj.Defaults.CertificateValidityDays
+	if config_obj.Security != nil &&
+		config_obj.Security.CertificateValidityDays > 0 {
+		days_valid = config_obj.Security.CertificateValidityDays
 	}
 
 	template.NotBefore = time.Now()
@@ -298,4 +298,48 @@ func ReissueServerCert(config_obj *config_proto.Config,
 			},
 		)),
 	}, nil
+}
+
+// UpdateMCPCert puts a new certificate for the MCP service, valid for
+// Frontend.hostname, in the config. It does nothing if the service is
+// off or uses the operator's own certificate, from a file or from
+// another CA in the MCP section. The private key is kept unless new_key
+// is set or the hostname changed.
+func UpdateMCPCert(config_obj *config_proto.Config, new_key bool) error {
+	mcp := config_obj.MCP
+	if mcp == nil || mcp.BindPort == 0 ||
+		config_obj.Frontend.TlsCertificateFilename != "" {
+		return nil
+	}
+
+	hostname := config_obj.Frontend.Hostname
+	if hostname == "" {
+		return errors.New("No Frontend.hostname config")
+	}
+
+	ca_cert, err := crypto_utils.ParseX509CertFromPemStr([]byte(
+		config_obj.Client.CaCertificate))
+	if err != nil {
+		return err
+	}
+
+	var bundle *CertBundle
+	old_cert, err := crypto_utils.ParseX509CertFromPemStr([]byte(mcp.Certificate))
+	if err == nil && old_cert.CheckSignatureFrom(ca_cert) != nil {
+		return nil
+	}
+	if !new_key && err == nil && mcp.PrivateKey != "" &&
+		old_cert.VerifyHostname(hostname) == nil {
+		bundle, err = ReissueServerCert(
+			config_obj, mcp.Certificate, mcp.PrivateKey)
+	} else {
+		bundle, err = GenerateServerCert(config_obj, hostname)
+	}
+	if err != nil {
+		return err
+	}
+
+	mcp.Certificate = bundle.Cert
+	mcp.PrivateKey = bundle.PrivateKey
+	return nil
 }

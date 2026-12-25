@@ -178,6 +178,17 @@ func (self *ScheduleCollectionFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
+	// The same audit record as the API's CollectArtifact.
+	err = services.LogAudit(ctx,
+		config_obj, request.Creator, "ScheduleFlow",
+		ordereddict.NewDict().
+			Set("client", request.ClientId).
+			Set("flow_id", flow_id).
+			Set("details", request))
+	if err != nil {
+		scope.Log("collect_client: audit: %v", err)
+	}
+
 	result.FlowId = flow_id
 	return json.ConvertProtoToOrderedDict(result)
 }

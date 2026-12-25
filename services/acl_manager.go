@@ -173,6 +173,9 @@ func CheckAccessWithToken(
 
 	case acls.DATASTORE_ACCESS:
 		return token.DatastoreAccess, nil
+
+	case acls.MCP:
+		return token.Mcp, nil
 	}
 
 	return false, nil

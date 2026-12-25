@@ -10,18 +10,19 @@ import (
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/utils"
 	vql_subsystem "www.velocidex.com/golang/velociraptor/vql"
+	"www.velocidex.com/golang/velociraptor/vql/functions"
 	"www.velocidex.com/golang/vfilter"
 	"www.velocidex.com/golang/vfilter/arg_parser"
 )
 
 type UpdateHuntFunctionArg struct {
-	HuntId      string    `vfilter:"required,field=hunt_id,doc=The hunt to update"`
-	Stop        bool      `vfilter:"optional,field=stop,doc=Stop the hunt"`
-	Start       bool      `vfilter:"optional,field=start,doc=Start the hunt"`
-	Description string    `vfilter:"optional,field=description,doc=Update hunt description"`
-	Expires     time.Time `vfilter:"optional,field=expires,doc=Update hunt expiry"`
-	AddLabel    []string  `vfilter:"optional,field=add_labels,doc=Labels to be added to hunt"`
-	DelLabel    []string  `vfilter:"optional,field=del_labels,doc=Labels to be removed from hunt"`
+	HuntId      string      `vfilter:"required,field=hunt_id,doc=The hunt to update"`
+	Stop        bool        `vfilter:"optional,field=stop,doc=Stop the hunt"`
+	Start       bool        `vfilter:"optional,field=start,doc=Start the hunt"`
+	Description string      `vfilter:"optional,field=description,doc=Update hunt description"`
+	Expires     vfilter.Any `vfilter:"optional,field=expires,doc=Update hunt expiry"`
+	AddLabel    []string    `vfilter:"optional,field=add_labels,doc=Labels to be added to hunt"`
+	DelLabel    []string    `vfilter:"optional,field=del_labels,doc=Labels to be removed from hunt"`
 }
 
 type UpdateHuntFunction struct{}
@@ -30,14 +31,20 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.START_HUNT)
+	arg := &UpdateHuntFunctionArg{}
+	err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 	if err != nil {
 		scope.Log("hunt_update: %v", err)
 		return vfilter.Null{}
 	}
 
-	arg := &UpdateHuntFunctionArg{}
-	err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+	// As in the API's ModifyHunt: starting a hunt needs START_HUNT,
+	// and any other change COLLECT_CLIENT.
+	permission := acls.COLLECT_CLIENT
+	if arg.Start {
+		permission = acls.START_HUNT
+	}
+	err = vql_subsystem.CheckAccess(scope, permission)
 	if err != nil {
 		scope.Log("hunt_update: %v", err)
 		return vfilter.Null{}
@@ -61,6 +68,34 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
+	// The arg parser can't fill a time.Time field, so expires is taken
+	// as anything a time can be read from, as hunt() does.
+	// It is read before anything changes.
+	var expiry_time time.Time
+	if !utils.IsNil(arg.Expires) {
+		expiry_time, err = functions.TimeFromAny(ctx, scope, arg.Expires)
+		if err != nil {
+			scope.Log("hunt_update: expiry time invalid: %v", err)
+			return vfilter.Null{}
+		}
+		if utils.GetTime().Now().After(expiry_time) {
+			scope.Log("hunt_update: expiry time spectified is in the past.")
+			return vfilter.Null{}
+		}
+	}
+
+	// The same audit record as the API's ModifyHunt, written before
+	// anything changes, as there: a step that fails after an earlier
+	// one took effect still leaves the record.
+	err = services.LogAudit(ctx,
+		config_obj, vql_subsystem.GetPrincipal(scope), "ModifyHunt",
+		ordereddict.NewDict().
+			Set("hunt_id", arg.HuntId).
+			Set("details", vfilter.RowToDict(ctx, scope, arg)))
+	if err != nil {
+		scope.Log("hunt_update: audit: %v", err)
+	}
+
 	if arg.Start || arg.Stop {
 		state := api_proto.Hunt_STOPPED
 		if arg.Start {
@@ -78,14 +113,10 @@ func (self *UpdateHuntFunction) Call(ctx context.Context,
 		}
 	}
 
-	if arg.Description != "" || !arg.Expires.IsZero() {
+	if arg.Description != "" || !expiry_time.IsZero() {
 		expires := uint64(0)
-		if !arg.Expires.IsZero() {
-			if utils.GetTime().Now().After(arg.Expires) {
-				scope.Log("hunt_update: expiry time spectified is in the past.")
-				return vfilter.Null{}
-			}
-			expires = uint64(arg.Expires.UnixNano()) / 1000
+		if !expiry_time.IsZero() {
+			expires = uint64(expiry_time.UnixNano()) / 1000
 		}
 
 		err = hunt_dispatcher.MutateHunt(

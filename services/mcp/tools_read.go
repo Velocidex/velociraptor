@@ -23,11 +23,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"google.golang.org/protobuf/encoding/protojson"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	flows_proto "www.velocidex.com/golang/velociraptor/flows/proto"
@@ -36,7 +36,7 @@ import (
 // ------------------------------------------------------------ Inputs
 
 type FindClientsIn struct {
-	Query    string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a hostname, a client ID, label:<name>, host:<name>, or all. Defaults to all."`
+	Query    string `json:"query,omitempty" jsonschema:"Search, as in the GUI search box: a word from a hostname or label, a client ID, label:<name>, label:none for clients without labels, host:<name>, or all. Defaults to all."`
 	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum number of clients to return (default 20, at most 100)."`
 	StartRow uint64 `json:"start_row,omitempty" jsonschema:"First client to return (default 0). Use next_start_row from the previous page."`
 }
@@ -92,7 +92,8 @@ type ClientSummary struct {
 }
 
 type FindClientsOut struct {
-	Total        uint64          `json:"total"`
+	// How many clients match, once the last page is reached.
+	Total        *int64          `json:"total,omitempty" jsonschema:"How many there are in all. Given on the last page only: until then, next_start_row says there are more."`
 	Clients      []ClientSummary `json:"clients"`
 	NextStartRow uint64          `json:"next_start_row,omitempty"`
 	Note         string          `json:"note,omitempty"`
@@ -136,7 +137,9 @@ type ArtifactOut struct {
 }
 
 type ListCollectionsOut struct {
-	Total        int64           `json:"total"`
+	// How many collections the client has, once the last page is
+	// reached.
+	Total        *int64          `json:"total,omitempty" jsonschema:"How many there are in all. Given on the last page only: until then, next_start_row says there are more."`
 	Collections  []CollectionOut `json:"collections"`
 	NextStartRow uint64          `json:"next_start_row,omitempty"`
 	Note         string          `json:"note,omitempty"`
@@ -160,14 +163,16 @@ type CollectionOut struct {
 }
 
 type ResultsOut struct {
-	Artifact     string           `json:"artifact"`
-	Columns      []string         `json:"columns"`
-	Rows         []map[string]any `json:"rows"`
-	StartRow     uint64           `json:"start_row"`
-	TotalRows    int64            `json:"total_rows"`
-	NextStartRow uint64           `json:"next_start_row,omitempty"`
-	Truncated    bool             `json:"truncated,omitempty"`
-	Note         string           `json:"note,omitempty"`
+	Artifact string           `json:"artifact"`
+	Columns  []string         `json:"columns"`
+	Rows     []map[string]any `json:"rows"`
+	StartRow uint64           `json:"start_row"`
+	// How many rows the result set has, once the last page is
+	// reached.
+	TotalRows    *int64 `json:"total_rows,omitempty" jsonschema:"How many rows there are in all. Given on the last page only: until then, next_start_row says there are more."`
+	NextStartRow uint64 `json:"next_start_row,omitempty"`
+	Truncated    bool   `json:"truncated,omitempty"`
+	Note         string `json:"note,omitempty"`
 }
 
 // ------------------------------------------------------------- Tools
@@ -282,14 +287,15 @@ func fromFlowTime(us uint64) string {
 func summarizeClient(c *api_proto.ApiClient) ClientSummary {
 	os := c.GetOsInfo()
 	return ClientSummary{
-		ClientID:  c.GetClientId(),
-		Hostname:  os.GetHostname(),
-		FQDN:      os.GetFqdn(),
-		OS:        os.GetSystem(),
-		Release:   os.GetRelease(),
-		Arch:      os.GetMachine(),
-		LastSeen:  fromMicros(c.GetLastSeenAt()),
-		FirstSeen: fromMicros(c.GetFirstSeenAt()),
+		ClientID: c.GetClientId(),
+		Hostname: os.GetHostname(),
+		FQDN:     os.GetFqdn(),
+		OS:       os.GetSystem(),
+		Release:  os.GetRelease(),
+		Arch:     os.GetMachine(),
+		LastSeen: fromMicros(c.GetLastSeenAt()),
+		// Seconds, unlike the other times.
+		FirstSeen: fromMicros(c.GetFirstSeenAt() * 1000000),
 		LastIP:    c.GetLastIp(),
 		Labels:    c.GetLabels(),
 		Agent:     c.GetAgentInformation().GetVersion(),
@@ -303,29 +309,31 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 		query = "all"
 	}
 	limit := uint64(clamp(in.Limit, 20, 100))
-	if in.StartRow+limit > maxClientScan {
+	if in.StartRow > maxClientScan-limit {
 		return FindClientsOut{}, fmt.Errorf(
 			"find_clients pages through the first %d clients only; narrow the search, "+
 				"for example with label:<name> or host:<name>", maxClientScan)
 	}
-	// Ask for every client up to the end of this page and slice it
-	// here: the index search skips one client too few for an offset
-	// and can send one more than the limit, and a bare hostname
-	// combines two searches that each apply the offset.
-	resp, err := self.api().ListClients(ctx, &api_proto.SearchClientsRequest{
-		Query: query,
-		Limit: in.StartRow + limit,
-	})
+	// clients() has no offset: read every client up to one past the
+	// end of this page, which says if more follow, and slice it here.
+	rows, err := self.vql().Plugin(ctx, "clients",
+		args().Set("search", clientSearch(query)), int(in.StartRow+limit+1))
 	if err != nil {
 		return FindClientsOut{}, err
 	}
-	items := resp.GetItems()
-	if in.StartRow >= uint64(len(items)) {
-		items = nil
-	} else {
-		items = items[in.StartRow:min(uint64(len(items)), in.StartRow+limit)]
+	all, err := decodeRows(rows, func() *api_proto.ApiClient { return &api_proto.ApiClient{} })
+	if err != nil {
+		return FindClientsOut{}, err
 	}
-	out := FindClientsOut{Total: resp.GetTotal(), Clients: []ClientSummary{}}
+	var items []*api_proto.ApiClient
+	if in.StartRow < uint64(len(all)) {
+		items = all[in.StartRow:]
+	}
+	items, more := pageOf(items, int(limit))
+	out := FindClientsOut{Clients: []ClientSummary{}}
+	if !more {
+		out.Total = known(len(all))
+	}
 	for _, c := range items {
 		out.Clients = append(out.Clients, summarizeClient(c))
 	}
@@ -334,32 +342,75 @@ func (self *Server) findClients(ctx context.Context, in FindClientsIn) (
 	})
 	if cut {
 		out.Clients = shown
-		out.Note = cutNote(len(shown), out.Total, "clients", true)
+		out.Note = cutNote(len(shown), countOf(out.Total, len(all)), "clients", true)
 	}
 	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Clients),
-		int64(out.Total), out.Note, "client")
+		len(items), more, out.Total, out.Note, "client")
 	return out, nil
+}
+
+// clientSearch makes a plain word search labels as well as hostnames, as
+// the GUI does: clients() takes it as a hostname only. A search with
+// an operator, a client ID or a keyword stays as it is.
+func clientSearch(query string) string {
+	if query == "all" || strings.Contains(query, ":") ||
+		strings.HasPrefix(strings.ToLower(query), "c.") {
+		return query
+	}
+	for i, word := range strings.Fields(query) {
+		if word == "AND" || word == "OR" || word == "NOT" && i == 0 {
+			return query
+		}
+	}
+	label := query
+	if label == "none" {
+		// label:none is the search for clients with no labels.
+		label = "none*"
+	}
+	return fmt.Sprintf("host:%s OR label:%s", query, label)
 }
 
 // find_clients reads every client up to the end of the page it
 // returns, so it stops this deep.
 const maxClientScan = 10000
 
-// nextPage is the paging every list follows: next_start_row while
-// rows are left, and a note for a start_row past the end.
-func nextPage(start uint64, shown int, total int64, note, what string) (uint64, string) {
-	next := uint64(0)
-	if n := start + uint64(shown); int64(n) < total {
-		next = n
+// maxRowScan is as deep as start_row goes in the tools that read every
+// row before the page and hold them in memory.
+const maxRowScan = 100000
+
+func checkStartRow(start_row uint64) error {
+	if start_row > maxRowScan {
+		return fmt.Errorf("start_row can't be more than %d here; "+
+			"see the rest in the GUI", maxRowScan)
 	}
-	if shown == 0 && start > 0 {
+	return nil
+}
+
+// nextPage is the paging every list follows: next_start_row while
+// rows are left (more follow the page, or the reply showed fewer than
+// the page's read rows), and a note for a start_row past the end.
+func nextPage(start uint64, shown, read int, more bool, total *int64,
+	note, what string) (uint64, string) {
+	next := uint64(0)
+	if more || shown < read {
+		next = start + uint64(shown)
+	}
+	if read == 0 && start > 0 {
 		note = fmt.Sprintf("start_row %d is past the last %s.", start, what)
-		// Past the end, some tables report no total at all.
-		if total > 0 {
-			note = fmt.Sprintf("start_row %d is past the last %s: there are %d.", start, what, total)
+		if total != nil && *total > 0 {
+			note = fmt.Sprintf("start_row %d is past the last %s: there are %d.", start, what, *total)
 		}
 	}
 	return next, note
+}
+
+// countOf says how many there are for a note: the total if known,
+// else "more than" what was read.
+func countOf(total *int64, read int) string {
+	if total != nil {
+		return fmt.Sprint(*total)
+	}
+	return fmt.Sprintf("more than %d", read)
 }
 
 func (self *Server) getClient(ctx context.Context, in ClientIn) (
@@ -379,10 +430,15 @@ func (self *Server) fetchClient(ctx context.Context, client_id string) (
 	if client_id == "" {
 		return nil, fmt.Errorf("client_id is required")
 	}
-	c, err := self.api().GetClient(ctx, &api_proto.GetClientRequest{
-		ClientId: client_id,
-	})
+	rows, err := self.vql().Plugin(ctx, "clients", args().Set("client_id", client_id), 1)
 	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("no client %s (use find_clients to search)", client_id)
+	}
+	c := &api_proto.ApiClient{}
+	if err := decodeProto(rows[0], c); err != nil {
 		return nil, err
 	}
 	if c.GetClientId() == "" {
@@ -405,32 +461,43 @@ func firstParagraph(s string) string {
 	return s
 }
 
+// artifactClauses finds the artifacts of a type with every word of the
+// search in their name or description. Like the GUI's list, it leaves
+// out hidden artifacts and those without sources.
+func artifactClauses(search, kind string) Clauses {
+	where := "lowcase(string=type) = Type AND sources AND NOT get(item=metadata, field='hidden')"
+	env := args().Set("Type", kind)
+	for i, word := range strings.Fields(search) {
+		if _, err := regexp.Compile(word); err != nil {
+			word = regexp.QuoteMeta(word)
+		}
+		name := fmt.Sprintf("Word%d", i)
+		where += fmt.Sprintf(" AND (name =~ %s OR description =~ %s)", name, name)
+		env.Set(name, word)
+	}
+	return Clauses{Columns: "name, type, description", Where: where, Env: env}
+}
+
 func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 	ListArtifactsOut, error) {
 	kind := strings.ToLower(strings.TrimSpace(in.Type))
 	if kind == "" {
 		kind = "client"
 	}
-	// Ask for one more than the limit: the API gives no total, so
-	// that extra one is how we know more artifacts match.
+	// Ask for one more than the limit: there is no total, so that
+	// extra one is how we know more artifacts match.
 	limit := clamp(in.Limit, 30, 100)
-	resp, err := self.api().GetArtifacts(ctx, &api_proto.GetArtifactsRequest{
-		SearchTerm:      in.Search,
-		Type:            kind,
-		NumberOfResults: uint64(limit + 1),
-		Fields: &api_proto.FieldSelector{
-			Name: true, Description: true, Type: true,
-		},
-	})
+	rows, err := self.vql().Select(ctx, "artifact_definitions", args(),
+		artifactClauses(in.Search, kind), limit+1)
+	if err != nil {
+		return ListArtifactsOut{}, err
+	}
+	all, err := decodeRows(rows, func() *artifacts_proto.Artifact { return &artifacts_proto.Artifact{} })
 	if err != nil {
 		return ListArtifactsOut{}, err
 	}
 	out := ListArtifactsOut{Artifacts: []ArtifactSummary{}}
-	items := resp.GetItems()
-	more := len(items) > limit
-	if more {
-		items = items[:limit]
-	}
+	items, more := pageOf(all, limit)
 	for _, a := range items {
 		out.Artifacts = append(out.Artifacts, ArtifactSummary{
 			Name:        a.GetName(),
@@ -460,16 +527,21 @@ func (self *Server) listArtifacts(ctx context.Context, in ListArtifactsIn) (
 
 func (self *Server) fetchArtifact(ctx context.Context, name string) (
 	*artifacts_proto.Artifact, error) {
-	resp, err := self.api().GetArtifacts(ctx, &api_proto.GetArtifactsRequest{
-		Names: []string{name},
-	})
-	if err != nil {
-		return nil, err
-	}
-	if len(resp.GetItems()) == 0 {
+	rows, err := self.vql().Plugin(ctx, "artifact_definitions",
+		args().Set("names", []string{name}), 1)
+	if len(rows) == 0 {
+		// An unknown name is logged as "not known": say it plainly.
+		// Anything else, such as a refusal, is the error.
+		if err != nil && !(isLogged(err) && strings.HasSuffix(err.Error(), " not known")) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("no artifact named %q (use list_artifacts to search)", name)
 	}
-	return resp.GetItems()[0], nil
+	a := &artifacts_proto.Artifact{}
+	if err := decodeProto(rows[0], a); err != nil {
+		return nil, err
+	}
+	return a, nil
 }
 
 func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
@@ -523,76 +595,41 @@ func (self *Server) getArtifact(ctx context.Context, in ArtifactIn) (
 	return out, nil
 }
 
-// tableError returns any backend error embedded in GetTableResponse instead
-// of letting handlers fall through to "no rows" diagnostics.
-func tableError(resp *api_proto.GetTableResponse) error {
-	e := resp.GetError()
-	if e == nil || (e.GetCode() == api_proto.ErrorCode_OK && e.GetStr() == "") {
-		return nil
-	}
-	if s := e.GetStr(); s != "" {
-		return errors.New(s)
-	}
-	return errors.New(e.GetCode().String())
-}
-
-// tableRows turns a GetTableResponse (one JSON array per row, in
-// column order) into one map per row.
-func tableRows(resp *api_proto.GetTableResponse) []map[string]any {
-	columns := resp.GetColumns()
-	rows := []map[string]any{}
-	for _, r := range resp.GetRows() {
-		// UseNumber keeps 64-bit integers (MFT references, inodes,
-		// IDs) exact; float64 would round anything above 2^53.
-		var cells []any
-		dec := json.NewDecoder(strings.NewReader(r.GetJson()))
-		dec.UseNumber()
-		if err := dec.Decode(&cells); err != nil {
-			continue
-		}
-		row := make(map[string]any, len(columns))
-		for i, c := range columns {
-			if i < len(cells) {
-				row[c] = cells[i]
-			}
-		}
-		rows = append(rows, row)
-	}
-	return rows
-}
-
 func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 	ListCollectionsOut, error) {
+	if err := checkStartRow(in.StartRow); err != nil {
+		return ListCollectionsOut{}, err
+	}
 	limit := uint64(clamp(in.Limit, 20, 100))
-	resp, err := self.api().GetClientFlows(ctx, &api_proto.GetTableRequest{
-		ClientId: in.ClientID,
-		StartRow: in.StartRow,
-		Rows:     limit,
+	// Flow IDs encode the time, so they sort by age. Sorting reads every
+	// collection: summary skips the parts not shown here.
+	rows, err := self.vql().Select(ctx, "flows",
+		args().Set("client_id", in.ClientID).Set("summary", true),
+		Clauses{OrderBy: "session_id DESC"}, int(in.StartRow+limit+1))
+	if err != nil {
+		return ListCollectionsOut{}, err
+	}
+	rows = rows[min(int(in.StartRow), len(rows)):]
+	flows, err := decodeRows(rows, func() *flows_proto.ArtifactCollectorContext {
+		return &flows_proto.ArtifactCollectorContext{}
 	})
 	if err != nil {
 		return ListCollectionsOut{}, err
 	}
-	if err := tableError(resp); err != nil {
-		return ListCollectionsOut{}, err
+	flows, more := pageOf(flows, int(limit))
+	out := ListCollectionsOut{Collections: []CollectionOut{}}
+	if !more && (len(flows) > 0 || in.StartRow == 0) {
+		out.Total = known(int(in.StartRow) + len(flows))
 	}
-	out := ListCollectionsOut{
-		Total:       resp.GetTotalRows(),
-		Collections: []CollectionOut{},
-	}
-	rows := resp.GetRows()
-	if uint64(len(rows)) > limit {
-		rows = rows[:limit]
-	}
-	for _, r := range rows {
-		out.Collections = append(out.Collections,
-			collectionFromRow(in.ClientID, resp.GetColumns(), r.GetJson()))
+	for _, f := range flows {
+		out.Collections = append(out.Collections, summarizeFlow(f))
 	}
 	shown, cut := fitList(out.Collections, self.opts.MaxReplyBytes, func(c []CollectionOut) int {
 		return jsonSize(ListCollectionsOut{Total: out.Total, Collections: c}) + 200
 	})
 	if cut {
 		out.Collections = shown
-		out.Note = cutNote(len(shown), out.Total, "collections", true)
+		out.Note = cutNote(len(shown), countOf(out.Total, len(flows)), "collections", true)
 	}
 	queued := 0
 	for _, c := range out.Collections {
@@ -609,7 +646,7 @@ func (self *Server) listCollections(ctx context.Context, in ListCollectionsIn) (
 		out.Note = strings.TrimSpace(out.Note + " " + note + ".")
 	}
 	out.NextStartRow, out.Note = nextPage(in.StartRow, len(out.Collections),
-		out.Total, out.Note, "collection")
+		len(flows), more, nil, out.Note, "collection")
 	return out, nil
 }
 
@@ -618,53 +655,6 @@ func plural(n int, one, many string) string {
 		return one
 	}
 	return many
-}
-
-// collectionFromRow summarizes one row of the GUI's flows table the
-// same way get_collection does. The full flow is in its _Flow column;
-// without it, fall back to the visible columns.
-func collectionFromRow(client_id string, columns []string, row_json string) CollectionOut {
-	var cells []json.RawMessage
-	_ = json.Unmarshal([]byte(row_json), &cells)
-	cell := func(name string) json.RawMessage {
-		for i, c := range columns {
-			if c == name && i < len(cells) {
-				return cells[i]
-			}
-		}
-		return nil
-	}
-
-	if raw := cell("_Flow"); raw != nil {
-		flow := &flows_proto.ArtifactCollectorContext{}
-		err := protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(raw, flow)
-		if err == nil && flow.GetSessionId() != "" {
-			return summarizeFlow(flow)
-		}
-	}
-
-	out := CollectionOut{ClientID: client_id,
-		Artifacts: []string{}, ArtifactsWithResults: []string{}}
-	_ = json.Unmarshal(cell("FlowId"), &out.FlowID)
-	_ = json.Unmarshal(cell("Creator"), &out.Creator)
-	_ = json.Unmarshal(cell("Artifacts"), &out.Artifacts)
-	_ = json.Unmarshal(cell("_ArtifactsWithResults"), &out.ArtifactsWithResults)
-	_ = json.Unmarshal(cell("Rows"), &out.TotalRows)
-	var created uint64
-	_ = json.Unmarshal(cell("Created"), &created)
-	out.Created = fromFlowTime(created)
-	var state string
-	_ = json.Unmarshal(cell("State"), &state)
-	var active, mb float64
-	_ = json.Unmarshal(cell("Last Active"), &active)
-	_ = json.Unmarshal(cell("Mb"), &mb)
-	if v, ok := flows_proto.ArtifactCollectorContext_State_value[state]; ok {
-		out.State = flowState(flows_proto.ArtifactCollectorContext_State(v), out.ClientID, 0,
-			active > 0 || mb > 0 || out.TotalRows > 0)
-	} else {
-		out.State = strings.ToLower(state)
-	}
-	return out
 }
 
 // flowState names a collection's state for the model:
@@ -702,10 +692,13 @@ func flowState(s flows_proto.ArtifactCollectorContext_State,
 	return strings.ToLower(s.String())
 }
 
-// collectionState is flowState for a full collection record.
+// collectionState is flowState for a full collection record. A start
+// time also shows the client has reported: the launcher sets it from
+// the client's first status.
 func collectionState(f *flows_proto.ArtifactCollectorContext) string {
 	reported := len(f.GetQueryStats()) > 0 || f.GetActiveTime() > 0 ||
-		f.GetTotalCollectedRows() > 0 || f.GetTotalUploadedBytes() > 0
+		f.GetStartTime() > 0 || f.GetTotalCollectedRows() > 0 ||
+		f.GetTotalUploadedBytes() > 0
 	return flowState(f.GetState(), f.GetClientId(), f.GetInflightTime(), reported)
 }
 
@@ -757,19 +750,30 @@ func (self *Server) queuedNote(ctx context.Context, client_id string) string {
 	return note + ". It runs when the client next connects; check again with get_collection."
 }
 
+var errNoCollection = errors.New("no collection")
+
 func (self *Server) fetchFlow(ctx context.Context, client_id, flow_id string) (
 	*flows_proto.ArtifactCollectorContext, error) {
-	resp, err := self.api().GetFlowDetails(ctx, &api_proto.ApiFlowRequest{
-		ClientId: client_id,
-		FlowId:   flow_id,
-	})
-	if err != nil {
+	// Without a flow_id, flows() lists every flow.
+	if client_id == "" || flow_id == "" {
+		return nil, fmt.Errorf("client_id and flow_id are required")
+	}
+	rows, err := self.vql().Plugin(ctx, "flows", args().
+		Set("client_id", client_id).
+		Set("flow_id", flow_id), 1)
+	if len(rows) == 0 {
+		// An unknown flow gives no rows and logs nothing, and an
+		// unknown client is logged. Anything else logged is the error.
+		if err != nil && !(isLogged(err) && strings.HasSuffix(err.Error(), ": NotFoundError")) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w %s on client %s", errNoCollection, flow_id, client_id)
+	}
+	f := &flows_proto.ArtifactCollectorContext{}
+	if err := decodeProto(rows[0], f); err != nil {
 		return nil, err
 	}
-	if resp.GetContext() == nil {
-		return nil, fmt.Errorf("no collection %s on client %s", flow_id, client_id)
-	}
-	return resp.GetContext(), nil
+	return f, nil
 }
 
 func summarizeFlow(f *flows_proto.ArtifactCollectorContext) CollectionOut {
@@ -810,9 +814,11 @@ func (self *Server) getCollection(ctx context.Context, in CollectionIn) (
 	return out, nil
 }
 
-// noIndexRows is how many rows the API returns from a result set
-// that has no index, whatever was asked (api/tables.GetTable).
-const noIndexRows = 100
+// isNoResultSet is true for what flow_results() logs when nothing was
+// stored (result_sets.NewResultSetReader).
+func isNoResultSet(err error) bool {
+	return isLogged(err) && strings.HasSuffix(err.Error(), ": Not found")
+}
 
 func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	ResultsOut, error) {
@@ -823,63 +829,53 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 	if rows > self.opts.MaxPageRows {
 		rows = self.opts.MaxPageRows
 	}
-	resp, err := self.api().GetTable(ctx, &api_proto.GetTableRequest{
-		ClientId: in.ClientID,
-		FlowId:   in.FlowID,
-		Artifact: in.Artifact,
-		StartRow: in.StartRow,
-		Rows:     rows,
-	})
-	if err != nil {
+	// One more row than the page says if more follow. flow_results()
+	// reads the stored rows by path, so it needs no artifact
+	// definition: the artifact may have been deleted or renamed since.
+	read, err := self.vql().Plugin(ctx, "flow_results", args().
+		Set("client_id", in.ClientID).
+		Set("flow_id", in.FlowID).
+		Set("artifact", in.Artifact).
+		Set("start_row", in.StartRow), int(rows+1))
+	// A collection with no stored rows has no result set, which
+	// flow_results() logs: explainNoRows says why below. Any other
+	// error is a failed read, not an empty result set.
+	if err != nil && !(isNoResultSet(err) && in.StartRow == 0) {
 		return ResultsOut{}, err
 	}
-	if err := tableError(resp); err != nil {
-		return ResultsOut{}, err
-	}
+	missing := err != nil
+	read, more := pageOf(read, int(rows))
 
 	out := ResultsOut{
-		Artifact:  in.Artifact,
-		Columns:   resp.GetColumns(),
-		Rows:      tableRows(resp),
-		StartRow:  in.StartRow,
-		TotalRows: resp.GetTotalRows(),
+		Artifact: in.Artifact,
+		StartRow: in.StartRow,
 	}
-	returned := len(out.Rows)
-	if err := self.shapePage(&out, in.Columns); err != nil {
+	out.Columns, out.Rows = rowMaps(read)
+	if !more && (len(read) > 0 || in.StartRow == 0) {
+		out.TotalRows = known(int(in.StartRow) + len(read))
+	}
+	if err := self.shapePage(&out, in.Columns, more); err != nil {
 		return ResultsOut{}, err
 	}
-	if out.TotalRows < 0 {
-		// A result set written without an index (by an older server):
-		// the API doesn't know its size, and returns up to 100 rows
-		// from start_row whatever was asked (api/tables.GetTable; it
-		// reads up to start_row line by line). So it pages, but only
-		// a short page says where it ends.
-		shown := uint64(len(out.Rows))
-		note := fmt.Sprintf("This result set has no index, so its size is unknown (total_rows -1): "+
-			"these are %d rows from row %d.", shown, in.StartRow)
-		switch {
-		case shown > 0 && (returned >= noIndexRows || int(shown) < returned):
-			out.NextStartRow = in.StartRow + shown
-			note += " There may be more: continue from next_start_row."
-		case shown == 0 && in.StartRow > 0:
-			note = fmt.Sprintf("This result set has no index, so its size is unknown (total_rows -1); "+
-				"start_row %d is past its end.", in.StartRow)
-		}
-		out.Note = strings.TrimSpace(note + " " + out.Note)
-	}
-	if out.TotalRows == 0 {
-		note, err := self.explainNoRows(ctx, in)
+	if len(read) == 0 && in.StartRow == 0 {
+		note, err := self.explainNoRows(ctx, in, missing)
 		if err != nil {
 			return ResultsOut{}, err
 		}
 		out.Note = note
 	} else if f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID); err == nil {
 		// Rows from a collection that is still running are the rows
-		// so far, and its total grows.
+		// so far, and more may come.
 		if state := collectionState(f); isActive(state) {
 			out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
 				"The collection is still %s: more rows may arrive, and total_rows is the count so far.",
 				state))
+		} else if out.TotalRows != nil && len(f.GetArtifactsWithResults()) == 1 &&
+			uint64(*out.TotalRows) < f.GetTotalCollectedRows() {
+			out.Note = strings.TrimSpace(out.Note + " " + fmt.Sprintf(
+				"The collection returned %d rows, more than are stored. If it finished "+
+					"moments ago the rest may still be being written: read again in a few seconds.",
+				f.GetTotalCollectedRows()))
 		}
 	}
 	return out, nil
@@ -889,7 +885,8 @@ func (self *Server) getResults(ctx context.Context, in ResultsIn) (
 // for columns, drops rows from the end until the reply is under the
 // byte cap, shortens the cells of a single huge row, and sets
 // next_start_row and a note saying what was cut.
-func (self *Server) shapePage(out *ResultsOut, columns []string) error {
+func (self *Server) shapePage(out *ResultsOut, columns []string, more bool) error {
+	read := len(out.Rows)
 	if out.Columns == nil {
 		out.Columns = []string{}
 	}
@@ -925,25 +922,25 @@ func (self *Server) shapePage(out *ResultsOut, columns []string) error {
 		out.Truncated = true
 	}
 
-	next := out.StartRow + uint64(len(out.Rows))
-	if int64(next) < out.TotalRows {
-		out.NextStartRow = next
+	if more || out.Truncated && len(out.Rows) < read {
+		out.NextStartRow = out.StartRow + uint64(len(out.Rows))
 	}
 	if out.Truncated {
 		out.Note = fmt.Sprintf("Page cut to %d rows to stay under %d bytes; continue from next_start_row, "+
 			"or ask for fewer columns. Cells over 2 KB may be shortened.",
 			len(out.Rows), self.opts.MaxReplyBytes)
 	}
-	if out.TotalRows > 0 && int64(out.StartRow) >= out.TotalRows {
-		out.Note = fmt.Sprintf("start_row %d is past the end: this result set has %d rows.",
-			out.StartRow, out.TotalRows)
+	if read == 0 && out.StartRow > 0 {
+		out.Note = fmt.Sprintf("start_row %d is past the end of this result set.", out.StartRow)
 	}
 	return nil
 }
 
 // explainNoRows says why a result set is empty, and turns a wrong
-// result set name into an error that lists the right ones.
-func (self *Server) explainNoRows(ctx context.Context, in ResultsIn) (string, error) {
+// result set name into an error that lists the right ones. missing is
+// true when the server has no file for the result set.
+func (self *Server) explainNoRows(ctx context.Context, in ResultsIn,
+	missing bool) (string, error) {
 	f, err := self.fetchFlow(ctx, in.ClientID, in.FlowID)
 	if err != nil {
 		return "", err
@@ -958,6 +955,14 @@ func (self *Server) explainNoRows(ctx context.Context, in ResultsIn) (string, er
 	}
 	have := f.GetArtifactsWithResults()
 	for _, name := range have {
+		if name == in.Artifact && missing {
+			// Servers with several frontends write results a little
+			// after the collection shows as finished.
+			return "", fmt.Errorf("collection %s returned results for %s, but the server "+
+				"has no stored rows for it. If it finished moments ago they may still be "+
+				"being written: call get_results again in a few seconds. Otherwise they were "+
+				"deleted or lost. This does not mean the host is clean", in.FlowID, name)
+		}
 		if name == in.Artifact {
 			return "No rows in this result set.", nil
 		}

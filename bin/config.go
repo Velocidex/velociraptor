@@ -266,6 +266,11 @@ func doRotateKeyConfig() error {
 	config_obj.GUI.GwCertificate = gw_certificate.Cert
 	config_obj.GUI.GwPrivateKey = gw_certificate.PrivateKey
 
+	err = crypto.UpdateMCPCert(config_obj, true)
+	if err != nil {
+		return fmt.Errorf("Unable to create MCP cert: %w", err)
+	}
+
 	res, err := yaml.Marshal(config_obj)
 	if err != nil {
 		return err
@@ -289,6 +294,13 @@ func doReissueServerKeys() error {
 			config_obj.Defaults = &config_proto.Defaults{}
 		}
 		config_obj.Defaults.CertificateValidityDays = *config_reissue_server_key_validity
+
+		// Certificates take their validity from here, but Defaults
+		// replaces it when the config is next loaded, so set both.
+		if config_obj.Security == nil {
+			config_obj.Security = &config_proto.Security{}
+		}
+		config_obj.Security.CertificateValidityDays = *config_reissue_server_key_validity
 	}
 
 	logger := logging.GetLogger(config_obj, &logging.ToolComponent)
@@ -314,6 +326,11 @@ func doReissueServerKeys() error {
 
 	config_obj.GUI.GwCertificate = gw_certificate.Cert
 	config_obj.GUI.GwPrivateKey = gw_certificate.PrivateKey
+
+	err = crypto.UpdateMCPCert(config_obj, false)
+	if err != nil {
+		return fmt.Errorf("Unable to create MCP cert: %w", err)
+	}
 
 	res, err := yaml.Marshal(config_obj)
 	if err != nil {

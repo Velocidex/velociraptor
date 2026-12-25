@@ -19,6 +19,9 @@ package hunts
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -61,6 +64,7 @@ type ScheduleHuntFunctionArg struct {
 	MaxRows       uint64            `vfilter:"optional,field=max_rows,doc=Max number of rows to fetch"`
 	MaxBytes      uint64            `vfilter:"optional,field=max_bytes,doc=Max number of bytes to upload"`
 	Pause         bool              `vfilter:"optional,field=pause,doc=If specified the new hunt will be in the paused state"`
+	ClientLimit   uint64            `vfilter:"optional,field=client_limit,doc=Schedule the hunt on at most this many clients"`
 	IncludeLabels []string          `vfilter:"optional,field=include_labels,doc=If specified only include these labels"`
 	ExcludeLabels []string          `vfilter:"optional,field=exclude_labels,doc=If specified exclude these labels"`
 	OS            string            `vfilter:"optional,field=os,doc=If specified target this OS"`
@@ -75,14 +79,21 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 	scope vfilter.Scope,
 	args *ordereddict.Dict) vfilter.Any {
 
-	err := vql_subsystem.CheckAccess(scope, acls.START_HUNT)
+	arg := &ScheduleHuntFunctionArg{}
+	err := arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
 	if err != nil {
 		scope.Log("hunt: %v", err)
 		return vfilter.Null{}
 	}
 
-	arg := &ScheduleHuntFunctionArg{}
-	err = arg_parser.ExtractArgsWithContext(ctx, scope, args, arg)
+	// As in the API's CreateHunt: a paused hunt needs only
+	// COLLECT_CLIENT, and starting one needs START_HUNT, so that
+	// some users can propose hunts and others start them.
+	permission := acls.START_HUNT
+	if arg.Pause {
+		permission = acls.COLLECT_CLIENT
+	}
+	err = vql_subsystem.CheckAccess(scope, permission)
 	if err != nil {
 		scope.Log("hunt: %v", err)
 		return vfilter.Null{}
@@ -156,6 +167,7 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 		StartRequest:    request,
 		Expires:         expires,
 		State:           state,
+		ClientLimit:     arg.ClientLimit,
 	}
 
 	if len(arg.Tags) > 0 {
@@ -163,51 +175,11 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 	}
 
 	// All the conditions the caller gave must match the client.
-	condition := &api_proto.HuntCondition{
-		HostnameRegex: arg.HostnameRegex,
-	}
-
-	if len(arg.IncludeLabels) > 0 {
-		condition.Labels = &api_proto.HuntLabelCondition{
-			Label: arg.IncludeLabels,
-		}
-	}
-
-	if len(arg.ExcludeLabels) > 0 {
-		condition.ExcludedLabels = &api_proto.HuntLabelCondition{
-			Label: arg.ExcludeLabels,
-		}
-	}
-
-	switch arg.OS {
-	case "":
-		// Not specified
-	case "linux":
-		condition.Os = &api_proto.HuntOsCondition{
-			Os: api_proto.HuntOsCondition_LINUX,
-		}
-	case "windows":
-		condition.Os = &api_proto.HuntOsCondition{
-			Os: api_proto.HuntOsCondition_WINDOWS,
-		}
-	case "darwin":
-		condition.Os = &api_proto.HuntOsCondition{
-			Os: api_proto.HuntOsCondition_OSX,
-		}
-
-	default:
-		scope.Log("hunt: OS condition invalid %v (should be linux, windows, darwin)", arg.OS)
+	condition, err := huntCondition(arg.IncludeLabels, arg.ExcludeLabels,
+		arg.OS, arg.HostnameRegex, arg.Metadata)
+	if err != nil {
+		scope.Log("hunt: %v", err)
 		return vfilter.Null{}
-	}
-
-	if arg.Metadata != nil {
-		for _, item := range arg.Metadata.Items() {
-			condition.Metadata = append(condition.Metadata,
-				&api_proto.HuntMetadataCondition{
-					Key:   item.Key,
-					Regex: utils.ToString(item.Value),
-				})
-		}
 	}
 
 	// Leave the condition unset for a hunt that runs everywhere.
@@ -234,6 +206,16 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 
 		// Handle redirected orgs
 		if org_config_obj.OrgRedirected {
+			// The other server sees a hunt in its own org, so it
+			// can't tell that a paused one needs START_HUNT here.
+			if org_id != utils.NormalizedOrgId(config_obj.OrgId) {
+				err := vql_subsystem.CheckAccess(scope, acls.START_HUNT)
+				if err != nil {
+					scope.Log("hunt: %v", err)
+					continue
+				}
+			}
+
 			args.Delete("org_id")
 			res := orgs.RedirectFunctionToOrg(
 				ctx, org_config_obj, scope,
@@ -244,8 +226,14 @@ func (self *ScheduleHuntFunction) Call(ctx context.Context,
 			continue
 		}
 
-		// Make sure the user is allowed to collect in that org
-		err = vql_subsystem.CheckAccessInOrg(scope, org_id, acls.START_HUNT)
+		// Make sure the user is allowed to collect in that org. A
+		// paused hunt needs less only in the caller's own org: in any
+		// other, the caller needs START_HUNT there.
+		org_permission := permission
+		if org_id != utils.NormalizedOrgId(config_obj.OrgId) {
+			org_permission = acls.START_HUNT
+		}
+		err = vql_subsystem.CheckAccessInOrg(scope, org_id, org_permission)
 		if err != nil {
 			scope.Log("hunt: %v", err)
 			continue
@@ -314,7 +302,7 @@ func (self ScheduleHuntFunction) Info(scope vfilter.Scope, type_map *vfilter.Typ
 		Doc:      "Launch an artifact collection against a client.",
 		ArgType:  type_map.AddType(scope, &ScheduleHuntFunctionArg{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.START_HUNT).Build(),
-		Version:  4,
+		Version:  5,
 	}
 }
 
@@ -483,4 +471,87 @@ func (self AddToHuntFunction) Info(scope vfilter.Scope,
 func init() {
 	vql_subsystem.RegisterFunction(&ScheduleHuntFunction{})
 	vql_subsystem.RegisterFunction(&AddToHuntFunction{})
+}
+
+// huntCondition is the condition hunt() and hunt_estimate() build from
+// their targeting arguments: a client must match all of them.
+func huntCondition(include_labels, exclude_labels []string,
+	os, hostname_regex string, metadata *ordereddict.Dict) (
+	*api_proto.HuntCondition, error) {
+	condition := &api_proto.HuntCondition{
+		HostnameRegex: hostname_regex,
+	}
+
+	if len(include_labels) > 0 {
+		condition.Labels = &api_proto.HuntLabelCondition{
+			Label: include_labels,
+		}
+	}
+
+	if len(exclude_labels) > 0 {
+		condition.ExcludedLabels = &api_proto.HuntLabelCondition{
+			Label: exclude_labels,
+		}
+	}
+
+	switch os {
+	case "":
+		// Not specified
+	case "linux":
+		condition.Os = &api_proto.HuntOsCondition{
+			Os: api_proto.HuntOsCondition_LINUX,
+		}
+	case "windows":
+		condition.Os = &api_proto.HuntOsCondition{
+			Os: api_proto.HuntOsCondition_WINDOWS,
+		}
+	case "darwin":
+		condition.Os = &api_proto.HuntOsCondition{
+			Os: api_proto.HuntOsCondition_OSX,
+		}
+	default:
+		return nil, fmt.Errorf("OS condition invalid %v (should be linux, windows, darwin)", os)
+	}
+
+	if metadata != nil {
+		for _, item := range metadata.Items() {
+			regexes, err := metadataRegexes(item.Value)
+			if err != nil {
+				return nil, fmt.Errorf("metadata %v: %w", item.Key, err)
+			}
+			for _, regex := range regexes {
+				condition.Metadata = append(condition.Metadata,
+					&api_proto.HuntMetadataCondition{
+						Key:   item.Key,
+						Regex: regex,
+					})
+			}
+		}
+	}
+	return condition, nil
+}
+
+// metadataRegexes is the regexes a metadata key must match: one, or
+// every one in a list. A list item that is no regex is an error: without
+// it the hunt would reach more clients than asked.
+func metadataRegexes(value vfilter.Any) ([]string, error) {
+	list := reflect.Indirect(reflect.ValueOf(value))
+	_, is_bytes := value.([]byte)
+	if list.Kind() != reflect.Slice || is_bytes {
+		return []string{utils.ToString(value)}, nil
+	}
+	if list.Len() == 0 {
+		return nil, errors.New("the list of regexes is empty")
+	}
+	result := []string{}
+	for i := 0; i < list.Len(); i++ {
+		item := list.Index(i).Interface()
+		switch item.(type) {
+		case string, bool, int, int64, uint64, float64:
+			result = append(result, utils.ToString(item))
+		default:
+			return nil, fmt.Errorf("%v is not a regex", item)
+		}
+	}
+	return result, nil
 }
