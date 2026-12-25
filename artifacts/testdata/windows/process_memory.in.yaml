@@ -1,0 +1,12 @@
+Queries:
+
+  # The process accessor keeps a process open between reads. Make sure
+  # that read_file() always reads from the address we asked for: All
+  # these modules in our own process start with a PE header.
+  - |
+    SELECT lowcase(string=ModuleName) AS Module,
+           read_file(accessor="process", filename=str(str=getpid()),
+                     offset=ModuleBaseAddress, length=2) AS Header
+    FROM modules(pid=getpid())
+    WHERE Module =~ "^(ntdll|kernel32|kernelbase)[.]dll$"
+    ORDER BY Module

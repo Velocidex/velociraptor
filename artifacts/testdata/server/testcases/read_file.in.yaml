@@ -1,0 +1,25 @@
+# read_file() should read from the same offset with every accessor. All
+# of these open the same NTFS image, which has "NTFS" at offset 3.
+Queries:
+  - LET Image <= srcDir + "/artifacts/testdata/files/test.ntfs.dd"
+
+  - LET Volume(Path) = pathspec(
+         Path=Path, DelegateAccessor="file", DelegatePath=Image)
+
+  - |
+    SELECT read_file(filename=Image, offset=3, length=4) AS File,
+      read_file(accessor="raw_file",
+                filename=Image, offset=3, length=4) AS RawFile,
+      read_file(accessor="offset",
+                filename=Volume(Path="/1"), offset=2, length=4) AS Offset,
+      read_file(accessor="sparse",
+                filename=Volume(Path='[{"Offset":0,"Length":512}]'),
+                offset=3, length=4) AS Sparse,
+      read_file(accessor="raw_ntfs",
+                filename=Volume(Path=""), offset=3, length=4) AS RawNTFS,
+      read_file(accessor="ewf",
+                filename=Image + ".E01", offset=3, length=4) AS EWF,
+      read_file(accessor="data",
+                filename=read_file(filename=Image, length=512),
+                offset=3, length=4) AS Data
+    FROM scope()
