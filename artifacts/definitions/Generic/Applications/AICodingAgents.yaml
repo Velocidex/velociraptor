@@ -979,8 +979,8 @@ export: |
   -- Do not return credentials that are written into a skill. The end of
   -- the text can cut one short.
   LET Redact(Text) = regex_replace(
-    source=Text, replace="$1<redacted>",
-    re='''(\b(?:sk-|gh[opsu]_|github_pat_|glpat-|xox[abeprs]-|AKIA|AIza|eyJ)|Bearer\s+|/bot\d+:|/webhooks/\d+/)(?:[\w./+=-]{12,}|[\w./+=-]+$)''')
+    source=Text, replace="$1$2<redacted>",
+    re='''(\b(?:sk-|gh[oprsu]_|github_pat_|glpat-|xox[abeprs]-|(?:AK|AS)IA|AIza|eyJ|[sr]k_(?:live|test)_|SG\.)|Bearer\s+|/bot\d+:|/webhooks/\d+/)(?:[\w./+=-]{12,}|[\w./+=-]+$)|(\b(?:gsk_|hf_|npm_|pypi-))(?:[A-Za-z0-9./+=-]{20,}|[A-Za-z0-9./+=-]+$)''')
 
   -- The start can cut off the prefix that Redact() needs, so drop the
   -- first word of the context.
