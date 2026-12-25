@@ -329,7 +329,7 @@ func (self *ReadFileFunction) Call(ctx context.Context,
 	defer fd.Close()
 
 	if arg.Offset > 0 {
-		_, _ = fd.Seek(arg.Offset, io.SeekCurrent)
+		_, _ = fd.Seek(arg.Offset, io.SeekStart)
 	}
 
 	n, err := io.ReadAtLeast(fd, buf, len(buf))
