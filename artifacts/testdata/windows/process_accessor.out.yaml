@@ -1,0 +1,24 @@
+# The code of a module is in another memory region than its PE header.
+# Make sure that parse_binary() can read the start of the code.
+Query: LET Profile = '''[["Code", 0, [["Start", 0, "uint64"]]]]'''
+Output: []
+
+Query: LET CodeAddress(Base) = Base + 4096
+Output: []
+
+Query: SELECT lowcase(string=ModuleName) AS Module, parse_binary(accessor="process", filename=str(str=getpid()), offset=CodeAddress(Base=ModuleBaseAddress), profile=Profile, struct="Code").Start = parse_binary(accessor="data", filename=read_file( accessor="process", filename=str(str=getpid()), offset=CodeAddress(Base=ModuleBaseAddress), length=8), profile=Profile, struct="Code").Start AS SameData FROM modules(pid=getpid()) WHERE Module =~ "^(ntdll|kernel32|kernelbase)[.]dll$" ORDER BY Module
+Output: [
+ {
+  "Module": "kernel32.dll",
+  "SameData": true
+ },
+ {
+  "Module": "kernelbase.dll",
+  "SameData": true
+ },
+ {
+  "Module": "ntdll.dll",
+  "SameData": true
+ }
+]
+
