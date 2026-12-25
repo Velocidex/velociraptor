@@ -88,7 +88,7 @@ func consumeComponent(path string) (next_path string, component string) {
 				default:
 					// Should never happen, "
 					// followed by anything
-					result = append(result, next_char)
+					result = append(result, path[i])
 					continue
 				}
 

@@ -23,6 +23,7 @@ var splitTestCases = []splitTest{
 	{"\\foo\\\"bar", []string{"foo", "bar"}},
 	{"/foo/////\"bar", []string{"foo", "bar"}},
 	{"/foo/////b\"ar", []string{"foo", "b\"ar"}}, // Should have been quoted
+	{"/foo/\"bar\"baz", []string{"foo", "bar\"baz"}},
 
 	{"//\"file\"/\"C:\"", []string{"file", "C:"}},
 	{"//\"fi\"\"le\"/\"C:\"", []string{"fi\"le", "C:"}},
