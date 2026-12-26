@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -14,11 +15,19 @@ import (
 
 type LRUCache struct {
 	lru *ttlcache.Cache
+
+	// How many times an item was set.
+	count atomic.Int64
 }
 
 // Setter protocol allows VQL set() to be used
 func (self *LRUCache) Set(key string, value interface{}) {
-	_ = self.lru.Set(key, value)
+	// The cache evicts the item with the earliest expiry time. The
+	// Windows clock is coarse, so items that are set quickly one
+	// after the other can have the same expiry time. Add a
+	// nanosecond each time to keep them in order.
+	ttl := time.Hour + time.Duration(self.count.Add(1))
+	_ = self.lru.SetWithTTL(key, value, ttl)
 }
 
 func (self *LRUCache) Len() int {
