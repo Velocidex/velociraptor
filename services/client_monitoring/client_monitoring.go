@@ -337,7 +337,7 @@ func (self *ClientEventTable) setClientMonitoringState(
 			config_obj, principal, "SetClientMonitoringState",
 			ordereddict.NewDict().
 				Set("user", principal).
-				Set("state", self.state))
+				Set("state", state))
 		if err != nil {
 			return nil, err
 		}

@@ -136,16 +136,6 @@ func (self *ShellManager) newShellSession(
 		return nil, err
 	}
 
-	stdout_pipe, err := command.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-
-	stderr_pipe, err := command.StderrPipe()
-	if err != nil {
-		return nil, err
-	}
-
 	input_chan := make(chan string, 10)
 
 	res = &ShellSession{
@@ -157,8 +147,6 @@ func (self *ShellManager) newShellSession(
 		output:  output_chan,
 		command: command,
 		stdin:   stdin_pipe,
-		stdout:  stdout_pipe,
-		stderr:  stderr_pipe,
 
 		Started: utils.GetTime().Now(),
 	}
@@ -168,8 +156,10 @@ func (self *ShellManager) newShellSession(
 		return nil, err
 	}
 
-	wg.Add(1)
-	go pumpFromPipeToOutput(sub_ctx, wg, stdout_pipe, func(data []byte) {
+	// Let os/exec copy both streams. Wait then drains the output before
+	// closing the pipes, and WaitDelay bounds the wait for inherited
+	// descriptors when a background process outlives the shell.
+	command.Stdout = shellOutputWriter(func(data []byte) {
 		res.updateStat(func(in *ShellSession) {
 			in.TotalBytesStdout += len(data)
 		})
@@ -183,8 +173,7 @@ func (self *ShellManager) newShellSession(
 		}
 	})
 
-	wg.Add(1)
-	go pumpFromPipeToOutput(sub_ctx, wg, stderr_pipe, func(data []byte) {
+	command.Stderr = shellOutputWriter(func(data []byte) {
 		res.updateStat(func(in *ShellSession) {
 			in.TotalBytesStderr += len(data)
 		})
@@ -233,6 +222,7 @@ func (self *ShellManager) newShellSession(
 	go func() {
 		defer wg.Done()
 
+		defer cancel() // Release the stdin pump if the command exited on its own.
 		err := command.Wait()
 		if err != nil {
 			scope.Log("shell_session: command exited with %v", err)
@@ -242,13 +232,18 @@ func (self *ShellManager) newShellSession(
 	// When all the pumping functions are finished, then close the
 	// output channel to finish the query.
 	go func() {
-		defer cancel()
-
 		wg.Wait()
 		close(res.output)
 	}()
 
 	return res, nil
+}
+
+type shellOutputWriter func([]byte)
+
+func (write shellOutputWriter) Write(data []byte) (int, error) {
+	write(data)
+	return len(data), nil
 }
 
 func (self *ShellManager) WriteProfile(ctx context.Context,
@@ -274,8 +269,6 @@ type ShellSession struct {
 	// Shell output will be pushed to this channel. SELECTing from
 	// ShellSession will read from this channel.
 	stdin   io.WriteCloser
-	stdout  io.ReadCloser
-	stderr  io.ReadCloser
 	command *exec.Cmd
 	closed  bool
 
