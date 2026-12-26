@@ -42,5 +42,8 @@ module.exports = {
         "jsx-a11y/click-events-have-key-events": 0,
         "jsx-a11y/no-noninteractive-element-interactions": 0,
         "jsx-a11y/no-static-element-interactions": 0,
+        // Scrollable regions need tabindex=0 so keyboard users can
+        // scroll them.
+        "jsx-a11y/no-noninteractive-tabindex": ["error", { "roles": ["region"] }],
     },
 };

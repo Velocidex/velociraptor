@@ -1,4 +1,8 @@
 
+.table-scroll {
+    overflow-x: auto;
+}
+
 .transform-button {
     margin-left: 5px;
 }
