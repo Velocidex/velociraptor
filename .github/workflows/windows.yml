@@ -40,8 +40,8 @@ jobs:
       # Windows writes a new event to the log file after about 30
       # seconds, so do this first.
       run: |
-        wevtutil.exe cl System
-        sc.exe create TestingDetection1 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 1"
+        wevtutil.exe cl System || exit /b 1
+        sc.exe create TestingDetection1 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 1" || exit /b 1
 
     - name: Check out code into the Go module directory
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -82,18 +82,18 @@ jobs:
     - name: Configure test environment
       shell: cmd
       run: |
-        subst X: %CD%
-        mklink c:\Users\link c:\Windows
-        mkdir "C:\Program Files\Velociraptor"
-        mkdir c:\tmp
-        mkdir c:\adstest\test
-        echo "This is a test of a folder ADS! Its resident too!" > c:\adstest\test:test.txt
-        echo Hello > C:\hello.txt
-        echo HelloADS > C:\hello.txt:myads
-        fsutil file setshortname C:\hello.txt hi.txt
-        echo "VSStest" > c:\Users\test.txt
-        echo "VSStest2" > c:\Users\test2.txt
-        regedit /S artifacts/testdata/windows/init.reg
+        subst X: %CD% || exit /b 1
+        mklink c:\Users\link c:\Windows || exit /b 1
+        if not exist "C:\Program Files\Velociraptor" (mkdir "C:\Program Files\Velociraptor" || exit /b 1)
+        if not exist c:\tmp (mkdir c:\tmp || exit /b 1)
+        if not exist c:\adstest\test (mkdir c:\adstest\test || exit /b 1)
+        (echo "This is a test of a folder ADS! Its resident too!" > c:\adstest\test:test.txt) || exit /b 1
+        (echo Hello > C:\hello.txt) || exit /b 1
+        (echo HelloADS > C:\hello.txt:myads) || exit /b 1
+        fsutil file setshortname C:\hello.txt hi.txt || exit /b 1
+        (echo "VSStest" > c:\Users\test.txt) || exit /b 1
+        (echo "VSStest2" > c:\Users\test2.txt) || exit /b 1
+        regedit /S artifacts/testdata/windows/init.reg || exit /b 1
 
     - name: Build assets
       shell: bash
@@ -124,13 +124,13 @@ jobs:
       run: |
         python scripts\wait_for_event_log.py TestingDetection1 || exit /b 1
         vssadmin create shadow /for=c: || exit /b 1
-        echo "VSStest2 with more data" > c:\Users\test2.txt
+        (echo "VSStest2 with more data" > c:\Users\test2.txt) || exit /b 1
         echo Clearing the event logs
-        wevtutil.exe cl System
-        wevtutil.exe cl security
+        wevtutil.exe cl System || exit /b 1
+        wevtutil.exe cl security || exit /b 1
 
         echo Create second service.
-        sc.exe create TestingDetection2 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 2"
+        sc.exe create TestingDetection2 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 2" || exit /b 1
 
     - name: Test Golden Generic
       id: generic
