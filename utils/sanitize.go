@@ -128,7 +128,8 @@ func SanitizeStringForZip(component string) string {
 
 		// This is just some binary data that is not UTF8 - escape it
 		// so it can be preserved
-		if char == utf8.RuneError {
+		_, size := utf8.DecodeRuneInString(component[pos:])
+		if char == utf8.RuneError && size == 1 {
 			if pos < len(component) {
 				c := component[pos]
 				escape(rune(c))
