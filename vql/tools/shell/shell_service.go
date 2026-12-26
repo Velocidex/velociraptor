@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"sync"
 	"time"
@@ -136,6 +137,30 @@ func (self *ShellManager) newShellSession(
 		return nil, err
 	}
 
+	// Own the read ends so command.Wait can reap the shell without
+	// closing pipes that still have output buffered in them.
+	stdout_pipe, stdout_writer, err := os.Pipe()
+	if err != nil {
+		stdin_pipe.Close()
+		return nil, err
+	}
+	defer stdout_writer.Close()
+	command.Stdout = stdout_writer
+
+	stderr_pipe, stderr_writer, err := os.Pipe()
+	if err != nil {
+		stdin_pipe.Close()
+		stdout_pipe.Close()
+		return nil, err
+	}
+	defer stderr_writer.Close()
+	command.Stderr = stderr_writer
+
+	closeOutput := func() {
+		stdout_pipe.Close()
+		stderr_pipe.Close()
+	}
+
 	input_chan := make(chan string, 10)
 
 	res = &ShellSession{
@@ -147,19 +172,28 @@ func (self *ShellManager) newShellSession(
 		output:  output_chan,
 		command: command,
 		stdin:   stdin_pipe,
+		stdout:  stdout_pipe,
+		stderr:  stderr_pipe,
 
 		Started: utils.GetTime().Now(),
 	}
 
 	err = vql_subsystem.GetRootScope(scope).AddDestructor(res.Close)
 	if err != nil {
+		stdin_pipe.Close()
+		closeOutput()
 		return nil, err
 	}
 
-	// Let os/exec copy both streams. Wait then drains the output before
-	// closing the pipes, and WaitDelay bounds the wait for inherited
-	// descriptors when a background process outlives the shell.
-	command.Stdout = shellOutputWriter(func(data []byte) {
+	err = command.Start()
+	if err != nil {
+		closeOutput()
+		return nil, err
+	}
+
+	readers := &sync.WaitGroup{}
+	readers.Add(2)
+	go pumpFromPipeToOutput(sub_ctx, readers, stdout_pipe, func(data []byte) {
 		res.updateStat(func(in *ShellSession) {
 			in.TotalBytesStdout += len(data)
 		})
@@ -173,7 +207,7 @@ func (self *ShellManager) newShellSession(
 		}
 	})
 
-	command.Stderr = shellOutputWriter(func(data []byte) {
+	go pumpFromPipeToOutput(sub_ctx, readers, stderr_pipe, func(data []byte) {
 		res.updateStat(func(in *ShellSession) {
 			in.TotalBytesStderr += len(data)
 		})
@@ -211,39 +245,28 @@ func (self *ShellManager) newShellSession(
 		}
 	})
 
-	err = command.Start()
-	if err != nil {
-		return nil, err
-	}
-
-	// Wait for the command to exit then quit all the contexts and
-	// pumping routines.
-	wg.Add(1)
 	go func() {
-		defer wg.Done()
-
-		defer cancel() // Release the stdin pump if the command exited on its own.
+		// A child may inherit the pipes and keep them open after the
+		// shell exits. Use the command's normal drain limit in that case.
+		stop := context.AfterFunc(sub_ctx, closeOutput)
 		err := command.Wait()
 		if err != nil {
 			scope.Log("shell_session: command exited with %v", err)
 		}
-	}()
 
-	// When all the pumping functions are finished, then close the
-	// output channel to finish the query.
-	go func() {
+		timer := time.AfterFunc(command.WaitDelay, closeOutput)
+		readers.Wait()
+		if !timer.Stop() && sub_ctx.Err() == nil {
+			scope.Log("shell_session: timed out draining command output")
+		}
+		stop()
+		closeOutput()
+		cancel()
 		wg.Wait()
 		close(res.output)
 	}()
 
 	return res, nil
-}
-
-type shellOutputWriter func([]byte)
-
-func (write shellOutputWriter) Write(data []byte) (int, error) {
-	write(data)
-	return len(data), nil
 }
 
 func (self *ShellManager) WriteProfile(ctx context.Context,
@@ -269,6 +292,8 @@ type ShellSession struct {
 	// Shell output will be pushed to this channel. SELECTing from
 	// ShellSession will read from this channel.
 	stdin   io.WriteCloser
+	stdout  io.ReadCloser
+	stderr  io.ReadCloser
 	command *exec.Cmd
 	closed  bool
 
