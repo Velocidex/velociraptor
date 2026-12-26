@@ -302,6 +302,23 @@ func (self *readAdapter) Ranges() []uploads.Range {
 	return result
 }
 
+// See uploads.FragmentedReader
+func (self *readAdapter) JoinedRanges() []uploads.Range {
+	result := []uploads.Range{}
+	for _, rng := range self.Ranges() {
+		if len(result) > 0 {
+			last := &result[len(result)-1]
+			if last.IsSparse == rng.IsSparse &&
+				last.Offset+last.Length == rng.Offset {
+				last.Length += rng.Length
+				continue
+			}
+		}
+		result = append(result, rng)
+	}
+	return result
+}
+
 func (self *readAdapter) Read(buf []byte) (res int, err error) {
 	self.Lock()
 	defer self.Unlock()

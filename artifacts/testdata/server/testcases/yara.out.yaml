@@ -277,6 +277,47 @@ Output: [
  }
 ]
 
+# NTFS stores this compressed file in 180 fragments. We scan them
+# together, so a rule can match the entire file.
+Query: LET NtfsImage <= srcDir+"/artifacts/testdata/files/test.ntfs.dd"
+Output: []
+
+Query: LET OnesFile(Image) = pathspec(
+   DelegateAccessor="file", DelegatePath=Image, Path="ones.bin")
+
+Output: []
+
+Query: SELECT Rule, count() AS Scans
+FROM yara(rules=fragmentSig, number=1000, blocksize=10000000,
+accessor="raw_ntfs", files=OnesFile(Image=NtfsImage))
+GROUP BY Rule
+
+Output: [
+ {
+  "Rule": "EntireFile",
+  "Scans": 1
+ }
+]
+
+# When one of the fragments is damaged, we still scan all the others.
+Query: LET DamagedImage <= tempfile(
+   data=read_file(filename=NtfsImage, length=1300480) + "XX" +
+        read_file(filename=NtfsImage, offset=1300482, length=10000000))
+
+Output: []
+
+Query: SELECT Rule, count() AS Scans
+FROM yara(rules=fragmentSig, number=1000, blocksize=10000000,
+accessor="raw_ntfs", files=OnesFile(Image=DamagedImage))
+GROUP BY Rule
+
+Output: [
+ {
+  "Rule": "Fragment",
+  "Scans": 179
+ }
+]
+
 # Imphash should also work
 Query: SELECT "imphash", basename(path=FileName)
 FROM yara(rules=imphashSig, accessor="file",
@@ -751,6 +792,31 @@ Output: [
  {
   "String.Offset": 12,
   "Hit": "gfXXXXXXXXprogram\n"
+ }
+]
+
+# Fragments of a file are scanned together, as above.
+Query: SELECT Rule, count() AS Scans
+FROM yarax(rules=fragmentSig, number=1000, dll_path=Lmd,
+accessor="raw_ntfs", files=OnesFile(Image=NtfsImage))
+GROUP BY Rule
+
+Output: [
+ {
+  "Rule": "EntireFile",
+  "Scans": 1
+ }
+]
+
+Query: SELECT Rule, count() AS Scans
+FROM yarax(rules=fragmentSig, number=1000, dll_path=Lmd,
+accessor="raw_ntfs", files=OnesFile(Image=DamagedImage))
+GROUP BY Rule
+
+Output: [
+ {
+  "Rule": "Fragment",
+  "Scans": 179
  }
 ]
 

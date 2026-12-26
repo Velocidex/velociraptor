@@ -403,29 +403,11 @@ func (self *yaraXscanReporter) scanFileByAccessor(
 		return
 	}
 
-	for _, rng := range range_reader.Ranges() {
-		if !rng.IsSparse {
-			scan_start := uint64(rng.Offset)
-			if scan_start < start {
-				scan_start = start
-			}
-
-			scan_end := uint64(rng.Offset + rng.Length)
-			if end > 0 && scan_end > end {
-				scan_end = end
-			}
-
-			if scan_start > scan_end {
-				continue
-			}
-
-			self.scanRange(scan_start, scan_end, scanner,
-				f, block_scanning_mode)
-			if self.isDone() {
-				return
-			}
-		}
-	}
+	scanRanges(range_reader, start, end,
+		func(start, end uint64) (uint64, bool) {
+			self.scanRange(start, end, scanner, f, block_scanning_mode)
+			return self.base_offset, self.isDone()
+		})
 }
 
 func (self *yaraXscanReporter) scanRange(
