@@ -22,9 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The race detector makes the golden suite about 6 times slower,
-        # so on Windows it only runs after a merge.
-        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["unit", "golden"]' || '["unit", "golden", "golden-race"]') }}
+        suite: [unit, golden]
     env:
       # D: is much faster than C: on the hosted runners.
       GOCACHE: D:\go\cache
@@ -73,6 +71,7 @@ jobs:
         restore-keys: win-${{ matrix.suite }}-build-
 
     - name: Check Plugin Versions
+      id: versions
       if: matrix.suite == 'unit'
       shell: bash
       # Check the last 3 commits for API changes.
@@ -101,20 +100,20 @@ jobs:
       run: go run make.go -v BasicAssets
 
     - name: Unit tests
+      id: unit
       if: matrix.suite == 'unit'
       shell: bash
       env:
         # Disable CGO for building tests - it takes too long and it is
         # not needed (mainly disables Yara building again).
         CGO_ENABLED: "0"
-      # The Linux job runs vet. Without the symbol table each of the 110
-      # test binaries links faster.
-      run: go test -short -v -vet=off -ldflags=-s -tags "velomain server_vql" ./...
+      # Reuse compiled packages, but execute the tests on every run.
+      run: go test -count=1 -short -v -ldflags=-s -tags "velomain server_vql" ./...
 
-    - name: Build golden runner
+    - name: Build golden runner with the race detector
       if: matrix.suite != 'unit'
       shell: bash
-      run: go run make.go -v ${{ matrix.suite == 'golden' && 'WindowsDev' || 'WindowsTest' }}
+      run: go run make.go -v WindowsTest
 
     - name: Prepare second stage
       if: matrix.suite != 'unit'
@@ -145,6 +144,7 @@ jobs:
         output\velociraptor.exe -v golden X:\artifacts\testdata\server\testcases\ --env srcDir=X:\ --config X:\artifacts\testdata\windows\github_actions.config.yaml
 
     - name: Test Golden Windows
+      id: windows
       # Also run when the generic tests failed, to see all failures at once.
       if: matrix.suite != 'unit' && !cancelled() && steps.generic.outcome != 'skipped'
       shell: cmd
@@ -152,16 +152,56 @@ jobs:
         python scripts\wait_for_event_log.py TestingDetection2 || exit /b 1
         output\velociraptor.exe -v golden X:\artifacts\testdata\windows\ --env srcDir=X:\ --config X:\artifacts\testdata\windows\github_actions.config.yaml
 
-    - name: Collect golden output
-      if: matrix.suite != 'unit' && !cancelled()
+    # A skipped step alone does not fail a job. Check the steps required
+    # for this suite before reporting success to branch protection.
+    - name: Verify Windows test results
+      if: "!cancelled()"
       shell: bash
       run: |
-        mkdir -p artifact_output/windows/ artifact_output/server/
-        cp artifacts/testdata/windows/*.out* artifact_output/windows/
-        cp artifacts/testdata/server/testcases/*.out* artifact_output/server/
+        case "${{ matrix.suite }}" in
+          unit)
+            echo "Plugin versions: ${{ steps.versions.outcome }}, unit tests: ${{ steps.unit.outcome }}"
+            test "${{ steps.versions.outcome }}" = success &&
+              test "${{ steps.unit.outcome }}" = success
+            ;;
+          golden)
+            echo "Generic: ${{ steps.generic.outcome }}, Windows: ${{ steps.windows.outcome }}"
+            test "${{ steps.generic.outcome }}" = success &&
+              test "${{ steps.windows.outcome }}" = success
+            ;;
+          *) exit 1 ;;
+        esac
+
+    - name: Collect changed outputs from failed golden suites
+      id: collect
+      if: >-
+        matrix.suite == 'golden' && !cancelled() &&
+        (steps.generic.outcome == 'failure' || steps.windows.outcome == 'failure')
+      shell: bash
+      run: |
+        mkdir artifact_output
+        echo "Generic: ${{ steps.generic.outcome }}" > artifact_output/manifest.txt
+        echo "Windows: ${{ steps.windows.outcome }}" >> artifact_output/manifest.txt
+
+        # The checkout already contains expected outputs, even for tests
+        # that never ran. Keep only changed or new files from failed suites.
+        outputs=()
+        if [ "${{ steps.generic.outcome }}" = failure ]; then
+          outputs+=('artifacts/testdata/server/testcases/*.out.yaml')
+        fi
+        if [ "${{ steps.windows.outcome }}" = failure ]; then
+          outputs+=('artifacts/testdata/windows/*.out.yaml')
+        fi
+        git diff --name-only -z --diff-filter=AM HEAD -- "${outputs[@]}" > "$RUNNER_TEMP/golden-files"
+        git ls-files --others -z -- "${outputs[@]}" >> "$RUNNER_TEMP/golden-files"
+        while IFS= read -r -d '' file; do
+          dest="artifact_output/${file#artifacts/testdata/}"
+          mkdir -p "$(dirname "$dest")"
+          cp "$file" "$dest"
+        done < "$RUNNER_TEMP/golden-files"
 
     - name: Store golden output
-      if: matrix.suite != 'unit' && !cancelled()
+      if: "!cancelled() && steps.collect.outcome == 'success'"
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: artifact-${{ matrix.suite }}
@@ -183,8 +223,19 @@ jobs:
         path: D:\go\cache
         key: win-${{ matrix.suite }}-build-${{ github.sha }}
 
+  # Keep the existing required check name. Run even when a dependency
+  # fails or is skipped so a missing result cannot satisfy the check.
+  windows-required:
+    name: Windows Test
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+    - name: Require both Windows suites
+      run: test "${{ needs.windows.result }}" = success
+
   linux-race:
-    name: Linux race detector
+    name: Linux race detector (advisory)
     runs-on: ubuntu-latest
     # Remove this line when the known races are fixed.
     continue-on-error: true
@@ -218,15 +269,25 @@ jobs:
       run: go run make.go -v BasicAssets
 
     - name: Unit tests
-      # TestArtifactsSyntax checks every artifact on one thread. It takes
-      # 2 minutes with the race detector and also runs on Windows.
-      run: go test -race -count=1 -short -v -skip '/TestArtifactsSyntax$' -tags "velomain server_vql" ./...
+      id: unit
+      run: go test -race -count=1 -short -v -tags "velomain server_vql" ./...
 
     - name: Test Golden Generic
+      id: generic
       if: "!cancelled()"
       run: |
         go build -race -o output/velociraptor -ldflags="-w -s" -tags "velomain server_vql extras disable_grpc_modules goexperiment.nojsonv2 release yara" ./bin/
         output/velociraptor -v golden artifacts/testdata/server/testcases/ --env srcDir=$PWD --config artifacts/testdata/windows/test.config.yaml
+
+    - name: Report Linux race results
+      if: "!cancelled()"
+      run: |
+        results="Linux race detector (advisory) — unit: ${{ steps.unit.outcome }}, golden: ${{ steps.generic.outcome }}"
+        echo "$results" >> "$GITHUB_STEP_SUMMARY"
+        if [ "${{ steps.unit.outcome }}" != success ] || [ "${{ steps.generic.outcome }}" != success ]; then
+          echo "::warning::$results"
+          exit 1
+        fi
 
     - name: Save Go modules
       if: github.ref == 'refs/heads/master' && !cancelled() && steps.modules.outputs.cache-hit != 'true'
