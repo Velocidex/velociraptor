@@ -179,6 +179,14 @@ func unhex(c byte) byte {
 }
 
 func UnsanitizeComponent(component string) string {
+	body := component
+	for strings.HasSuffix(body, "%2E") {
+		body = body[:len(body)-3]
+	}
+	if len(body) < len(component) && strings.HasSuffix(body, "_") {
+		component = body[:len(body)-1] + component[len(body):]
+	}
+
 	result := make([]byte, len(component))
 	var j, i int
 	for {
