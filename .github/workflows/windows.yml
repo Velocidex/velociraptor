@@ -1,13 +1,50 @@
 name: Windows Test
 on:
   pull_request:
+  # Runs on master fill the Go caches. Pull requests only read them, so
+  # nobody waits for a cache to be saved.
+  push:
+    branches: [master]
   workflow_dispatch:
 
+# A new push to a pull request replaces the run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  build:
-    name: Windows Test
+  windows:
+    name: Windows ${{ matrix.suite }}
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        # The race detector makes the golden suite about 6 times slower,
+        # so on Windows it only runs after a merge.
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["unit", "golden"]' || '["unit", "golden", "golden-race"]') }}
+    env:
+      # D: is much faster than C: on the hosted runners.
+      GOCACHE: D:\go\cache
+      GOMODCACHE: D:\go\mod
+      GOTMPDIR: D:\go\tmp
+
     steps:
+    - name: Create the Go directories
+      shell: cmd
+      run: mkdir D:\go\cache D:\go\mod D:\go\tmp
+
+    - name: Create the first service
+      if: matrix.suite != 'unit'
+      shell: cmd
+      # Windows writes a new event to the log file after about 30
+      # seconds, so do this first.
+      run: |
+        wevtutil.exe cl System
+        sc.exe create TestingDetection1 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 1"
+
     - name: Check out code into the Go module directory
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       with:
@@ -17,15 +54,27 @@ jobs:
       uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
       with:
         go-version: "^1.27.2"
-
-        # Caching seems to really slow down the build due to the time
-        # taken to save the cache.
+        # Cached below, because setup-go also saves in pull requests.
         cache: false
-      id: go
+
+    - name: Restore Go modules
+      id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\mod
+        key: win-${{ matrix.suite }}-mod-${{ hashFiles('go.sum') }}
+        restore-keys: win-${{ matrix.suite }}-mod-
+
+    - name: Restore Go build cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\cache
+        key: win-${{ matrix.suite }}-build-${{ github.sha }}
+        restore-keys: win-${{ matrix.suite }}-build-
 
     - name: Check Plugin Versions
+      if: matrix.suite == 'unit'
       shell: bash
-      if: always()
       # Check the last 3 commits for API changes.
       run: |
         pip install pyyaml
@@ -33,10 +82,7 @@ jobs:
 
     - name: Configure test environment
       shell: cmd
-      if: always()
       run: |
-        echo %PATH%
-        echo %GOPATH%
         subst X: %CD%
         mklink c:\Users\link c:\Windows
         mkdir "C:\Program Files\Velociraptor"
@@ -46,31 +92,39 @@ jobs:
         echo Hello > C:\hello.txt
         echo HelloADS > C:\hello.txt:myads
         fsutil file setshortname C:\hello.txt hi.txt
-        wevtutil.exe cl System
-        sc.exe create TestingDetection1 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 1"
         echo "VSStest" > c:\Users\test.txt
         echo "VSStest2" > c:\Users\test2.txt
         regedit /S artifacts/testdata/windows/init.reg
 
-    - name: Build
-      if: success()
+    - name: Build assets
       shell: bash
-      run: |
-        go run make.go -v BasicAssets
-        go run make.go -v WindowsTest
+      run: go run make.go -v BasicAssets
+
+    - name: Unit tests
+      if: matrix.suite == 'unit'
+      shell: bash
+      env:
+        # Disable CGO for building tests - it takes too long and it is
+        # not needed (mainly disables Yara building again).
+        CGO_ENABLED: "0"
+      # The Linux job runs vet. Without the symbol table each of the 110
+      # test binaries links faster.
+      run: go test -short -v -vet=off -ldflags=-s -tags "velomain server_vql" ./...
+
+    - name: Build golden runner
+      if: matrix.suite != 'unit'
+      shell: bash
+      run: go run make.go -v ${{ matrix.suite == 'golden' && 'WindowsDev' || 'WindowsTest' }}
 
     - name: Prepare second stage
-      if: success()
+      if: matrix.suite != 'unit'
       shell: cmd
-      # We have to wait a short time between the service creation
-      # event to be flushed to disk. Hopefully building the test
-      # binary takes long enough.
-
       # Creating a second service - in the end we have
       # TestingDetection2 in current logs, TestingDetection1 in
       # previously cleared logs (but in VSS).
       run: |
-        vssadmin create shadow /for=c:
+        python scripts\wait_for_event_log.py TestingDetection1 || exit /b 1
+        vssadmin create shadow /for=c: || exit /b 1
         echo "VSStest2 with more data" > c:\Users\test2.txt
         echo Clearing the event logs
         wevtutil.exe cl System
@@ -79,54 +133,111 @@ jobs:
         echo Create second service.
         sc.exe create TestingDetection2 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 2"
 
-    - name: Test
-      shell: bash
-      if: success()
-      env:
-        # Disable CGO for building tests - it takes too long and it is
-        # not needed (mainly disables Yara building again).
-        CGO_ENABLED: "0"
-
-      run: |
-        # Only run short tests on CI because the CI machines are slow
-        go test -short -v ./... --tags "velomain server_vql" -p 2
-
     - name: Test Golden Generic
+      id: generic
+      if: matrix.suite != 'unit'
       shell: cmd
-      if: success()
-      # We depend on the second service logs to be flushed to disk -
-      # hopefulling the unit tests take long enough for this to
-      # happen.
-
       # Create a second VSS right before testing - in most cases the
       # second VSS is identical to C: and VSS artifacts should
       # **always** prefer to emit C: based locations over VSS paths.
       run: |
-        vssadmin create shadow /for=c:
-
-        echo Running OS generic tests.
+        vssadmin create shadow /for=c: || exit /b 1
         output\velociraptor.exe -v golden X:\artifacts\testdata\server\testcases\ --env srcDir=X:\ --config X:\artifacts\testdata\windows\github_actions.config.yaml
 
     - name: Test Golden Windows
+      # Also run when the generic tests failed, to see all failures at once.
+      if: matrix.suite != 'unit' && !cancelled() && steps.generic.outcome != 'skipped'
       shell: cmd
-      if: success()
       run: |
-        echo Running windows specific tests.
+        python scripts\wait_for_event_log.py TestingDetection2 || exit /b 1
         output\velociraptor.exe -v golden X:\artifacts\testdata\windows\ --env srcDir=X:\ --config X:\artifacts\testdata\windows\github_actions.config.yaml
 
-    - name: Upload Build Artifacts
-      if: always()
+    - name: Collect golden output
+      if: matrix.suite != 'unit' && !cancelled()
       shell: bash
       run: |
-        mkdir -p artifact_output/windows/
+        mkdir -p artifact_output/windows/ artifact_output/server/
         cp artifacts/testdata/windows/*.out* artifact_output/windows/
-
-        mkdir -p artifact_output/server/
         cp artifacts/testdata/server/testcases/*.out* artifact_output/server/
 
-    - name: StoreBinaries
+    - name: Store golden output
+      if: matrix.suite != 'unit' && !cancelled()
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-      if: always()
       with:
-        name: artifact
+        name: artifact-${{ matrix.suite }}
         path: artifact_output
+
+    # Also save when a test failed, so that one flaky test does not make
+    # the following runs slow.
+    - name: Save Go modules
+      if: github.ref == 'refs/heads/master' && !cancelled() && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\mod
+        key: win-${{ matrix.suite }}-mod-${{ hashFiles('go.sum') }}
+
+    - name: Save Go build cache
+      if: github.ref == 'refs/heads/master' && !cancelled()
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\cache
+        key: win-${{ matrix.suite }}-build-${{ github.sha }}
+
+  linux-race:
+    name: Linux race detector
+    runs-on: ubuntu-latest
+    # Remove this line when the known races are fixed.
+    continue-on-error: true
+
+    steps:
+    - name: Check out code into the Go module directory
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+    - name: Set up Go 1.27
+      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
+      with:
+        go-version: "^1.27.2"
+        cache: false
+
+    - name: Restore Go modules
+      id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: linux-race-mod-${{ hashFiles('go.sum') }}
+        restore-keys: linux-race-mod-
+
+    - name: Restore Go build cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: linux-race-build-${{ github.sha }}
+        restore-keys: linux-race-build-
+
+    - name: Build assets
+      run: go run make.go -v BasicAssets
+
+    - name: Unit tests
+      # TestArtifactsSyntax checks every artifact on one thread. It takes
+      # 2 minutes with the race detector and also runs on Windows.
+      run: go test -race -count=1 -short -v -skip '/TestArtifactsSyntax$' -tags "velomain server_vql" ./...
+
+    - name: Test Golden Generic
+      if: "!cancelled()"
+      run: |
+        go build -race -o output/velociraptor -ldflags="-w -s" -tags "velomain server_vql extras disable_grpc_modules goexperiment.nojsonv2 release yara" ./bin/
+        output/velociraptor -v golden artifacts/testdata/server/testcases/ --env srcDir=$PWD --config artifacts/testdata/windows/test.config.yaml
+
+    - name: Save Go modules
+      if: github.ref == 'refs/heads/master' && !cancelled() && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: linux-race-mod-${{ hashFiles('go.sum') }}
+
+    - name: Save Go build cache
+      if: github.ref == 'refs/heads/master' && !cancelled()
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: linux-race-build-${{ github.sha }}
