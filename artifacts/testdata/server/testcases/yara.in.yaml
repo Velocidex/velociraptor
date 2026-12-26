@@ -23,6 +23,15 @@ Parameters:
        condition: any of them
     }
 
+  fragmentSig: |
+    rule EntireFile {
+       condition: filesize == 2949120
+    }
+
+    rule Fragment {
+       condition: filesize == 16384
+    }
+
   manyRules: |
     rule NoStrings {
        condition: true
@@ -177,6 +186,30 @@ Queries:
     FROM yara(rules=hiveSig, context=10, accessor="file",
     files=srcDir+"/artifacts/testdata/files/yara_test.txt")
 
+  # NTFS stores this compressed file in 180 fragments. We scan them
+  # together, so a rule can match the entire file.
+  - LET NtfsImage <= srcDir+"/artifacts/testdata/files/test.ntfs.dd"
+  - |
+    LET OnesFile(Image) = pathspec(
+       DelegateAccessor="file", DelegatePath=Image, Path="ones.bin")
+
+  - |
+    SELECT Rule, count() AS Scans
+    FROM yara(rules=fragmentSig, number=1000, blocksize=10000000,
+    accessor="raw_ntfs", files=OnesFile(Image=NtfsImage))
+    GROUP BY Rule
+
+  # When one of the fragments is damaged, we still scan all the others.
+  - |
+    LET DamagedImage <= tempfile(
+       data=read_file(filename=NtfsImage, length=1300480) + "XX" +
+            read_file(filename=NtfsImage, offset=1300482, length=10000000))
+
+  - |
+    SELECT Rule, count() AS Scans
+    FROM yara(rules=fragmentSig, number=1000, blocksize=10000000,
+    accessor="raw_ntfs", files=OnesFile(Image=DamagedImage))
+    GROUP BY Rule
 
   # Imphash should also work
   - |
@@ -363,6 +396,18 @@ Queries:
     dll_path=Lmd,
     files=srcDir+"/artifacts/testdata/files/yara_test.txt")
 
+  # Fragments of a file are scanned together, as above.
+  - |
+    SELECT Rule, count() AS Scans
+    FROM yarax(rules=fragmentSig, number=1000, dll_path=Lmd,
+    accessor="raw_ntfs", files=OnesFile(Image=NtfsImage))
+    GROUP BY Rule
+
+  - |
+    SELECT Rule, count() AS Scans
+    FROM yarax(rules=fragmentSig, number=1000, dll_path=Lmd,
+    accessor="raw_ntfs", files=OnesFile(Image=DamagedImage))
+    GROUP BY Rule
 
   # Imphash should also work
   - |

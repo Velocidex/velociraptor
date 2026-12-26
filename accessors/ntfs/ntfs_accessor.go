@@ -294,9 +294,10 @@ func (self *readAdapter) Ranges() []uploads.Range {
 	result := []uploads.Range{}
 	for _, rng := range self.reader.Ranges() {
 		result = append(result, uploads.Range{
-			Offset:   rng.Offset,
-			Length:   rng.Length,
-			IsSparse: rng.IsSparse,
+			Offset:     rng.Offset,
+			Length:     rng.Length,
+			IsSparse:   rng.IsSparse,
+			IsFragment: true,
 		})
 	}
 	return result

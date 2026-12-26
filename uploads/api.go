@@ -99,6 +99,11 @@ type Range struct {
 	Offset   int64
 	Length   int64
 	IsSparse bool
+
+	// Set for the fragments of a file, where the data continues in the
+	// next range. Other ranges are separate, for example the memory
+	// regions of a process.
+	IsFragment bool `json:"IsFragment,omitempty"`
 }
 
 type RangeReader interface {
