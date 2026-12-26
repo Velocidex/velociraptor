@@ -1,3 +1,15 @@
+Parameters:
+  processRules: |
+    rule A {
+       strings: $a = "YaraTestA" ascii wide
+       condition: $a
+    }
+
+    rule B {
+       strings: $a = "YaraTestB" ascii wide
+       condition: $a
+    }
+
 Queries:
   # Make sure we can read the raw device with a yara scan. This has to
   # have at least one hit fairly quickly.
@@ -7,3 +19,35 @@ Queries:
   # Support reading raw devices with file and ntfs accessors
   - |
       SELECT Rule, File.FullPath, String.Name FROM yara(files='C:', accessor='ntfs', rules='rule X { strings: $a=\"FILE\" condition: any of them}') LIMIT 1
+
+  # Scan a running process with proc_yara(). We start ping.exe with our
+  # test strings in its environment and scan it when it prints the first
+  # line. The LIMIT below stops it again.
+  - |
+      LET Process = SELECT Pid FROM foreach(
+        row={
+          SELECT * FROM execve(sep="\n",
+             argv=["ping.exe", "-n", "30", "127.0.0.1"],
+             env=dict(YaraTest="YaraTestA YaraTestB YaraTestA YaraTestB"))
+          WHERE count() = 1
+        }, query={
+          SELECT Pid FROM pslist()
+          WHERE Ppid = getpid() AND Name =~ "ping"
+        })
+
+  # We stop after the number of hits we asked for. Hits are counted
+  # across all the rules, in the order the rules are declared.
+  - |
+      SELECT {
+          SELECT Rule, regex_replace(source=String.Data, re="\\x00", replace="") AS Hit
+          FROM proc_yara(pid=Pid, rules=processRules, number=1)
+        } AS OneHit, {
+          SELECT Rule
+          FROM proc_yara(pid=Pid, rules=processRules, number=2)
+        } AS TwoHits, {
+          SELECT Rule
+          FROM proc_yara(pid=Pid, rules=processRules, number=1000)
+          GROUP BY Rule
+        } AS AllRules
+      FROM Process
+      LIMIT 1
