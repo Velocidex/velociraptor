@@ -4,6 +4,7 @@
 package file
 
 import (
+	"io"
 	"os"
 	"strings"
 	"sync"
@@ -100,6 +101,21 @@ func (self *WMICache) realDiscoverDriveLetters() ([]*accessors.VirtualFileInfo, 
 	return result, nil
 }
 
+// A raw device which is only opened once in each query. All its readers
+// share the page cache.
+type cachedDevice struct {
+	reader io.ReaderAt
+	size   int64
+}
+
+// Each reader has its own offset, otherwise a read starts where the
+// last one stopped.
+func (self *cachedDevice) newReader() accessors.ReadSeekCloser {
+	res := utils.NewReadSeekReaderAdapter(self.reader, nil)
+	res.SetSize(self.size)
+	return res
+}
+
 func getDeviceReader(scope vfilter.Scope,
 	device_name string) (accessors.ReadSeekCloser, error) {
 	var device_cache *ordereddict.Dict
@@ -115,11 +131,11 @@ func getDeviceReader(scope vfilter.Scope,
 		vql_subsystem.CacheSet(scope, FILE_ACCESSOR_TAG, device_cache)
 	}
 
-	reader_any, ok := device_cache.Get(device_name)
+	device_any, ok := device_cache.Get(device_name)
 	if ok {
-		reader, ok := reader_any.(accessors.ReadSeekCloser)
+		device, ok := device_any.(*cachedDevice)
 		if ok {
-			return reader, nil
+			return device.newReader(), nil
 		}
 	}
 
@@ -143,16 +159,16 @@ func getDeviceReader(scope vfilter.Scope,
 		return nil, err
 	}
 
-	res := utils.NewReadSeekReaderAdapter(reader, nil)
+	device := &cachedDevice{reader: reader}
 
 	// Try to figure out the size - not necessary but in case we
 	// can we can limit readers to this size.
 	stat, err1 := os.Lstat(device_name)
 	if err1 == nil {
-		res.SetSize(stat.Size())
+		device.size = stat.Size()
 	}
 
-	device_cache.Set(device_name, res)
+	device_cache.Set(device_name, device)
 
-	return res, nil
+	return device.newReader(), nil
 }

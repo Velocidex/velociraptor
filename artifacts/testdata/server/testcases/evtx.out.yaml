@@ -110,3 +110,13 @@ Output: [
 Query: SELECT * FROM Artifact.Windows.EventLogs.DHCP(source='AssignedDHCP', eventDirGlob=srcDir + '/artifacts/testdata/files/')
 Output: []
 
+# Finding the chunks reads to the end of the file, then the parser
+# seeks back to read each one.
+Query: SELECT System.EventID.Value AS EventID, System.EventRecordID AS RecordID FROM parse_evtx(accessor="raw_file", filename=srcDir + '/artifacts/testdata/files/DE_104_system_log_cleared.evtx')
+Output: [
+ {
+  "EventID": 104,
+  "RecordID": 27736
+ }
+]
+

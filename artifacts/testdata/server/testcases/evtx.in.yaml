@@ -21,3 +21,9 @@ Queries:
   # found". There are no DHCP client logs in testdata, so no rows.
   - SELECT * FROM Artifact.Windows.EventLogs.DHCP(source='AssignedDHCP',
         eventDirGlob=srcDir + '/artifacts/testdata/files/')
+
+  # Finding the chunks reads to the end of the file, then the parser
+  # seeks back to read each one.
+  - SELECT System.EventID.Value AS EventID, System.EventRecordID AS RecordID
+    FROM parse_evtx(accessor="raw_file",
+        filename=srcDir + '/artifacts/testdata/files/DE_104_system_log_cleared.evtx')

@@ -67,7 +67,7 @@ func (self *ReadSeekReaderAdapter) Read(buf []byte) (int, error) {
 	// This read would exceed the size, so we read up to the size and
 	// flag the eof.
 	if self.size > 0 && self.offset+int64(len(buf)) > self.size {
-		if self.size-self.offset < 0 {
+		if self.size-self.offset <= 0 {
 			return 0, io.EOF
 		}
 		buf = buf[:self.size-self.offset]
@@ -132,6 +132,10 @@ func (self *ReadSeekReaderAdapter) Seek(offset int64, whence int) (int64, error)
 	defer self.mu.Unlock()
 
 	self.offset = offset
+
+	// We may have seeked back from the end, so there can be more data.
+	self.eof = false
+
 	return offset, nil
 }
 
