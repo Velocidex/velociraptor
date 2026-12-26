@@ -112,11 +112,6 @@ body.ncurses-light {
   letter-spacing: 0.6px;
 }
 
-.ncurses-light .btn-tooltip[data-tooltip]::before {
-  border-radius: 0;
-  color: var(--color-foreground-inverse);
-}
-
 .ncurses-light .tooltip.show,
 .ncurses-light .tooltip.bs-tooltip-top {
   font-family: var(--font-family-sans-serif);
