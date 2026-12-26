@@ -12,33 +12,22 @@ import (
 // Three ranges which follow each other, a hole and one more range.
 type testRangeReader struct {
 	uploads.RangeReader
+	is_fragment bool
 }
 
 func (self testRangeReader) Ranges() []uploads.Range {
 	return []uploads.Range{
-		{Offset: 0, Length: 10},
-		{Offset: 10, Length: 10},
-		{Offset: 20, Length: 10},
-		{Offset: 30, Length: 10, IsSparse: true},
-		{Offset: 40, Length: 10},
-	}
-}
-
-type testFragmentedReader struct {
-	testRangeReader
-}
-
-func (self testFragmentedReader) JoinedRanges() []uploads.Range {
-	return []uploads.Range{
-		{Offset: 0, Length: 30},
-		{Offset: 30, Length: 10, IsSparse: true},
-		{Offset: 40, Length: 10},
+		{Offset: 0, Length: 10, IsFragment: self.is_fragment},
+		{Offset: 10, Length: 10, IsFragment: self.is_fragment},
+		{Offset: 20, Length: 10, IsFragment: self.is_fragment},
+		{Offset: 30, Length: 10, IsFragment: self.is_fragment, IsSparse: true},
+		{Offset: 40, Length: 10, IsFragment: self.is_fragment},
 	}
 }
 
 func TestScanRanges(t *testing.T) {
-	memory := testRangeReader{}
-	file := testFragmentedReader{}
+	memory := testRangeReader{is_fragment: false}
+	file := testRangeReader{is_fragment: true}
 
 	for _, test_case := range []struct {
 		name       string

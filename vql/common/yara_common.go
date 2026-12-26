@@ -32,15 +32,15 @@ func scanRanges(
 
 	ranges := reader.Ranges()
 
-	fragmented, ok := reader.(uploads.FragmentedReader)
-	if !ok {
+	// The strings of a rule can be in different fragments of a file, so
+	// scan the fragments together.
+	joined := uploads.JoinFragments(ranges)
+	if len(joined) == len(ranges) {
 		scanEachRange(ranges, start, end, scan)
 		return
 	}
 
-	// The strings of a rule can be in different fragments of a file, so
-	// scan the fragments together.
-	scanEachRange(fragmented.JoinedRanges(), start, end,
+	scanEachRange(joined, start, end,
 		func(start, end uint64) (uint64, bool) {
 			pos, done := scan(start, end)
 			if done || pos >= end {

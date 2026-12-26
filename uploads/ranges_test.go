@@ -5,6 +5,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/json"
+	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/velociraptor/vtesting/goldie"
 )
 
@@ -27,4 +28,30 @@ func TestGetNextRange(t *testing.T) {
 	}
 
 	goldie.Assert(t, "TestGetNextRange", json.MustMarshalIndent(fixture))
+}
+
+func TestJoinFragments(t *testing.T) {
+	// A file with a sparse part, and a part which has no range.
+	assert.Equal(t, []Range{
+		{Offset: 0, Length: 30, IsFragment: true},
+		{Offset: 30, Length: 20, IsFragment: true, IsSparse: true},
+		{Offset: 50, Length: 10, IsFragment: true},
+		{Offset: 70, Length: 10, IsFragment: true},
+	}, JoinFragments([]Range{
+		{Offset: 0, Length: 10, IsFragment: true},
+		{Offset: 10, Length: 20, IsFragment: true},
+		{Offset: 30, Length: 10, IsFragment: true, IsSparse: true},
+		{Offset: 40, Length: 10, IsFragment: true, IsSparse: true},
+		{Offset: 50, Length: 10, IsFragment: true},
+		{Offset: 70, Length: 10, IsFragment: true},
+	}))
+
+	// Memory regions are separate, even without a gap.
+	regions := []Range{
+		{Offset: 0, Length: 10},
+		{Offset: 10, Length: 10},
+		{Offset: 20, Length: 10, IsSparse: true},
+		{Offset: 30, Length: 10, IsSparse: true},
+	}
+	assert.Equal(t, regions, JoinFragments(regions))
 }

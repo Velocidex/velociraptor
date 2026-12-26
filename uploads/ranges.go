@@ -28,3 +28,22 @@ func GetNextRange(offset int64, ranges []*Range) (current_range, next_range *Ran
 
 	return current_range, next_range
 }
+
+// Joins the fragments which follow each other in the file. All other
+// ranges stay the same.
+func JoinFragments(ranges []Range) []Range {
+	result := make([]Range, 0, len(ranges))
+	for _, rng := range ranges {
+		if len(result) > 0 {
+			last := &result[len(result)-1]
+			if last.IsFragment && rng.IsFragment &&
+				last.IsSparse == rng.IsSparse &&
+				last.Offset+last.Length == rng.Offset {
+				last.Length += rng.Length
+				continue
+			}
+		}
+		result = append(result, rng)
+	}
+	return result
+}

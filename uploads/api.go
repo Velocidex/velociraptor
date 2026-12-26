@@ -99,6 +99,11 @@ type Range struct {
 	Offset   int64
 	Length   int64
 	IsSparse bool
+
+	// Set for the fragments of a file, where the data continues in the
+	// next range. Other ranges are separate, for example the memory
+	// regions of a process.
+	IsFragment bool `json:"IsFragment,omitempty"`
 }
 
 type RangeReader interface {
@@ -106,16 +111,4 @@ type RangeReader interface {
 	io.Seeker
 
 	Ranges() []Range
-}
-
-// The reader of a file which can be stored in several fragments. Each
-// fragment has its own range, but the data continues in the next
-// one. The ranges of other readers are separate, for example the
-// memory regions of a process.
-type FragmentedReader interface {
-	RangeReader
-
-	// Like Ranges() but fragments which follow each other in the file
-	// are a single range.
-	JoinedRanges() []Range
 }
