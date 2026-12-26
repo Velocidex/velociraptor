@@ -1604,16 +1604,21 @@ class VeloPagedTable extends Component {
               <HotKeys keyMap={this.keymap}
                        className="table-panel"
                        component={"div"} handlers={this.handlers}>
-                <Table tabIndex="0" className="paged-table">
-                  <thead>
-                    <tr className="paged-table-header">
-                      {_.map(this.activeColumns(), this.renderHeader)}
-                    </tr>
-                  </thead>
-                  <tbody className="fixed-table-body">
-                    {_.map(this.state.rows, this.renderRow)}
-                  </tbody>
-                </Table>
+                <div className="table-scroll"
+                     role="region"
+                     aria-label={T("Table")}
+                     tabIndex="0">
+                  <Table className="paged-table">
+                    <thead>
+                      <tr className="paged-table-header">
+                        {_.map(this.activeColumns(), this.renderHeader)}
+                      </tr>
+                    </thead>
+                    <tbody className="fixed-table-body">
+                      {_.map(this.state.rows, this.renderRow)}
+                    </tbody>
+                  </Table>
+                </div>
               </HotKeys>
 
               { this.state.showStackDialog &&

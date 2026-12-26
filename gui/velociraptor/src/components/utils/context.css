@@ -16,3 +16,28 @@ div.react-contexify .react-contexify__item__content {
 .context-menu-available {
     cursor: context-menu;
 }
+
+.copy-feedback {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--color-panel-border);
+    border-radius: 0.25rem;
+    background-color: var(--color-canvas-background);
+    color: var(--color-foreground);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease-out;
+    z-index: 10000;
+}
+
+.copy-feedback.show {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .copy-feedback {
+        transition: none;
+    }
+}

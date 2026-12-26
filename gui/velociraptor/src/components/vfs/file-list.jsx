@@ -544,7 +544,6 @@ class VeloFileList extends Component {
                         role="button"
                         className={classNames({
                             "btn": true,
-                            "btn-tooltip": true,
                             "btn-default": true,
                             "disabled":  !this.props.node.flow_id,
                         })}>

@@ -109,72 +109,6 @@ code {
     color: var(--color-foreground);
 }
 
-.btn-tooltip[data-tooltip] {
-    position: relative;
-    z-index: 1000;
-}
-
-.btn-tooltip[data-tooltip]:hover::before {
-  visibility: visible;
-  opacity: 1;
-}
-
-.btn-tooltip[data-tooltip]::before {
-  pointer-events: none;
-  text-align:center;
-  content: attr(data-tooltip);
-  visibility: hidden;
-  opacity: 0;
-  min-width: 100%;
-  width: max-content;
-  height: max-content;
-  position: absolute;
-  box-sizing: border-box;
-  display: block;
-  margin: 0 auto;
-  padding: 4px 8px;
-  background-color: var(--color-tooltip-background);
-  border: none;
-  border-radius: 4px;
-  color: var(--color-foreground);
-  font-family: var(--font-family-sans-serif);
-  font-size: var(--font-size-base);
-  font-weight: normal;
-  padding: 4px 8px;
-  white-space: nowrap;
-  transition: opacity ease-out 150ms, bottom ease-out 150ms;
-  transition-property: opacity;
-  transition-delay: 300ms;
-  z-index: 10000;
-  box-shadow: 4px 4px 4px rgba(0,0,0,.5);
-}
-
-.btn-tooltip[data-position='top']::before {
-  bottom: 100%;
-}
-.btn-tooltip[data-position='right']::before {
-  left: 100%;
-  top: -15px;
-  bottom: 0;
-  margin: auto 0;
-}
-
-.btn-tooltip[data-position='bottom']::before {
-  top: 100%;
-}
-
-.btn-tooltip[data-position='left']::before {
-  right: 100%;
-  top: -15px;
-  bottom: 0;
-  margin: auto 0;
-}
-
-.btn-tooltip:disabled:hover::before {
-    display: none;
-}
-
-
 .table-striped > tbody > tr:nth-of-type(odd) {
     color: var(--color-foreground);
 }
@@ -322,7 +256,6 @@ button.link {
 
 
 .Pane .fill-parent, .Pane {
-    scrollbar-width: thin;
     scrollbar-color: var(--color-scrollbar-main) var(--color-scrollbar-background);
 }
 
@@ -339,4 +272,49 @@ button.link {
       animation-iteration-count: var(--fa-animation-iteration-count, infinite);
       animation-timing-function: var(--fa-animation-timing, steps(8));
   }
+}
+
+
+/* Native modal dialogs. Without these two rules, scrolling over the
+   dialog or its backdrop chains to the page behind it.
+*/
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+dialog.velo-dialog {
+    /* Bootstrap's modal-* classes read these variables from .modal,
+       which a <dialog> does not have. */
+    --bs-modal-padding: 1rem;
+    --bs-modal-header-padding-x: 1rem;
+    --bs-modal-header-padding-y: 1rem;
+    --bs-modal-header-padding: 1rem 1rem;
+    --bs-modal-header-border-width: 1px;
+    --bs-modal-header-border-color: var(--color-panel-border);
+    --bs-modal-title-line-height: 1.5;
+    --bs-modal-footer-gap: 0.5rem;
+    --bs-modal-footer-bg: transparent;
+    --bs-modal-footer-border-width: 1px;
+    --bs-modal-footer-border-color: var(--color-panel-border);
+    --bs-modal-inner-border-radius: calc(0.5rem - 1px);
+
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--color-panel-border);
+    border-radius: 0.5rem;
+    background-color: var(--color-canvas-background);
+    color: var(--color-foreground);
+    box-shadow: 0 0.5rem 1rem var(--color-panel-box-shadow);
+    width: min(500px, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100vh - 2rem);
+}
+
+dialog.velo-dialog::backdrop {
+    background-color: rgb(0 0 0 / 50%);
 }

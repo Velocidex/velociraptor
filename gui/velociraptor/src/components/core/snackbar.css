@@ -13,3 +13,24 @@
     background-color: var(--color-accent-25);
     color: var(--color-code);
 }
+
+@keyframes snackbar-slide-in {
+    from {
+        transform: translateY(1rem);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.toast-container .toast {
+    animation: snackbar-slide-in 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-container .toast {
+        animation: none;
+    }
+}
