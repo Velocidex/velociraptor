@@ -295,6 +295,7 @@ func (self *Dummy) materializeTool(
 		return err
 	}
 	request.Header.Set("User-Agent", constants.USER_AGENT)
+	applyGithubAuthHeader(request)
 	res, err := self.Client.Do(request)
 	if err != nil {
 		return err
@@ -332,6 +333,7 @@ func getGithubRelease(ctx context.Context, http_client networking.HTTPClient,
 	}
 
 	request.Header.Set("User-Agent", constants.USER_AGENT)
+	applyGithubAuthHeader(request)
 	logger.Info("Resolving latest Github release for <green>%v</>", tool.Name)
 	res, err := http_client.Do(request)
 	if err != nil {
