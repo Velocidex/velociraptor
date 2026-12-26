@@ -127,23 +127,52 @@ export class ContextMenuPopup extends Component {
         this.post(url, params, method);
     };
 
+    reportCopy = (ok)=>{
+        if (this.copy_timer) {
+            clearTimeout(this.copy_timer);
+        }
+        this.setState({
+            copy_status: ok ? T("Copied") : T("Copy failed"),
+        });
+        this.copy_timer = setTimeout(()=>{
+            if (!this.unmounted) {
+                this.setState({copy_status: ""});
+            }
+        }, 2000);
+    }
+
+    componentWillUnmount = ()=>{
+        this.unmounted = true;
+        if (this.copy_timer) {
+            clearTimeout(this.copy_timer);
+        }
+    }
+
     copyToClipboard = (cell)=>{
         if (!cell) return;
 
         // Check if the cell has a subselection inside it.
+        let text = cell;
         let selection = document.getSelection();
         if (selection && selection.type === "Range") {
-            navigator.clipboard.writeText(selection.toString());
+            text = selection.toString();
+        }
+        if (!text) return;
+
+        let promise;
+        try {
+            promise = navigator.clipboard.writeText(String(text));
+        } catch(e) {
+            this.reportCopy(false);
             return;
         }
-
-        // If not the whole cell is highlighted then copy the entire
-        // cell.
-        navigator.clipboard.writeText(cell);
+        promise.then(()=>this.reportCopy(true))
+               .catch(()=>this.reportCopy(false));
     }
 
     state = {
         showAnnotateDialog: false,
+        copy_status: "",
     }
 
     render() {
@@ -184,7 +213,12 @@ export class ContextMenuPopup extends Component {
                            </Item>
                        );
                    })}
-                 </Menu>
+                   </Menu>
+                   <div className={"copy-feedback" +
+                                   (this.state.copy_status ? " show" : "")}
+                        role="status">
+                     {this.state.copy_status}
+                   </div>
                  { this.state.showAnnotateDialog &&
                    <AnnotateDialog row={this.props.row}
                                    onClose={x=>this.setState({
