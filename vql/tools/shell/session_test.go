@@ -190,22 +190,8 @@ func (self *ShellSessionTestSuite) TestBashShellUnstateful() {
 		return flow.Context.TotalCollectedRows >= 2
 	})
 
-	// Each command has its own progress report, but both append a
-	// command row and an output row to the same result set.
-	waitForRows := func(want int) []vfilter.Row {
-		var rows []vfilter.Row
-		vtesting.WaitUntilWithError(30*time.Second, self.T(), func() bool {
-			rows = self.getRows(artifact_name, flow_id)
-			return len(rows) >= want
-		}, func() string {
-			return fmt.Sprintf("flow %s: expected %d rows, got %d: %s",
-				flow_id, want, len(rows), json.MustMarshalIndent(rows))
-		})
-		return rows
-	}
-
 	golden := ordereddict.NewDict().Set(
-		"Initial Command", waitForRows(2))
+		"Initial Command", self.getRows(artifact_name, flow_id))
 
 	// Now relaunch the flow with more commands
 	request.FlowId = flow_id + "/1"
