@@ -37,6 +37,8 @@ var (
 		constants.VELOCIRAPTOR_CONFIG,
 		constants.VELOCIRAPTOR_LITERAL_CONFIG,
 		constants.VELOCIRAPTOR_API_CONFIG,
+		"GITHUB_TOKEN",
+		"GH_TOKEN",
 	}
 )
 
@@ -67,7 +69,7 @@ func (self EnvFunction) Call(ctx context.Context,
 		return false
 	}
 
-	if utils.InString(ShadowedEnv, arg.Var) {
+	if utils.InStringFolding(ShadowedEnv, arg.Var) {
 		scope.Log("environ: access to env var %s is denied", arg.Var)
 		return false
 	}
@@ -119,7 +121,7 @@ func (self EnvPlugin) Call(ctx context.Context,
 				// Just hide ShadowedEnv but do not warn about
 				// it since there is nothing the caller can do
 				// to avoid it.
-				if utils.InString(ShadowedEnv, parts[0]) {
+				if utils.InStringFolding(ShadowedEnv, parts[0]) {
 					continue
 				}
 
@@ -132,7 +134,7 @@ func (self EnvPlugin) Call(ctx context.Context,
 			for _, env_var := range arg.Vars {
 				value, pres := os.LookupEnv(env_var)
 				if pres {
-					if utils.InString(ShadowedEnv, env_var) {
+					if utils.InStringFolding(ShadowedEnv, env_var) {
 						scope.Log("environ: access to env var %s is denied", env_var)
 						continue
 					}
