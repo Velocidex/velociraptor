@@ -1,6 +1,21 @@
-# The device filter depends on the disk of the test machine, so it is off here.
 Queries:
   - SELECT OSPath.Basename AS Name, KeyType, Cipher, Header
     FROM Artifact.Linux.Ssh.PrivateKeys(
         LocalFilesystemOnly=FALSE,
         KeyGlobs=srcDir+"/artifacts/testdata/files/**/*.pem")
+
+  - LET Key <= read_file(filename=srcDir + "/artifacts/testdata/files/keys/UnencryptedRSAKeyPair.pem")
+  - LET og <= mock_filesystem(accessor="auto", fs=dict(
+     `/home/key.pem`=dict(content=Key, data=dict(DevMajor=8)),
+     `/proc/key.pem`=dict(content=Key, data=dict(DevMajor=8)),
+     `/remote/key.pem`=dict(content=Key, data=dict(DevMajor=999))
+     ))
+
+  # By default stay on same filesystem and exclude proc
+  - SELECT * FROM Artifact.Linux.Ssh.PrivateKeys(KeyGlobs='/*/*.pem')
+
+  # Find remote as well
+  - SELECT * FROM Artifact.Linux.Ssh.PrivateKeys(KeyGlobs='/*/*.pem', LocalFilesystemOnly=FALSE)
+
+  # Force to search in proc (risky!)
+  - SELECT * FROM Artifact.Linux.Ssh.PrivateKeys(KeyGlobs='/*/*.pem', ExcludePathRegex='^/unused')

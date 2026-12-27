@@ -1,0 +1,26 @@
+{
+ "/var": {
+  "data": {
+   "DevMajor": 8
+  },
+  "is_dir": true
+ },
+ "/var/tmp": {
+  "data": {
+   "DevMajor": 8
+  },
+  "is_dir": true
+ },
+ "/var/tmp/bar.txt": {
+  "content": "Goodbye world",
+  "data": {
+   "DevMajor": 8
+  }
+ },
+ "/var/tmp/foo.txt": {
+  "content": "Hello world",
+  "data": {
+   "DevMajor": 8
+  }
+ }
+}

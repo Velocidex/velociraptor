@@ -1,0 +1,121 @@
+Query: LET og <= mock_filesystem(fs=parse_json(data=FS), accessor="auto")
+Output: []
+
+Query: SELECT *, read_file(filename=OSPath) FROM glob(globs="**")
+Output: [
+ {
+  "Name": "etc",
+  "OSPath": "/etc",
+  "Mtime": "0001-01-01T00:00:00Z",
+  "Atime": "0001-01-01T00:00:00Z",
+  "Ctime": "0001-01-01T00:00:00Z",
+  "Btime": "0001-01-01T00:00:00Z",
+  "Size": 0,
+  "Mode": 2147484141,
+  "IsDir": true,
+  "IsLink": false,
+  "Data": {
+   "DevMajor": 8
+  },
+  "Globs": [
+   "/**"
+  ],
+  "read_file(filename=OSPath)": ""
+ },
+ {
+  "Name": "var",
+  "OSPath": "/var",
+  "Mtime": "0001-01-01T00:00:00Z",
+  "Atime": "0001-01-01T00:00:00Z",
+  "Ctime": "0001-01-01T00:00:00Z",
+  "Btime": "0001-01-01T00:00:00Z",
+  "Size": 0,
+  "Mode": 2147484141,
+  "IsDir": true,
+  "IsLink": false,
+  "Data": {
+   "DevMajor": 8
+  },
+  "Globs": [
+   "/**"
+  ],
+  "read_file(filename=OSPath)": ""
+ },
+ {
+  "Name": "passwd",
+  "OSPath": "/etc/passwd",
+  "Mtime": "0001-01-01T00:00:00Z",
+  "Atime": "0001-01-01T00:00:00Z",
+  "Ctime": "0001-01-01T00:00:00Z",
+  "Btime": "0001-01-01T00:00:00Z",
+  "Size": 11,
+  "Mode": 420,
+  "IsDir": false,
+  "IsLink": false,
+  "Data": {
+   "DevMajor": 8
+  },
+  "Globs": [
+   "/**"
+  ],
+  "read_file(filename=OSPath)": "My Password"
+ },
+ {
+  "Name": "log",
+  "OSPath": "/var/log",
+  "Mtime": "0001-01-01T00:00:00Z",
+  "Atime": "0001-01-01T00:00:00Z",
+  "Ctime": "0001-01-01T00:00:00Z",
+  "Btime": "0001-01-01T00:00:00Z",
+  "Size": 0,
+  "Mode": 2147484141,
+  "IsDir": true,
+  "IsLink": false,
+  "Data": {
+   "DevMajor": 8
+  },
+  "Globs": [
+   "/**"
+  ],
+  "read_file(filename=OSPath)": ""
+ },
+ {
+  "Name": "tmp",
+  "OSPath": "/var/log/tmp",
+  "Mtime": "0001-01-01T00:00:00Z",
+  "Atime": "0001-01-01T00:00:00Z",
+  "Ctime": "0001-01-01T00:00:00Z",
+  "Btime": "0001-01-01T00:00:00Z",
+  "Size": 0,
+  "Mode": 2147484141,
+  "IsDir": true,
+  "IsLink": false,
+  "Data": {
+   "DevMajor": 8
+  },
+  "Globs": [
+   "/**"
+  ],
+  "read_file(filename=OSPath)": ""
+ },
+ {
+  "Name": "foo.txt",
+  "OSPath": "/var/log/tmp/foo.txt",
+  "Mtime": "0001-01-01T00:00:00Z",
+  "Atime": "0001-01-01T00:00:00Z",
+  "Ctime": "0001-01-01T00:00:00Z",
+  "Btime": "0001-01-01T00:00:00Z",
+  "Size": 11,
+  "Mode": 420,
+  "IsDir": false,
+  "IsLink": false,
+  "Data": {
+   "DevMajor": 8
+  },
+  "Globs": [
+   "/**"
+  ],
+  "read_file(filename=OSPath)": "Hello world"
+ }
+]
+

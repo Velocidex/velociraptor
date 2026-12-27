@@ -1,0 +1,10 @@
+Parameters:
+  FS: |
+    {
+      "/var/log/tmp/foo.txt": {"content": "Hello world", "data": {"DevMajor": 8}},
+      "/etc/passwd": {"content": "My Password", "data": {"DevMajor": 8}}
+    }
+
+Queries:
+- LET og <= mock_filesystem(fs=parse_json(data=FS), accessor="auto")
+- SELECT *, read_file(filename=OSPath) FROM glob(globs="**")
