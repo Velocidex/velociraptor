@@ -44,3 +44,64 @@ Output: [
  }
 ]
 
+Query: LET Key <= read_file(filename=srcDir + "/artifacts/testdata/files/keys/UnencryptedRSAKeyPair.pem")
+Output: []
+
+Query: LET og <= mock_filesystem(accessor="auto", fs=dict( `/home/key.pem`=dict(content=Key, data=dict(DevMajor=8)), `/proc/key.pem`=dict(content=Key, data=dict(DevMajor=8)), `/remote/key.pem`=dict(content=Key, data=dict(DevMajor=999)) ))
+Output: []
+
+# By default stay on same filesystem and exclude proc
+Query: SELECT * FROM Artifact.Linux.Ssh.PrivateKeys(KeyGlobs='/*/*.pem')
+Output: [
+ {
+  "OSPath": "/home/key.pem",
+  "KeyType": "PKCS8",
+  "Cipher": "none",
+  "Header": "BEGIN RSA PRIVATE KEY",
+  "PublicKey": "",
+  "_Source": "Linux.Ssh.PrivateKeys"
+ }
+]
+
+# Find remote as well
+Query: SELECT * FROM Artifact.Linux.Ssh.PrivateKeys(KeyGlobs='/*/*.pem', LocalFilesystemOnly=FALSE)
+Output: [
+ {
+  "OSPath": "/home/key.pem",
+  "KeyType": "PKCS8",
+  "Cipher": "none",
+  "Header": "BEGIN RSA PRIVATE KEY",
+  "PublicKey": "",
+  "_Source": "Linux.Ssh.PrivateKeys"
+ },
+ {
+  "OSPath": "/remote/key.pem",
+  "KeyType": "PKCS8",
+  "Cipher": "none",
+  "Header": "BEGIN RSA PRIVATE KEY",
+  "PublicKey": "",
+  "_Source": "Linux.Ssh.PrivateKeys"
+ }
+]
+
+# Force to search in proc (risky!)
+Query: SELECT * FROM Artifact.Linux.Ssh.PrivateKeys(KeyGlobs='/*/*.pem', ExcludePathRegex='^/unused')
+Output: [
+ {
+  "OSPath": "/home/key.pem",
+  "KeyType": "PKCS8",
+  "Cipher": "none",
+  "Header": "BEGIN RSA PRIVATE KEY",
+  "PublicKey": "",
+  "_Source": "Linux.Ssh.PrivateKeys"
+ },
+ {
+  "OSPath": "/proc/key.pem",
+  "KeyType": "PKCS8",
+  "Cipher": "none",
+  "Header": "BEGIN RSA PRIVATE KEY",
+  "PublicKey": "",
+  "_Source": "Linux.Ssh.PrivateKeys"
+ }
+]
+

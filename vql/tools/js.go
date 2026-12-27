@@ -124,11 +124,15 @@ func (self *JSCall) Call(ctx context.Context,
 	if arg.Args == nil {
 		call_args = nil
 	} else if slice.Type().Kind() != reflect.Slice {
-		call_args = append(call_args, arg.Args)
+		if isTypeAllowedInVM(arg.Args, 0) {
+			call_args = append(call_args, arg.Args)
+		}
 	} else {
 		for i := 0; i < slice.Len(); i++ {
 			value := slice.Index(i).Interface()
-			call_args = append(call_args, value)
+			if isTypeAllowedInVM(value, 0) {
+				call_args = append(call_args, value)
+			}
 		}
 	}
 
