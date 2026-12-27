@@ -137,7 +137,7 @@ func TestMultipleNotificationsToDelayedListener(t *testing.T) {
 }
 
 // Hold the whole burst inside one window even on a slow runner.
-// synctest advances the clock only while every goroutine is blocked.
+// The test clock advances only when every goroutine is blocked.
 func TestDebounceWindow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newClientNotifier(t.Context())

@@ -500,9 +500,8 @@ sources:
 
 // Rapid artifact changes should coalesce and install the final version.
 func (self *ServerMonitoringTestSuite) TestUpdateDebounceWhenArtifactModified() {
-	// Keep the notifier's logical time fixed. Its timer still runs in
-	// real time, and we observe each firing on the same queue as the
-	// monitoring service.
+	// Keep logical time fixed. The timer still runs in real time, and we
+	// observe each firing on the same queue as the monitoring service.
 	defer utils.MockTime(utils.NewMockClock(time.Now()))()
 	notifier, err := services.GetNotifier(self.ConfigObj)
 	self.Require().NoError(err)
