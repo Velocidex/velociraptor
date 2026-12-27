@@ -498,10 +498,34 @@ sources:
 	})
 }
 
-// Test that modifying artifacts quickly results in only one event
-// table restart.
+// Rapid artifact changes should coalesce and install the final version.
 func (self *ServerMonitoringTestSuite) TestUpdateDebounceWhenArtifactModified() {
-	run_count := int64(0)
+	// Keep logical time fixed. The timer still runs in real time, and we
+	// observe each firing on the same queue as the monitoring service.
+	defer utils.MockTime(utils.NewMockClock(time.Now()))()
+	notifier, err := services.GetNotifier(self.ConfigObj)
+	self.Require().NoError(err)
+	queue := "ServerMonitoring" + self.ConfigObj.OrgId
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		return notifier.IsClientDirectlyConnected(queue)
+	})
+
+	await := func(signal <-chan bool) {
+		self.T().Helper()
+		select {
+		case <-signal:
+		case <-time.After(5 * time.Second):
+			self.T().Fatal("No server monitoring notification")
+		}
+	}
+
+	var mu sync.Mutex
+	var steps []int64
+	runs := func() []int64 {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]int64(nil), steps...)
+	}
 
 	vql_subsystem.OverridePlugin(
 		vfilter.GenericListPlugin{
@@ -510,7 +534,10 @@ func (self *ServerMonitoringTestSuite) TestUpdateDebounceWhenArtifactModified() 
 				ctx context.Context, scope vfilter.Scope,
 				args *ordereddict.Dict) []vfilter.Row {
 
-				atomic.AddInt64(&run_count, 1)
+				step, _ := args.GetInt64("step")
+				mu.Lock()
+				steps = append(steps, step)
+				mu.Unlock()
 
 				return nil
 			},
@@ -526,16 +553,29 @@ name: TestArtifactCount
 type: SERVER_EVENT
 sources:
 - query: |
-    SELECT * FROM register_run_count()
+    SELECT * FROM register_run_count(step=%d)
     WHERE log(message="Step %%v!", dedup=-1, args=%d)
-`, i), "")
+`, i, i), "")
 
 		assert.NoError(self.T(), err)
 	}
 
+	// The initial change starts a fresh debounce window. The notifier
+	// may replay this first signal once when a listener reconnects.
+	initial, remove := notifier.ListenForNotification(queue)
+	defer remove()
 	set_artifact(0)
+	await(initial)
+	burst, remove := notifier.ListenForNotification(queue)
+	defer remove()
+	select {
+	case <-burst:
+		burst, remove = notifier.ListenForNotification(queue)
+		defer remove()
+	default:
+	}
 
-	// Install a table with a an artifact that uses the plugin.
+	// Install the initial query.
 	event_table, err := services.GetServerEventManager(self.ConfigObj)
 	assert.NoError(self.T(), err)
 
@@ -547,22 +587,35 @@ sources:
 		})
 	assert.NoError(self.T(), err)
 
-	// Wait here until the query is installed.
 	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
-		return atomic.LoadInt64(&run_count) == 1
+		return len(runs()) > 0
 	})
+	self.Require().Equal([]int64{0}, runs())
 
-	// Add the new custom artifacts to the repository many times
-	for i := 0; i < 5; i++ {
+	for i := 1; i <= 5; i++ {
 		set_artifact(i)
 	}
+	select {
+	case <-burst:
+		self.T().Fatal("Monitoring notification fired during the burst")
+	default:
+	}
+	await(burst)
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		return len(runs()) > 1
+	})
+	self.Require().Equal([]int64{0, 5}, runs())
 
-	// Wait for the debounce to fire.
-	time.Sleep(time.Second)
-
-	// Overall we should run the query only one more time as all the
-	// others were debounced.
-	assert.Equal(self.T(), int64(2), atomic.LoadInt64(&run_count))
+	// A separate update in the next window must still run. Waiting for
+	// it also exposes late duplicates from the burst.
+	next, remove := notifier.ListenForNotification(queue)
+	defer remove()
+	set_artifact(6)
+	await(next)
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		return len(runs()) > 2
+	})
+	self.Require().Equal([]int64{0, 5, 6}, runs())
 }
 
 // Make sure watch monitoring can follow server event streams.

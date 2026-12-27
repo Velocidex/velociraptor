@@ -40,7 +40,9 @@ type SyslogWatcherTestSuite struct {
 }
 
 func (self *SyslogWatcherTestSuite) SetupTest() {
-	self.TestSuite.SetupTest()
+	// Change the config before the services start because they read it
+	// from their own goroutines.
+	self.ConfigObj = self.TestSuite.LoadConfig()
 
 	// Change the normal frequency to very long so it does not
 	// interfere with our test.
@@ -50,6 +52,8 @@ func (self *SyslogWatcherTestSuite) SetupTest() {
 		// Make the buffer small so we can test exceeding it
 		WatchPluginBufferSize: 50,
 	}
+
+	self.TestSuite.SetupTest()
 
 	self.output_chan = make(chan vfilter.Row)
 

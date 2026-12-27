@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"www.velocidex.com/golang/velociraptor/utils"
@@ -133,4 +134,52 @@ func TestMultipleNotificationsToDelayedListener(t *testing.T) {
 
 	assert.Equal(t, 2, triggered.Get())
 	assert.Equal(t, 100, notification_count.Get())
+}
+
+// Hold the whole burst inside one window even on a slow runner.
+// The test clock advances only when every goroutine is blocked.
+func TestDebounceWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newClientNotifier(t.Context())
+		// The first signal is replayed to a listener arriving just after it.
+		n.Notify()
+		first, remove := n.Listen()
+		defer remove()
+		select {
+		case <-first:
+		default:
+			t.Fatal("initial notification missing")
+		}
+
+		burst, remove := n.Listen()
+		defer remove()
+		for i := 0; i < 5; i++ {
+			n.Notify()
+		}
+		time.Sleep(time.Second - time.Nanosecond)
+		synctest.Wait()
+		select {
+		case <-burst:
+			t.Fatal("notification arrived before the window closed")
+		default:
+		}
+
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		select {
+		case <-burst:
+		default:
+			t.Fatal("missing notification at the end of the window")
+		}
+
+		next, remove := n.Listen()
+		defer remove()
+		time.Sleep(time.Second)
+		synctest.Wait()
+		select {
+		case <-next:
+			t.Fatal("a burst generated more than one notification")
+		default:
+		}
+	})
 }

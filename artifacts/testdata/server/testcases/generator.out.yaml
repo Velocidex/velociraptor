@@ -1,4 +1,4 @@
-Query: LET Generator = generate(query={ SELECT * FROM range(start=0, end=10, step=1) }, delay=1)
+Query: LET Generator = generate(query={ SELECT * FROM range(start=0, end=10, step=1) }, fan_out=2)
 Output: []
 
 Query: SELECT * FROM combine( a={ SELECT format(format="%v/%s", args=[_value, "A"]) AS Query FROM Generator }, b={ SELECT format(format="%v/%s", args=[_value, "B"]) AS Query FROM Generator }) ORDER BY Query

@@ -31,7 +31,10 @@ func Retry(r *assert.R, t *testing.T, filename string, golden []byte) {
 	}
 
 	if !bytes.Equal(golden, expectedData) {
-		r.Fatalf("Result did not match the golden fixture. Retrying....")
+		// Keep transient differences visible even if a later attempt passes.
+		diff := goldie.Diff(goldie.ClassicDiff, string(golden), string(expectedData))
+		r.Errorf("%s attempt %d, golden mismatch (first 2048 characters):\n%.2048s",
+			filename, r.Attempt, diff)
 	}
 }
 

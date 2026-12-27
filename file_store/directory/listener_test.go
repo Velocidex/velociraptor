@@ -1,15 +1,14 @@
 package directory_test
 
 import (
-	"reflect"
 	"sync"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/directory"
-	"www.velocidex.com/golang/velociraptor/vtesting"
 )
 
 func (self *TestSuite) TestListener() {
@@ -63,21 +62,25 @@ func (self *TestSuite) TestListener() {
 // the buffer file.
 func (self *TestSuite) TestListenerPreserveTypes() {
 	listener, err := directory.NewListener(
-		self.ConfigObj, self.Sm.Ctx, "TestListener", api.QueueOptions{})
-	assert.NoError(self.T(), err)
+		self.ConfigObj, self.Sm.Ctx, "TestListener",
+		api.QueueOptions{FileBufferLeaseSize: 1})
+	require.NoError(self.T(), err)
 
 	// TODO: Figure out how to preserve time.Time properly.
-	// Send an event to the listener.
 	event_source := ordereddict.NewDict().
 		Set("A", "String").
 		Set("B", uint64(9223372036854775808))
-	listener.Send(event_source)
 
-	vtesting.WaitUntil(time.Second*10, self.T(), func() bool {
-		// Make sure we wrote to the buffer file.
-		size, _ := listener.Debug().GetInt64("Size")
-		return size > directory.FirstRecordOffset
-	})
+	// The pump can lease only the first row before a reader attaches.
+	// This leaves the typed row on disk regardless of scheduling.
+	sentinel := ordereddict.NewDict().Set("A", "Sentinel")
+	listener.Send(sentinel)
+	active, _ := listener.Debug().Get("file_buffer_active")
+	assert.Equal(self.T(), true, active, "first event bypassed the file buffer")
+
+	listener.Send(event_source)
+	size, _ := listener.Debug().GetInt64("Size")
+	assert.Greater(self.T(), size, int64(directory.FirstRecordOffset))
 
 	events := []*ordereddict.Dict{}
 	wg := &sync.WaitGroup{}
@@ -101,7 +104,7 @@ func (self *TestSuite) TestListenerPreserveTypes() {
 	listener.Close()
 	wg.Wait()
 
-	assert.Equal(self.T(), 1, len(events))
-	assert.True(self.T(), reflect.DeepEqual(
-		events[0].ToMap(), event_source.ToMap()))
+	require.Len(self.T(), events, 2)
+	assert.Equal(self.T(), sentinel.ToMap(), events[0].ToMap())
+	assert.Equal(self.T(), event_source.ToMap(), events[1].ToMap())
 }

@@ -4,10 +4,13 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 )
 
-// The Golden test harness starts all services except for the sanity service.
+// Keep periodic server checks out of golden tests.
 func GoldenServicesSpec() *config_proto.ServerServicesConfig {
 	result := AllServerServicesSpec()
 	result.SanityChecker = false
+
+	// The default server monitoring table polls live RSS feeds.
+	result.MonitoringService = false
 	return result
 }
 

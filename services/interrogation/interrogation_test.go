@@ -131,7 +131,11 @@ func (self *ServicesTestSuite) TestInterrogationService() {
 }
 
 func (self *ServicesTestSuite) TestEnrollService() {
-	enroll_message := ordereddict.NewDict().Set("ClientId", self.client_id)
+	// The queue adds a timestamp to each row, so every message needs its
+	// own dict.
+	enroll_message := func() *ordereddict.Dict {
+		return ordereddict.NewDict().Set("ClientId", self.client_id)
+	}
 
 	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
 	assert.NoError(self.T(), err)
@@ -146,28 +150,32 @@ func (self *ServicesTestSuite) TestEnrollService() {
 	assert.Error(self.T(), err)
 	assert.Equal(self.T(), client_info.ClientId, "")
 
-	// Push many enroll_messages to the internal queue - this will
-	// trigger the enrollment service to enrolling this client.
-
-	// When the system is loaded it may be that multiple
-	// enrollment messages are being written before the client is
-	// able to be enrolled. We should always generate only a
-	// single interrogate flow if the client is not known.
+	// A burst of enrollment messages for a new client should trigger
+	// just one interrogation flow.
 	journal, err := services.GetJournal(self.ConfigObj)
 	assert.NoError(self.T(), err)
 
+	// The enrollment service processes this queue serially. Enroll a
+	// different client last so we know all four messages were handled
+	// before we count the first client's flows.
+	last_client_id := fmt.Sprintf("C.1%d", utils.GetId())
 	ctx := self.Ctx
 	err = journal.PushRowsToArtifact(ctx, self.ConfigObj,
 		[]*ordereddict.Dict{
-			enroll_message, enroll_message, enroll_message, enroll_message,
+			enroll_message(), enroll_message(), enroll_message(), enroll_message(),
+			ordereddict.NewDict().Set("ClientId", last_client_id),
 		},
 		artifacts.ENROLLMENT_QUEUE.
 			WithSuperUser().WithFrom(self.client_id))
 	assert.NoError(self.T(), err)
 
-	// Wait here until the client is enrolled
 	vtesting.WaitUntil(2*time.Second, self.T(), func() bool {
-		client_info, err = client_info_manager.Get(self.Ctx, self.client_id)
+		last_client, err := client_info_manager.Get(ctx, last_client_id)
+		if err != nil || last_client.LastInterrogateFlowId == "" {
+			return false
+		}
+
+		client_info, err = client_info_manager.Get(ctx, self.client_id)
 
 		return err == nil && client_info.ClientId == self.client_id &&
 			client_info.LastInterrogateFlowId != ""
@@ -201,9 +209,9 @@ func (self *ServicesTestSuite) TestEnrollService() {
 		json.Debug(children)
 	}
 
-	assert.Equal(self.T(), len(children), 1)
-	assert.Equal(self.T(), children[0].Base(),
-		client_info.LastInterrogateFlowId)
+	if assert.Len(self.T(), children, 1) {
+		assert.Equal(self.T(), client_info.LastInterrogateFlowId, children[0].Base())
+	}
 }
 
 func TestInterrogationService(t *testing.T) {

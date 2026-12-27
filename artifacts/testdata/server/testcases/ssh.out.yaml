@@ -1,4 +1,4 @@
-Query: SELECT OSPath.Basename AS Name, KeyType, Cipher, Header FROM Artifact.Linux.Ssh.PrivateKeys( KeyGlobs=srcDir+"/artifacts/testdata/files/**/*.pem")
+Query: SELECT OSPath.Basename AS Name, KeyType, Cipher, Header FROM Artifact.Linux.Ssh.PrivateKeys( LocalFilesystemOnly=FALSE, KeyGlobs=srcDir+"/artifacts/testdata/files/**/*.pem")
 Output: [
  {
   "Name": "EncryptedRSAKeyPair.pem",

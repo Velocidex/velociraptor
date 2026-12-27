@@ -1,4 +1,6 @@
+# The device filter depends on the disk of the test machine, so it is off here.
 Queries:
   - SELECT OSPath.Basename AS Name, KeyType, Cipher, Header
     FROM Artifact.Linux.Ssh.PrivateKeys(
+        LocalFilesystemOnly=FALSE,
         KeyGlobs=srcDir+"/artifacts/testdata/files/**/*.pem")

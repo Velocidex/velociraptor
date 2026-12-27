@@ -348,6 +348,18 @@ sources:
 	details, err := self.ScheduleAndWait("TestMultiSource", "admin", "F.1234", nil)
 	assert.NoError(self.T(), err)
 
+	// The flow is stored once more after the completion message was
+	// sent.
+	launcher, err := services.GetLauncher(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	vtesting.WaitUntil(5*time.Second, self.T(), func() bool {
+		details, err = launcher.GetFlowDetails(
+			self.Ctx, self.ConfigObj, services.GetFlowOptions{},
+			constants.VELOCIRAPTOR_SERVER_CLIENT_ID, "F.1234")
+		return err == nil && details.Context.UserNotified
+	})
+
 	// Two rows are collected
 	assert.Equal(self.T(), uint64(2), details.Context.TotalCollectedRows)
 

@@ -1053,18 +1053,33 @@ func (self *LogScaleQueueTestSuite) TestProcessEvents_ShutdownWhileFailing() {
 	server := self.startMockServer()
 	defer server.Close()
 
-	wg := sync.WaitGroup{}
-	wg.Add(1)
+	ready := make(chan struct{})
+	stopping := make(chan struct{})
 
-	self.queue.SetEventBatchSize(1)
+	require.NoError(self.T(), self.queue.SetWorkerCount(1))
+	require.NoError(self.T(), self.queue.SetEventBatchSize(1))
 	err := self.queue.addDebugCallback(nRows/2, func(count int) {
-		self.queue.endpointUrl = "http://localhost:1" + apiEndpoint
-		wg.Done()
+		// Refuse the next connection on the test server's own port.
+		server.Close()
+		// Keep the next POST pending until Close cancels the worker.
+		close(ready)
+		select {
+		case <-stopping:
+		case <-time.After(5 * time.Second):
+			self.T().Error("shutdown did not cancel the worker")
+		}
 	})
-	assert.NoError(self.T(), err)
+	require.NoError(self.T(), err)
 
 	err = self.queue.Open(self.ctx, self.scope, server.URL, validAuthToken)
 	require.NoError(self.T(), err)
+
+	// Observe the real cancellation without changing retry behavior.
+	cancel := self.queue.cancel
+	self.queue.cancel = sync.OnceFunc(func() {
+		cancel()
+		close(stopping)
+	})
 
 	var rows vtesting.RowCollector
 
@@ -1078,7 +1093,11 @@ func (self *LogScaleQueueTestSuite) TestProcessEvents_ShutdownWhileFailing() {
 		self.queue.QueueEvent(row)
 	}
 
-	wg.Wait()
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		self.T().Fatal("worker did not reach the failure boundary")
+	}
 	self.queue.Close(self.scope)
 
 	require.Equal(self.T(), 0, int(atomic.LoadInt64(&self.queue.currentQueueDepth)))

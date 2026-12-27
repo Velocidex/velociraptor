@@ -34,18 +34,18 @@ func Retry(t *testing.T, maxAttempts int, sleep time.Duration, f func(r *R)) boo
 
 		call_with_panic(r)
 
+		// An assertion made directly on t (e.g. a final golden diff)
+		// permanently fails the test, even if it never calls r.Fail().
+		if t.Failed() || (r.failed && attempt == maxAttempts) {
+			t.Errorf("FAILED after %d attempts:%s", attempt, r.log.String())
+			return false
+		}
+
 		if !r.failed {
-			// Report all previous failures for the logs so we can
-			// identify the flakey tests
-			if attempt > 0 {
+			if attempt > 1 {
 				t.Logf("Success after %d attempts:%s", attempt, r.log.String())
 			}
 			return true
-		}
-
-		if attempt == maxAttempts {
-			t.Logf("FAILED after %d attempts:%s", attempt, r.log.String())
-			t.Fail()
 		}
 
 		time.Sleep(sleep)

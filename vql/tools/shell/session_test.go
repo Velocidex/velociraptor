@@ -137,13 +137,13 @@ func (self *ShellSessionTestSuite) TestBashShellUnstateful() {
 
 	// Schedule a collection on the client
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
-	assert.NoError(self.T(), err)
+	require.NoError(self.T(), err)
 
 	repository, err := manager.GetGlobalRepository(self.ConfigObj)
 	require.NoError(self.T(), err)
 
 	launcher, err := services.GetLauncher(self.ConfigObj)
-	assert.NoError(self.T(), err)
+	require.NoError(self.T(), err)
 
 	request := &flows_proto.ArtifactCollectorArgs{
 		ClientId:  self.ClientId,
@@ -174,24 +174,35 @@ func (self *ShellSessionTestSuite) TestBashShellUnstateful() {
 		acl_managers.NullACLManager{},
 		repository,
 		request, nil)
-	assert.NoError(self.T(), err)
+	require.NoError(self.T(), err)
 
 	flow_id, _ = utils.SplitSessionIdToParentAndChild(flow_id)
 
-	var flow *api_proto.FlowDetails
-
-	// Wait until we have two rows from the initial command
+	// Check the initial progress report before starting a second flow.
 	vtesting.WaitUntil(30*time.Second, self.T(), func() bool {
-		flow, err = launcher.GetFlowDetails(
+		flow, err := launcher.GetFlowDetails(
 			self.Ctx, self.ConfigObj, services.GetFlowOptions{},
 			self.ClientId, flow_id)
-		assert.NoError(self.T(), err)
+		require.NoError(self.T(), err)
 
 		return flow.Context.TotalCollectedRows >= 2
 	})
 
-	golden := ordereddict.NewDict().Set(
-		"Initial Command", self.getRows(artifact_name, flow_id))
+	// Each command has its own progress report, but both append a
+	// command row and an output row to the same result set.
+	waitForRows := func(want int) []vfilter.Row {
+		var rows []vfilter.Row
+		vtesting.WaitUntilWithError(30*time.Second, self.T(), func() bool {
+			rows = self.getRows(artifact_name, flow_id)
+			return len(rows) >= want
+		}, func() string {
+			return fmt.Sprintf("flow %s: expected %d rows, got %d: %s",
+				flow_id, want, len(rows), json.MustMarshalIndent(rows))
+		})
+		return rows
+	}
+
+	golden := ordereddict.NewDict().Set("Initial Command", waitForRows(2))
 
 	// Now relaunch the flow with more commands
 	request.FlowId = flow_id + "/1"
@@ -211,21 +222,9 @@ func (self *ShellSessionTestSuite) TestBashShellUnstateful() {
 		acl_managers.NullACLManager{},
 		repository,
 		request, nil)
-	assert.NoError(self.T(), err)
+	require.NoError(self.T(), err)
 
-	// Wait for the new results to be added.
-	/*
-		vtesting.WaitUntil(50*time.Second, self.T(), func() bool {
-			flow, err = launcher.GetFlowDetails(
-				self.Ctx, self.ConfigObj, services.GetFlowOptions{},
-				self.ClientId, flow_id)
-			assert.NoError(self.T(), err)
-
-			return flow.Context.TotalCollectedRows >= 4
-		})
-	*/
-	time.Sleep(time.Second * 4)
-	golden.Set("Second command", self.getRows(artifact_name, flow_id))
+	golden.Set("Second command", waitForRows(4))
 	goldie.Assert(self.T(), "TestBashShellUnstateful",
 		json.MustMarshalIndent(golden))
 }
@@ -353,7 +352,8 @@ func (self *ShellSessionTestSuite) getRows(
 	file_store_factory := file_store.GetFileStore(self.ConfigObj)
 	rs_reader, err := result_sets.NewResultSetReader(
 		file_store_factory, path_manager.Path())
-	assert.NoError(self.T(), err)
+	require.NoError(self.T(), err)
+	defer rs_reader.Close()
 
 	for row := range rs_reader.Rows(self.Ctx) {
 		comm, _ := row.GetString("Command")

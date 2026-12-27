@@ -3,6 +3,7 @@ package process
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
@@ -352,6 +353,11 @@ FROM scope()
 	golden := ""
 
 	for depth := 1; depth < 8; depth++ {
+		// This is still set from the last round.
+		mu.Lock()
+		plugin_update_done = false
+		mu.Unlock()
+
 		// Just build a standard scope.
 		builder := services.ScopeBuilder{
 			Config:     self.ConfigObj,
@@ -413,6 +419,35 @@ func TestProcessTrackerFile(t *testing.T) {
 			name: "ProcessTrackerFileTest_",
 		},
 	})
+}
+
+// Exercise the tracker encoder and PID links across a real SQLite close
+// and reopen. The suite above uses a separate in-memory database per case.
+func TestProcessTrackerSQLiteRoundTrip(t *testing.T) {
+	if !utils.CGO_ENABLED {
+		t.Skip("SQLite requires CGO")
+	}
+
+	opts := Options{}
+	opts.Filename = filepath.Join(t.TempDir(), "tracker.sqlite")
+	tracker, err := NewProcessTracker(t.Context(), nil, opts)
+	assert.NoError(t, err)
+
+	entry := &ProcessEntry{
+		Id: "42-123", ParentId: "1-100", StartTime: time.Unix(123, 0).UTC(),
+		JSONData: `{"Name":"child"}`,
+	}
+	tracker.lookup.Set(entry.Id, entry)
+	tracker.lookup.Set("42", &ProcessEntry{RealId: entry.Id})
+	tracker.lookup.Close()
+
+	reopened, err := NewProcessTracker(t.Context(), nil, opts)
+	assert.NoError(t, err)
+	defer reopened.lookup.Close()
+
+	got, ok := reopened.Get(t.Context(), nil, "42")
+	assert.True(t, ok)
+	assert.Equal(t, entry, got)
 }
 
 type _MockForkBombUpdateArgs struct {
