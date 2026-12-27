@@ -21,12 +21,6 @@ const getID = ()=>{
 // for deleted resources.
 const hunt_not_found = /Hunt not found/i;
 
-// Native <dialog> opened with showModal(), and react-bootstrap modals
-// in their shown state.
-const isModalOpen = ()=>{
-    return document.querySelector("dialog[open], .modal.show") !== null;
-};
-
 class _Snackbar extends React.Component {
     static propTypes = {
         // React router props.
@@ -82,35 +76,22 @@ class _Snackbar extends React.Component {
         }
     }
 
-    // Pause dismissal while keyboard focus is inside a toast or a
-    // modal dialog is open, and resume the countdown afterwards.
-    // Error messages raised while a modal is open are held back until
-    // it closes.
+    // Pause dismissal while keyboard focus is inside a toast, and
+    // resume the countdown once focus leaves.
     tick = ()=>{
         let is_focused = this.container_ref.current &&
             this.container_ref.current.contains(document.activeElement);
-        let paused = is_focused || isModalOpen();
         let now = Date.now();
-        if (paused) {
-            if (!this.paused_at) {
-                this.paused_at = now;
+        if (is_focused) {
+            if (!this.focused_at) {
+                this.focused_at = now;
             }
-        } else if (this.paused_at) {
-            let paused_for = now - this.paused_at;
+        } else if (this.focused_at) {
+            let paused = now - this.focused_at;
             _.each(this.state.toasts || [], t=>{
-                t.timestamp += paused_for;
+                t.timestamp += paused;
             });
-            this.paused_at = null;
-        }
-        if (!paused && this.pending_messages && this.pending_messages.length) {
-            let toasts = this.state.toasts || [];
-            _.each(this.pending_messages, message=>{
-                this.announce(message);
-                toasts = this.addMessage(toasts, message);
-            });
-            this.pending_messages = [];
-            this.setState({toasts: toasts, now: now});
-            return;
+            this.focused_at = null;
         }
         this.setState({now: now});
     }
@@ -119,7 +100,7 @@ class _Snackbar extends React.Component {
         // Remember what had focus before the user entered the toast
         // region so focus can be returned there after the last toast
         // is dismissed.
-        if (!this.paused_at) {
+        if (!this.focused_at) {
             this.previous_focus = e.relatedTarget ||
                 (e.target !== document.activeElement ?
                  document.activeElement : null);
@@ -157,15 +138,8 @@ class _Snackbar extends React.Component {
         if(this.unmounted) {
             return;
         }
-        this.handle_errors(message);
-        if (isModalOpen()) {
-            // Do not talk over an open modal; hold the message until
-            // the modal closes.
-            this.pending_messages = this.pending_messages || [];
-            this.pending_messages.push(message);
-            return;
-        }
         this.announce(message);
+        this.handle_errors(message);
         let toasts = this.addMessage(this.state.toasts || [], message);
         this.setState({toasts: toasts});
     };
@@ -204,7 +178,7 @@ class _Snackbar extends React.Component {
     }
 
     render() {
-        let now = this.paused_at || this.state.now;
+        let now = this.focused_at || this.state.now;
 
         return <>
                  <div className="toast-container"
