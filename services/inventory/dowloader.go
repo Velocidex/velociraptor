@@ -70,6 +70,7 @@ func DownloadToolFromUpstream(
 		return nil, err
 	}
 	request.Header.Set("User-Agent", constants.USER_AGENT)
+	applyGithubAuthHeader(request)
 	res, err := default_client.Do(request)
 	if err != nil {
 		return nil, err
