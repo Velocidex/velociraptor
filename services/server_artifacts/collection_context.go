@@ -375,6 +375,12 @@ func (self *contextManager) maybeSendCompletionMessage(ctx context.Context) {
 func (self *contextManager) RunQueries(
 	request []*actions_proto.VQLCollectorArgs) (err error) {
 
+	// Keep the log writer open until all the queries are done. The
+	// writer is closed with its last user, and one query may be
+	// finished before the next one has started.
+	log_writer := self.log_writer.Copy()
+	defer log_writer.Close()
+
 	// Run the query in a thread pool
 	pool := pond.NewPool(10, pond.WithContext(self.sub_ctx))
 

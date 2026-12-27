@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"sync"
 	"time"
@@ -136,14 +137,28 @@ func (self *ShellManager) newShellSession(
 		return nil, err
 	}
 
-	stdout_pipe, err := command.StdoutPipe()
+	// Own the read ends so command.Wait can reap the shell without
+	// closing pipes that still have output buffered in them.
+	stdout_pipe, stdout_writer, err := os.Pipe()
 	if err != nil {
+		stdin_pipe.Close()
 		return nil, err
 	}
+	defer stdout_writer.Close()
+	command.Stdout = stdout_writer
 
-	stderr_pipe, err := command.StderrPipe()
+	stderr_pipe, stderr_writer, err := os.Pipe()
 	if err != nil {
+		stdin_pipe.Close()
+		stdout_pipe.Close()
 		return nil, err
+	}
+	defer stderr_writer.Close()
+	command.Stderr = stderr_writer
+
+	closeOutput := func() {
+		stdout_pipe.Close()
+		stderr_pipe.Close()
 	}
 
 	input_chan := make(chan string, 10)
@@ -165,11 +180,20 @@ func (self *ShellManager) newShellSession(
 
 	err = vql_subsystem.GetRootScope(scope).AddDestructor(res.Close)
 	if err != nil {
+		stdin_pipe.Close()
+		closeOutput()
 		return nil, err
 	}
 
-	wg.Add(1)
-	go pumpFromPipeToOutput(sub_ctx, wg, stdout_pipe, func(data []byte) {
+	err = command.Start()
+	if err != nil {
+		closeOutput()
+		return nil, err
+	}
+
+	readers := &sync.WaitGroup{}
+	readers.Add(2)
+	go pumpFromPipeToOutput(sub_ctx, readers, stdout_pipe, func(data []byte) {
 		res.updateStat(func(in *ShellSession) {
 			in.TotalBytesStdout += len(data)
 		})
@@ -183,8 +207,7 @@ func (self *ShellManager) newShellSession(
 		}
 	})
 
-	wg.Add(1)
-	go pumpFromPipeToOutput(sub_ctx, wg, stderr_pipe, func(data []byte) {
+	go pumpFromPipeToOutput(sub_ctx, readers, stderr_pipe, func(data []byte) {
 		res.updateStat(func(in *ShellSession) {
 			in.TotalBytesStderr += len(data)
 		})
@@ -222,28 +245,23 @@ func (self *ShellManager) newShellSession(
 		}
 	})
 
-	err = command.Start()
-	if err != nil {
-		return nil, err
-	}
-
-	// Wait for the command to exit then quit all the contexts and
-	// pumping routines.
-	wg.Add(1)
 	go func() {
-		defer wg.Done()
-
+		// A child may inherit the pipes and keep them open after the
+		// shell exits. Use the command's normal drain limit in that case.
+		stop := context.AfterFunc(sub_ctx, closeOutput)
 		err := command.Wait()
 		if err != nil {
 			scope.Log("shell_session: command exited with %v", err)
 		}
-	}()
 
-	// When all the pumping functions are finished, then close the
-	// output channel to finish the query.
-	go func() {
-		defer cancel()
-
+		timer := time.AfterFunc(command.WaitDelay, closeOutput)
+		readers.Wait()
+		if !timer.Stop() && sub_ctx.Err() == nil {
+			scope.Log("shell_session: timed out draining command output")
+		}
+		stop()
+		closeOutput()
+		cancel()
 		wg.Wait()
 		close(res.output)
 	}()
