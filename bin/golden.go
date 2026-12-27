@@ -73,7 +73,7 @@ var (
 	golden_command_directory = golden_command.Arg(
 		"directory", "Golden file directory path").Required().String()
 
-	golden_command_filter = golden_command.Flag("filter", "A regex to filter the test files").
+	golden_command_filter = golden_command.Flag("filter", "Only run test files with this name prefix").
 				String()
 
 	golden_env_map = golden_command.Flag("env", "Environment for the query.").
@@ -353,7 +353,35 @@ func runTest(fixture *testFixture, sm *services.Service,
 	return result, api.PurgeCache()
 }
 
+// A missing directory or an unmatched filter must not produce a passing run.
+func goldenFiles(root, prefix string) ([]string, error) {
+	var files []string
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".in.yaml") &&
+			strings.HasPrefix(entry.Name(), prefix) {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no golden tests found in %q matching prefix %q", root, prefix)
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
 func doGolden() error {
+	file_paths, err := goldenFiles(*golden_command_directory, *golden_command_filter)
+	if err != nil {
+		return err
+	}
+
 	closer := utils.MockTime(utils.NewMockClock(time.Unix(1590938885, 10)))
 	defer closer()
 
@@ -401,24 +429,6 @@ func doGolden() error {
 	}
 	defer sm.Close()
 
-	var file_paths []string
-
-	err = filepath.Walk(*golden_command_directory, func(file_path string, info os.FileInfo, err error) error {
-		if *golden_command_filter != "" &&
-			!strings.HasPrefix(filepath.Base(file_path), *golden_command_filter) {
-			return nil
-		}
-
-		if !strings.HasSuffix(file_path, ".in.yaml") {
-			return nil
-		}
-
-		file_paths = append(file_paths, file_path)
-		return nil
-	})
-
-	// Run the test cases in a predictable way
-	sort.Strings(file_paths)
 	logger.Info("<green>Testing %v test cases</>", len(file_paths))
 
 	for _, file_path := range file_paths {
@@ -428,7 +438,7 @@ func doGolden() error {
 		default:
 		}
 
-		fmt.Fprintf(os.Stderr, "Opening %v", file_path)
+		fmt.Fprintf(os.Stderr, "Opening %v\n", file_path)
 		data, err := ioutil.ReadFile(file_path)
 		if err != nil {
 			return fmt.Errorf("Reading file: %w", err)
@@ -436,7 +446,7 @@ func doGolden() error {
 
 		fixture, err := parseFixture(data)
 		if err != nil {
-			return fmt.Errorf("Unmarshal input file: %w", err)
+			return fmt.Errorf("Unmarshal input file %s: %w", file_path, err)
 		}
 
 		result, err := runTest(&fixture, sm, config_obj)
@@ -469,10 +479,6 @@ func doGolden() error {
 				return fmt.Errorf("Unable to write golden file: %w", err)
 			}
 		}
-	}
-
-	if err != nil {
-		return fmt.Errorf("golden error FAIL: %w", err)
 	}
 
 	if len(failures) > 0 {
@@ -715,9 +721,12 @@ func parseFixture(data []byte) (res testFixture, err error) {
 	res.ConfigPatches = n.ConfigPatches
 	res.Parameters = n.Parameters
 	res.Transforms = n.Transforms
-	for _, node := range n.Queries {
-		if node.Kind != yaml.ScalarNode {
-			continue
+	if len(n.Queries) == 0 {
+		return res, fmt.Errorf("golden fixture has no queries")
+	}
+	for i, node := range n.Queries {
+		if node.Kind != yaml.ScalarNode || strings.TrimSpace(node.Value) == "" {
+			return res, fmt.Errorf("expected a non-empty query at index %d", i)
 		}
 
 		res.Queries = append(res.Queries, queryDesc{

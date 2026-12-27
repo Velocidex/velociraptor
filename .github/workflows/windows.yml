@@ -1,13 +1,48 @@
 name: Windows Test
 on:
   pull_request:
+  # Runs on master fill the Go caches. Pull requests only read them, so
+  # nobody waits for a cache to be saved.
+  push:
+    branches: [master]
   workflow_dispatch:
 
+# A new push to a pull request replaces the run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  build:
-    name: Windows Test
+  windows:
+    name: Windows ${{ matrix.suite }}
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, golden]
+    env:
+      # D: is much faster than C: on the hosted runners.
+      GOCACHE: D:\go\cache
+      GOMODCACHE: D:\go\mod
+      GOTMPDIR: D:\go\tmp
+
     steps:
+    - name: Create the Go directories
+      shell: cmd
+      run: mkdir D:\go\cache D:\go\mod D:\go\tmp
+
+    - name: Create the first service
+      if: matrix.suite != 'unit'
+      shell: cmd
+      # Windows writes a new event to the log file after about 30
+      # seconds, so do this first.
+      run: |
+        wevtutil.exe cl System || exit /b 1
+        sc.exe create TestingDetection1 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 1" || exit /b 1
+
     - name: Check out code into the Go module directory
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       with:
@@ -17,15 +52,28 @@ jobs:
       uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
       with:
         go-version: "^1.27.2"
-
-        # Caching seems to really slow down the build due to the time
-        # taken to save the cache.
+        # Cached below, because setup-go also saves in pull requests.
         cache: false
-      id: go
+
+    - name: Restore Go modules
+      id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\mod
+        key: win-${{ matrix.suite }}-mod-${{ hashFiles('go.sum') }}
+        restore-keys: win-${{ matrix.suite }}-mod-
+
+    - name: Restore Go build cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\cache
+        key: win-${{ matrix.suite }}-build-${{ github.sha }}
+        restore-keys: win-${{ matrix.suite }}-build-
 
     - name: Check Plugin Versions
+      id: versions
+      if: matrix.suite == 'unit'
       shell: bash
-      if: always()
       # Check the last 3 commits for API changes.
       run: |
         pip install pyyaml
@@ -33,100 +81,224 @@ jobs:
 
     - name: Configure test environment
       shell: cmd
-      if: always()
       run: |
-        echo %PATH%
-        echo %GOPATH%
-        subst X: %CD%
-        mklink c:\Users\link c:\Windows
-        mkdir "C:\Program Files\Velociraptor"
-        mkdir c:\tmp
-        mkdir c:\adstest\test
-        echo "This is a test of a folder ADS! Its resident too!" > c:\adstest\test:test.txt
-        echo Hello > C:\hello.txt
-        echo HelloADS > C:\hello.txt:myads
-        fsutil file setshortname C:\hello.txt hi.txt
-        wevtutil.exe cl System
-        sc.exe create TestingDetection1 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 1"
-        echo "VSStest" > c:\Users\test.txt
-        echo "VSStest2" > c:\Users\test2.txt
-        regedit /S artifacts/testdata/windows/init.reg
+        subst X: %CD% || exit /b 1
+        mklink c:\Users\link c:\Windows || exit /b 1
+        if not exist "C:\Program Files\Velociraptor" (mkdir "C:\Program Files\Velociraptor" || exit /b 1)
+        if not exist c:\tmp (mkdir c:\tmp || exit /b 1)
+        if not exist c:\adstest\test (mkdir c:\adstest\test || exit /b 1)
+        (echo "This is a test of a folder ADS! Its resident too!" > c:\adstest\test:test.txt) || exit /b 1
+        (echo Hello > C:\hello.txt) || exit /b 1
+        (echo HelloADS > C:\hello.txt:myads) || exit /b 1
+        fsutil file setshortname C:\hello.txt hi.txt || exit /b 1
+        (echo "VSStest" > c:\Users\test.txt) || exit /b 1
+        (echo "VSStest2" > c:\Users\test2.txt) || exit /b 1
+        regedit /S artifacts/testdata/windows/init.reg || exit /b 1
 
-    - name: Build
-      if: success()
+    - name: Build assets
       shell: bash
-      run: |
-        go run make.go -v BasicAssets
-        go run make.go -v WindowsTest
+      run: go run make.go -v BasicAssets
 
-    - name: Prepare second stage
-      if: success()
-      shell: cmd
-      # We have to wait a short time between the service creation
-      # event to be flushed to disk. Hopefully building the test
-      # binary takes long enough.
-
-      # Creating a second service - in the end we have
-      # TestingDetection2 in current logs, TestingDetection1 in
-      # previously cleared logs (but in VSS).
-      run: |
-        vssadmin create shadow /for=c:
-        echo "VSStest2 with more data" > c:\Users\test2.txt
-        echo Clearing the event logs
-        wevtutil.exe cl System
-        wevtutil.exe cl security
-
-        echo Create second service.
-        sc.exe create TestingDetection2 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 2"
-
-    - name: Test
+    - name: Unit tests
+      id: unit
+      if: matrix.suite == 'unit'
       shell: bash
-      if: success()
       env:
         # Disable CGO for building tests - it takes too long and it is
         # not needed (mainly disables Yara building again).
         CGO_ENABLED: "0"
+      # Reuse compiled packages, but execute the tests on every run.
+      run: go test -count=1 -short -v -ldflags=-s -tags "velomain server_vql" ./...
 
+    - name: Build golden runner with the race detector
+      if: matrix.suite != 'unit'
+      shell: bash
+      run: go run make.go -v WindowsTest
+
+    - name: Prepare second stage
+      if: matrix.suite != 'unit'
+      shell: cmd
+      # Creating a second service - in the end we have
+      # TestingDetection2 in current logs, TestingDetection1 in
+      # previously cleared logs (but in VSS).
       run: |
-        # Only run short tests on CI because the CI machines are slow
-        go test -short -v ./... --tags "velomain server_vql" -p 2
+        python scripts\wait_for_event_log.py TestingDetection1 || exit /b 1
+        vssadmin create shadow /for=c: || exit /b 1
+        (echo "VSStest2 with more data" > c:\Users\test2.txt) || exit /b 1
+        echo Clearing the event logs
+        wevtutil.exe cl System || exit /b 1
+        wevtutil.exe cl security || exit /b 1
+
+        echo Create second service.
+        sc.exe create TestingDetection2 binPath="%COMSPEC% /Q /c echo 'COMSPEC testing 2" || exit /b 1
 
     - name: Test Golden Generic
+      id: generic
+      if: matrix.suite != 'unit'
       shell: cmd
-      if: success()
-      # We depend on the second service logs to be flushed to disk -
-      # hopefulling the unit tests take long enough for this to
-      # happen.
-
       # Create a second VSS right before testing - in most cases the
       # second VSS is identical to C: and VSS artifacts should
       # **always** prefer to emit C: based locations over VSS paths.
       run: |
-        vssadmin create shadow /for=c:
-
-        echo Running OS generic tests.
+        vssadmin create shadow /for=c: || exit /b 1
         output\velociraptor.exe -v golden X:\artifacts\testdata\server\testcases\ --env srcDir=X:\ --config X:\artifacts\testdata\windows\github_actions.config.yaml
 
     - name: Test Golden Windows
+      id: windows
+      # Also run when the generic tests failed, to see all failures at once.
+      if: matrix.suite != 'unit' && !cancelled() && steps.generic.outcome != 'skipped'
       shell: cmd
-      if: success()
       run: |
-        echo Running windows specific tests.
+        python scripts\wait_for_event_log.py TestingDetection2 || exit /b 1
         output\velociraptor.exe -v golden X:\artifacts\testdata\windows\ --env srcDir=X:\ --config X:\artifacts\testdata\windows\github_actions.config.yaml
 
-    - name: Upload Build Artifacts
-      if: always()
+    # A skipped step alone does not fail a job. Check the steps required
+    # for this suite before reporting success to branch protection.
+    - name: Verify Windows test results
+      if: "!cancelled()"
       shell: bash
       run: |
-        mkdir -p artifact_output/windows/
-        cp artifacts/testdata/windows/*.out* artifact_output/windows/
+        case "${{ matrix.suite }}" in
+          unit)
+            echo "Plugin versions: ${{ steps.versions.outcome }}, unit tests: ${{ steps.unit.outcome }}"
+            test "${{ steps.versions.outcome }}" = success &&
+              test "${{ steps.unit.outcome }}" = success
+            ;;
+          golden)
+            echo "Generic: ${{ steps.generic.outcome }}, Windows: ${{ steps.windows.outcome }}"
+            test "${{ steps.generic.outcome }}" = success &&
+              test "${{ steps.windows.outcome }}" = success
+            ;;
+          *) exit 1 ;;
+        esac
 
-        mkdir -p artifact_output/server/
-        cp artifacts/testdata/server/testcases/*.out* artifact_output/server/
+    - name: Collect changed outputs from failed golden suites
+      id: collect
+      if: >-
+        matrix.suite == 'golden' && !cancelled() &&
+        (steps.generic.outcome == 'failure' || steps.windows.outcome == 'failure')
+      shell: bash
+      run: |
+        mkdir artifact_output
+        echo "Generic: ${{ steps.generic.outcome }}" > artifact_output/manifest.txt
+        echo "Windows: ${{ steps.windows.outcome }}" >> artifact_output/manifest.txt
 
-    - name: StoreBinaries
+        # The checkout already contains expected outputs, even for tests
+        # that never ran. Keep only changed or new files from failed suites.
+        outputs=()
+        if [ "${{ steps.generic.outcome }}" = failure ]; then
+          outputs+=('artifacts/testdata/server/testcases/*.out.yaml')
+        fi
+        if [ "${{ steps.windows.outcome }}" = failure ]; then
+          outputs+=('artifacts/testdata/windows/*.out.yaml')
+        fi
+        git diff --name-only -z --diff-filter=AM HEAD -- "${outputs[@]}" > "$RUNNER_TEMP/golden-files"
+        git ls-files --others -z -- "${outputs[@]}" >> "$RUNNER_TEMP/golden-files"
+        while IFS= read -r -d '' file; do
+          dest="artifact_output/${file#artifacts/testdata/}"
+          mkdir -p "$(dirname "$dest")"
+          cp "$file" "$dest"
+        done < "$RUNNER_TEMP/golden-files"
+
+    - name: Store golden output
+      if: "!cancelled() && steps.collect.outcome == 'success'"
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-      if: always()
       with:
-        name: artifact
+        name: artifact-${{ matrix.suite }}
         path: artifact_output
+
+    # Also save when a test failed, so that one flaky test does not make
+    # the following runs slow.
+    - name: Save Go modules
+      if: github.ref == 'refs/heads/master' && !cancelled() && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\mod
+        key: win-${{ matrix.suite }}-mod-${{ hashFiles('go.sum') }}
+
+    - name: Save Go build cache
+      if: github.ref == 'refs/heads/master' && !cancelled()
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: D:\go\cache
+        key: win-${{ matrix.suite }}-build-${{ github.sha }}
+
+  # Keep the existing required check name. Run even when a dependency
+  # fails or is skipped so a missing result cannot satisfy the check.
+  windows-required:
+    name: Windows Test
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+    - name: Require both Windows suites
+      run: test "${{ needs.windows.result }}" = success
+
+  linux-race:
+    name: Linux race detector (advisory)
+    runs-on: ubuntu-latest
+    # Remove this line when the known races are fixed.
+    continue-on-error: true
+
+    steps:
+    - name: Check out code into the Go module directory
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+    - name: Set up Go 1.27
+      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
+      with:
+        go-version: "^1.27.2"
+        cache: false
+
+    - name: Restore Go modules
+      id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: linux-race-mod-${{ hashFiles('go.sum') }}
+        restore-keys: linux-race-mod-
+
+    - name: Restore Go build cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: linux-race-build-${{ github.sha }}
+        restore-keys: linux-race-build-
+
+    - name: Build assets
+      run: go run make.go -v BasicAssets
+
+    - name: Unit tests
+      id: unit
+      run: go test -race -count=1 -short -v -tags "velomain server_vql" ./...
+
+    - name: Test Golden Generic
+      id: generic
+      if: "!cancelled()"
+      run: |
+        go build -race -o output/velociraptor -ldflags="-w -s" -tags "velomain server_vql extras disable_grpc_modules goexperiment.nojsonv2 release yara" ./bin/
+        output/velociraptor -v golden artifacts/testdata/server/testcases/ --env srcDir=$PWD --config artifacts/testdata/windows/test.config.yaml
+
+    - name: Report Linux race results
+      if: "!cancelled()"
+      run: |
+        results="Linux race detector (advisory) — unit: ${{ steps.unit.outcome }}, golden: ${{ steps.generic.outcome }}"
+        echo "$results" >> "$GITHUB_STEP_SUMMARY"
+        if [ "${{ steps.unit.outcome }}" != success ] || [ "${{ steps.generic.outcome }}" != success ]; then
+          echo "::warning::$results"
+          exit 1
+        fi
+
+    - name: Save Go modules
+      if: github.ref == 'refs/heads/master' && !cancelled() && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: linux-race-mod-${{ hashFiles('go.sum') }}
+
+    - name: Save Go build cache
+      if: github.ref == 'refs/heads/master' && !cancelled()
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: linux-race-build-${{ github.sha }}
