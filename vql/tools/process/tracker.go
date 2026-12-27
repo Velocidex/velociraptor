@@ -322,6 +322,11 @@ func (self *ProcessTracker) doFullSync(
 	sync_start := utils.GetTime().Now().UTC()
 
 	all_updates := make(map[string]*ProcessEntry)
+
+	// The ids in the order they arrived. The order in which records
+	// enter the LRU decides which are evicted first so it should not
+	// depend on the map.
+	ids := []string{}
 	all_updates_dict := ordereddict.NewDict()
 	all_links := make(map[string]string)
 
@@ -340,6 +345,9 @@ func (self *ProcessTracker) doFullSync(
 			continue
 		}
 
+		if _, pres := all_updates[record.Id]; !pres {
+			ids = append(ids, record.Id)
+		}
 		all_updates[record.Id] = record
 
 		// A link to the real ID
@@ -347,7 +355,8 @@ func (self *ProcessTracker) doFullSync(
 	}
 
 	// Second pass we need to resolve the parent pid into real ids.
-	for real_id, record := range all_updates {
+	for _, real_id := range ids {
+		record := all_updates[real_id]
 		// Is the parent in the current live set?
 		parent_id, pres := all_links[record.ParentId]
 		if pres {
@@ -384,7 +393,8 @@ func (self *ProcessTracker) doFullSync(
 
 	// In the third pass we update the parent entries with the new
 	// child Id
-	for real_id, record := range all_updates {
+	for _, real_id := range ids {
+		record := all_updates[real_id]
 		parent, pres := all_updates[record.ParentId]
 		if pres {
 			// TODO merge existing children from LRU entry
@@ -401,7 +411,8 @@ func (self *ProcessTracker) doFullSync(
 
 	// Now update the entries for all new full sync entries - these
 	// override the known set
-	for real_id, record := range all_updates {
+	for _, real_id := range ids {
+		record := all_updates[real_id]
 		self.lookup.Set(real_id, record)
 
 		// Set the links to the real entry

@@ -442,21 +442,17 @@ func (self *EventTable) _RunQuery(
 }
 
 func (self *EventTable) startLoadFileLoop(
-	ctx context.Context, config_obj *config_proto.Config) error {
+	ctx context.Context,
+	config_obj *config_proto.Config,
+	notifier services.Notifier,
+	notification <-chan bool, remove func()) {
 
-	notifier, err := services.GetNotifier(config_obj)
-	if err != nil {
-		return err
-	}
-
-	// Debounce file load through the notifier.
-	notification, remove := notifier.ListenForNotification(loadFileQueue(config_obj))
-	defer remove()
+	defer func() { remove() }()
 
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 
 			// Debounced file load notification.
 		case <-notification:
@@ -474,7 +470,7 @@ func (self *EventTable) startLoadFileLoop(
 	}
 }
 
-// Main loop.
+// Register local listeners before returning so early changes are not lost.
 func (self *EventTable) Start(
 	ctx context.Context,
 	wg *sync.WaitGroup, config_obj *config_proto.Config) error {
@@ -484,46 +480,60 @@ func (self *EventTable) Start(
 		return err
 	}
 
+	notifier, err := services.GetNotifier(config_obj)
+	if err != nil {
+		return err
+	}
+
+	// Debounce file load through the notifier.
+	notification, remove := notifier.ListenForNotification(
+		loadFileQueue(config_obj))
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 
-		err := self.startLoadFileLoop(ctx, config_obj)
-		if err != nil {
-			logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
-			logger.Error("startLoadFileLoop: %v", err)
-		}
+		self.startLoadFileLoop(
+			ctx, config_obj, notifier, notification, remove)
 	}()
 
 	events, cancel := journal.Watch(
 		ctx, artifacts.ARTIFACT_MODIFICATION,
 		"server_monitoring_service")
-	defer cancel()
 
 	metadata_mod_event, metadata_mod_event_cancel := journal.Watch(
 		ctx, artifacts.CLIENT_METADATA_MODIFICATION,
 		"server_monitoring_service")
-	defer metadata_mod_event_cancel()
 
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer self.Close()
+		defer cancel()
+		defer metadata_mod_event_cancel()
 
-		case event, ok := <-metadata_mod_event:
-			if !ok {
-				return nil
+		for {
+			select {
+			case <-ctx.Done():
+				return
+
+			case event, ok := <-metadata_mod_event:
+				if !ok {
+					return
+				}
+				self.ProcessServerMetadataModificationEvent(
+					ctx, config_obj, event)
+
+			case event, ok := <-events:
+				if !ok {
+					return
+				}
+				self.ProcessArtifactModificationEvent(ctx, config_obj, event)
 			}
-			self.ProcessServerMetadataModificationEvent(
-				ctx, config_obj, event)
-
-		case event, ok := <-events:
-			if !ok {
-				return nil
-			}
-			self.ProcessArtifactModificationEvent(ctx, config_obj, event)
 		}
-	}
+	}()
+
+	return nil
 }
 
 // Bring up the server monitoring service.
@@ -563,17 +573,9 @@ func NewServerMonitoringService(
 		tracer:     NewQueryTracer(),
 	}
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		defer manager.Close()
-
-		err := manager.Start(ctx, wg, config_obj)
-		if err != nil {
-			logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
-			logger.Error("NewServerMonitoringService: %v", err)
-		}
-	}()
+	if err := manager.Start(ctx, wg, config_obj); err != nil {
+		return nil, err
+	}
 
 	return manager, manager.Update(ctx, config_obj, "", artifacts)
 }

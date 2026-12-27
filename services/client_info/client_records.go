@@ -146,9 +146,9 @@ func (self *clientRecord) Modify(
 	self.record = new_record.ClientInfo
 	self.record_version++
 
-	// Mark the store dirty - doesn't have to be right away but should
-	// happen soon.
-	go self.owner.SetDirty()
+	// Mark the store dirty right away: a snapshot is only written on
+	// shutdown when the store is dirty.
+	self.owner.SetDirty()
 
 	return nil
 }

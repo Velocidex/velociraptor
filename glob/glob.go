@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -405,9 +406,18 @@ func (self *Globber) ExpandWithContext(
 			}
 		}
 
-		for name, nexts := range children {
+		// Visit the children in a stable order. The order decides which
+		// path is reported first and, when links form a cycle, which
+		// paths are reported at all.
+		names := make([]string, 0, len(children))
+		for name := range children {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+
+		for _, name := range names {
 			next_path := root.Append(name)
-			for _, next := range nexts {
+			for _, next := range children[name] {
 				for f := range next.ExpandWithContext(
 					ctx, scope, config_obj, next_path, accessor) {
 					select {

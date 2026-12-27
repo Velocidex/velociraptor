@@ -31,6 +31,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Velocidex/ordereddict"
@@ -73,20 +74,14 @@ type Store struct {
 
 	uuid int64
 
-	dirty bool
+	// Does not need the lock, so a record can mark the store while it
+	// holds its own lock.
+	dirty atomic.Bool
 }
 
 func (self *Store) SetDirty() {
-	self.mu.Lock()
-	defer self.mu.Unlock()
-	self._SetDirty()
-}
-
-func (self *Store) _SetDirty() {
-	self.dirty = true
+	self.dirty.Store(true)
 	clientInfoDirty.WithLabelValues(self.config_obj.OrgId).Set(1.0)
-
-	self.dirty = true
 }
 
 func (self *Store) Keys() []string {
@@ -105,7 +100,7 @@ func (self *Store) Remove(
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
-	self._SetDirty()
+	self.SetDirty()
 	delete(self.data, client_id)
 }
 
@@ -179,7 +174,7 @@ func (self *Store) SetRecord(
 
 	self.mu.Lock()
 	self.data[record.ClientId] = self.newClientRecord(copy)
-	self._SetDirty()
+	self.SetDirty()
 	self.mu.Unlock()
 
 	return nil
@@ -211,7 +206,7 @@ func (self *Store) LoadFromSnapshot(
 	now := time.Now()
 
 	self.data = make(map[string]*clientRecord)
-	self.dirty = false
+	self.dirty.Store(false)
 	clientInfoDirty.WithLabelValues(config_obj.OrgId).Set(0.0)
 
 	// Highly optimized reader for speed.
@@ -282,7 +277,7 @@ func (self *Store) SaveSnapshot(
 	self.mu.Lock()
 
 	// Noop - nothing needs to be done if we are not dirty
-	if !self.dirty {
+	if !self.dirty.Load() {
 		self.mu.Unlock()
 		return nil
 	}
@@ -294,7 +289,7 @@ func (self *Store) SaveSnapshot(
 		})
 	}
 
-	self.dirty = false
+	self.dirty.Store(false)
 	clientInfoDirty.WithLabelValues(config_obj.OrgId).Set(0)
 	self.mu.Unlock()
 
@@ -488,7 +483,7 @@ func (self *Store) LoadSnapshotFromLegacyData(
 		_, pres := self.data[client_id]
 		if !pres {
 			self.data[client_id] = self.newClientRecord(client_info)
-			self._SetDirty()
+			self.SetDirty()
 		}
 		self.mu.Unlock()
 
