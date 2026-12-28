@@ -32,11 +32,12 @@ type RepositoryManager struct {
 	metadata          *metadataManager
 }
 
-func (self *RepositoryManager) NewRepository() services.Repository {
+func (self *RepositoryManager) NewRepository(name string) services.Repository {
 	result := &Repository{
 		Data:       make(map[string]*artifacts_proto.Artifact),
 		config_obj: self.config_obj,
 		metadata:   self.metadata,
+		name:       name,
 	}
 
 	return result
@@ -212,7 +213,7 @@ func (self *RepositoryManager) SetArtifactFile(
 	}
 
 	// Ensure that the artifact is correct by parsing it.
-	tmp_repository := self.NewRepository()
+	tmp_repository := self.NewRepository("tmp")
 	artifact_definition, err := tmp_repository.LoadYaml(
 		definition, services.ArtifactOptions{
 			ValidateArtifact:  true,
@@ -387,6 +388,9 @@ func _newRepositoryManager(
 		Data:       make(map[string]*artifacts_proto.Artifact),
 		config_obj: config_obj,
 		metadata:   NewMetadataManager(ctx, config_obj),
+
+		// This is the root repository - it has no name.
+		name: "",
 	}
 
 	// Start the metadata housekeeping loop.

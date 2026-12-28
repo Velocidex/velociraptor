@@ -282,7 +282,7 @@ func createDownloadFile(
 		defer zip_writer.Close()
 
 		err := downloadFlowToZip(ctx, scope, config_obj, format,
-			client_id, path_specs.NewUnsafeFilestorePath(),
+			client_id, path_specs.NewFilestorePath(),
 			flow_id, expand_sparse, zip_writer)
 		if err != nil {
 			logger := logging.GetLogger(config_obj, &logging.GUIComponent)
@@ -494,7 +494,7 @@ func copyUploadFiles(
 				row.Update("_Components", container_components)
 
 				// Where to read the file from.
-				src = path_specs.NewUnsafeFilestorePath(components...).
+				src = path_specs.NewFilestorePath(components...).
 					SetType(api.PATH_TYPE_FILESTORE_ANY)
 				dest = dest.AddChild(container_components...)
 
@@ -545,7 +545,7 @@ func copyUploadFiles(
 				// to refer to the components in the zip file.
 
 				row.Update("_Components", components[4:])
-				src = path_specs.NewUnsafeFilestorePath(components...).
+				src = path_specs.NewFilestorePath(components...).
 					SetType(api.PATH_TYPE_FILESTORE_ANY)
 				dest = dest.AddChild(components[4:]...)
 
@@ -837,7 +837,7 @@ func createHuntDownloadFile(
 
 		err = zip_writer.WriteJSON(
 			paths.ZipPathFromFSPathSpec(
-				path_specs.NewUnsafeFilestorePath().AddChild("hunt_info")),
+				path_specs.NewFilestorePath().AddChild("hunt_info")),
 			hunt_details)
 		if err != nil {
 			return
@@ -880,7 +880,7 @@ func createHuntDownloadFile(
 				sub_ctx, config_obj, client_id) + "-" + client_id
 			err := downloadFlowToZip(
 				sub_ctx, scope, config_obj, format, client_id,
-				path_specs.NewUnsafeFilestorePath(hostname),
+				path_specs.NewFilestorePath(hostname),
 				flow_id, expand_sparse, zip_writer)
 			if err != nil {
 				logging.GetLogger(config_obj, &logging.FrontendComponent).
@@ -923,7 +923,7 @@ func generateCombinedResults(
 	// Export aggregate CSV and JSON files for all clients.
 	for _, artifact_source := range hunt_details.ArtifactSources {
 		// Figure out where to write it
-		path_manager := path_specs.NewUnsafeFilestorePath(
+		path_manager := path_specs.NewFilestorePath(
 			"results", "All "+artifact_source)
 
 		json_writer, csv_writer := getWriters(

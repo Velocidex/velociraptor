@@ -335,7 +335,7 @@ func doCp(path, accessor string, dump_dir string) error {
 		}
 
 	case "fs":
-		output_path_spec := path_specs.NewSafeFilestorePath(output_path)
+		output_path_spec := path_specs.NewFilestorePath(output_path)
 		builder.Uploader = uploader.NewFileStoreUploader(
 			config_obj,
 			file_store.GetFileStore(config_obj),

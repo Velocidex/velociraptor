@@ -41,9 +41,9 @@ var testcases = []testCases{
 			"Hello", "{this is a test}",
 		}},
 	{name: "FSPathSpec",
-		in: path_specs.NewUnsafeFilestorePath("Hello", "World")},
+		in: path_specs.NewFilestorePath("Hello", "World")},
 	{name: "FSPathSpec With type",
-		in: path_specs.NewUnsafeFilestorePath("Hello", "World").
+		in: path_specs.NewFilestorePath("Hello", "World").
 			SetType(api.PATH_TYPE_FILESTORE_DOWNLOAD_ZIP)},
 	{name: "DSPathSpec",
 		in: path_specs.NewUnsafeDatastorePath("Hello", "World")},

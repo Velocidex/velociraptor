@@ -73,8 +73,11 @@ func (self VerifyFunction) Call(ctx context.Context,
 			repository = cached_repository
 		} else {
 			// Make a local copy.
-			repository = repository.Copy()
-
+			repository, err = repository.Copy(arg.Repository)
+			if err != nil {
+				scope.Log("verify: %v", err)
+				return vfilter.Null{}
+			}
 			// Cache for next time.
 			vql_subsystem.CacheSet(scope,
 				vql_server.REPOSITORY_CACHE_TAG+arg.Repository, repository)
@@ -82,7 +85,11 @@ func (self VerifyFunction) Call(ctx context.Context,
 
 	} else {
 		// Operate on a copy of the global repository
-		repository = repository.Copy()
+		repository, err = repository.Copy("copy")
+		if err != nil {
+			scope.Log("verify: %v", err)
+			return vfilter.Null{}
+		}
 	}
 
 	if arg.Query != "" {

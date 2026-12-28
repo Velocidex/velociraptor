@@ -73,7 +73,7 @@ func (self *PluginTestSuite) TestArtifactsSyntax() {
 	repository, err := manager.GetGlobalRepository(ConfigObj)
 	assert.NoError(self.T(), err)
 
-	new_repository := manager.NewRepository()
+	new_repository := manager.NewRepository("tmp")
 	new_repository.SetParent(repository, ConfigObj)
 
 	names, err := repository.List(self.Ctx, ConfigObj)

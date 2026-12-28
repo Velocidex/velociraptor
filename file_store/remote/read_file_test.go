@@ -26,7 +26,7 @@ func newTestFileReader(t *testing.T, data []byte, maxRecvSize uint64) (*FileRead
 	configObj.ApiConfig.MaxGrpcRecvSize = maxRecvSize
 
 	reader := &FileReader{
-		filename:   path_specs.NewSafeFilestorePath("test", "remote-read").SetType(api.PATH_TYPE_FILESTORE_ANY),
+		filename:   path_specs.NewFilestorePath("test", "remote-read").SetType(api.PATH_TYPE_FILESTORE_ANY),
 		ctx:        context.Background(),
 		config_obj: configObj,
 		factory: func() (api_proto.APIClient, func() error, error) {

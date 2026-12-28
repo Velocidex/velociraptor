@@ -17,7 +17,7 @@ var (
 				SetType(api.PATH_TYPE_DATASTORE_PROTO).
 				SetTag("ClientIndex")
 
-	FLOWS_JOUNRNAL = path_specs.NewSafeFilestorePath("flows_journal").
+	FLOWS_JOUNRNAL = path_specs.NewFilestorePath("flows_journal").
 			SetType(api.PATH_TYPE_FILESTORE_JSON)
 
 	// An index of all the hunts and clients.
@@ -30,17 +30,17 @@ var (
 	NOTEBOOK_ROOT = path_specs.NewSafeDatastorePath("notebooks").
 			SetType(api.PATH_TYPE_DATASTORE_JSON)
 
-	BACKUPS_ROOT = path_specs.NewSafeFilestorePath("backups").
+	BACKUPS_ROOT = path_specs.NewFilestorePath("backups").
 			SetType(api.PATH_TYPE_FILESTORE_ANY)
 
-	DOWNLOADS_ROOT = path_specs.NewUnsafeFilestorePath("downloads").
+	DOWNLOADS_ROOT = path_specs.NewFilestorePath("downloads").
 			SetType(api.PATH_TYPE_FILESTORE_DOWNLOAD_ZIP)
 
 	CLIENTS_ROOT = path_specs.NewUnsafeDatastorePath("clients").
 			SetType(api.PATH_TYPE_DATASTORE_PROTO)
 
 	// Stores a snapshot of all client records
-	CLIENTS_INFO_SNAPSHOT = path_specs.NewUnsafeFilestorePath(
+	CLIENTS_INFO_SNAPSHOT = path_specs.NewFilestorePath(
 		"client_info", "snapshot").
 		SetType(api.PATH_TYPE_FILESTORE_JSON)
 
@@ -61,23 +61,23 @@ var (
 
 	// The public directory is exported without authentication and
 	// is used to distribute the client binaries.
-	PUBLIC_ROOT = path_specs.NewUnsafeFilestorePath("public").
+	PUBLIC_ROOT = path_specs.NewFilestorePath("public").
 			SetType(api.PATH_TYPE_FILESTORE_ANY)
 
-	TEMP_ROOT = path_specs.NewUnsafeFilestorePath("temp").
+	TEMP_ROOT = path_specs.NewFilestorePath("temp").
 			SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 	// Timelines
 	TIMELINE_URN = path_specs.NewSafeDatastorePath("timelines").
 			SetType(api.PATH_TYPE_DATASTORE_JSON)
 
-	SERVER_MONITORING_ROOT = path_specs.NewSafeFilestorePath(
+	SERVER_MONITORING_ROOT = path_specs.NewFilestorePath(
 		"server_artifacts")
-	SERVER_MONITORING_LOGS_ROOT = path_specs.NewSafeFilestorePath(
+	SERVER_MONITORING_LOGS_ROOT = path_specs.NewFilestorePath(
 		"server_artifact_logs")
 
 	// Filestore paths for artifacts must begin with this prefix.
-	ARTIFACT_DEFINITION_PREFIX = path_specs.NewSafeFilestorePath(
+	ARTIFACT_DEFINITION_PREFIX = path_specs.NewFilestorePath(
 		"artifact_definitions").
 		SetType(api.PATH_TYPE_FILESTORE_YAML)
 

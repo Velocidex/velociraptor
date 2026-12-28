@@ -85,7 +85,7 @@ func (self *InventoryService) getTool(
 
 	if match == nil {
 		return nil, utils.Wrap(utils.NotFoundError,
-			"Tool %v not declared in inventory.", tool)
+			"Tool %v not declared in inventory.", tool_name)
 	}
 	return proto.Clone(match).(*artifacts_proto.Tool), nil
 }

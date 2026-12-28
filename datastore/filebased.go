@@ -286,7 +286,7 @@ func (self *FileBaseDataStore) ListChildren(
 
 		if child.IsDir() {
 			name := UncompressComponent(db, config_obj, child.Name())
-			result = append(result, urn.AddUnsafeChild(name).SetDir())
+			result = append(result, urn.AddChild(name).SetDir())
 			continue
 		}
 
@@ -305,7 +305,7 @@ func (self *FileBaseDataStore) ListChildren(
 			continue
 
 		} else {
-			child_pathspec = urn.AddUnsafeChild(name).SetType(spec_type)
+			child_pathspec = urn.AddChild(name).SetType(spec_type)
 		}
 
 		result = append(result, child_pathspec)

@@ -109,7 +109,7 @@ func (self *DeleteFileStore) Call(ctx context.Context,
 		err = file_store_factory.Delete(&t)
 
 	case *accessors.OSPath:
-		path_spec := path_specs.NewSafeFilestorePath(t.Components...).
+		path_spec := path_specs.NewFilestorePath(t.Components...).
 			SetType(api.PATH_TYPE_FILESTORE_ANY)
 		err = file_store_factory.Delete(path_spec)
 
@@ -199,7 +199,7 @@ func (self *FileStore) Call(ctx context.Context,
 
 	case *accessors.OSPath:
 		return datastore.AsFilestoreFilename(db, config_obj,
-			path_specs.NewUnsafeFilestorePath(t.Components...))
+			path_specs.NewFilestorePath(t.Components...))
 
 	case string:
 		// Things that produce strings normally encode the path spec

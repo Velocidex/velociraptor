@@ -658,7 +658,7 @@ func updateNotebookRequests(
 
 	// The new repository is isolated but will search the global
 	// repository for any artifacts it does not know about.
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 	repository.SetParent(global_repository, config_obj)
 
 	_, err = repository.LoadProto(artifact, services.ArtifactOptions{})

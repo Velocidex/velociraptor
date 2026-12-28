@@ -154,7 +154,10 @@ tools:
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
 	assert.NoError(self.T(), err)
 
-	repository := manager.NewRepository()
+	// Must use the global repository for tools.
+	repository, err := manager.GetGlobalRepository(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
 	_, err = repository.LoadYaml(test_artifact,
 		services.ArtifactOptions{
 			ValidateArtifact:  true,
@@ -220,7 +223,10 @@ tools:
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
 	assert.NoError(self.T(), err)
 
-	repository := manager.NewRepository()
+	// Must use the global repository for tools.
+	repository, err := manager.GetGlobalRepository(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
 	_, err = repository.LoadYaml(test_artifact,
 		services.ArtifactOptions{
 			ValidateArtifact:  true,
@@ -336,7 +342,10 @@ tools:
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
 	assert.NoError(self.T(), err)
 
-	repository := manager.NewRepository()
+	// Can only use the global repository for tools.
+	repository, err := manager.GetGlobalRepository(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
 	_, err = repository.LoadYaml(test_artifact,
 		services.ArtifactOptions{
 			ValidateArtifact:  true,

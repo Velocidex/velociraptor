@@ -44,7 +44,7 @@ type SuperTimelinePathManager struct {
 }
 
 func (self *SuperTimelinePathManager) Path() api.DSPathSpec {
-	return self.Root.AddUnsafeChild(self.Name)
+	return self.Root.AddChild(self.Name)
 }
 
 // Add a child timeline to the super timeline.
@@ -52,7 +52,7 @@ func (self *SuperTimelinePathManager) GetChild(
 	child_name string) *TimelinePathManager {
 	return &TimelinePathManager{
 		name: child_name,
-		root: self.Root.AddUnsafeChild(self.Name, child_name).
+		root: self.Root.AddChild(self.Name, child_name).
 			AsFilestorePath(),
 	}
 }

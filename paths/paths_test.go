@@ -29,7 +29,7 @@ func (self *PathManagerTestSuite) SetupTest() {
 }
 
 func (self *PathManagerTestSuite) TestAsClientPath() {
-	path_spec := path_specs.NewSafeFilestorePath("a", "b", "c").
+	path_spec := path_specs.NewFilestorePath("a", "b", "c").
 		SetType(api.PATH_TYPE_FILESTORE_JSON)
 
 	client_path := path_spec.AsClientPath()
@@ -113,7 +113,7 @@ func TestPathManagers(t *testing.T) {
 // HKEY_LOCAL_MACHINE\Software\Microsoft\"http://www.google.com"\Foo ->
 // "HKEY_LOCAL_MACHINE", "Software", "Microsoft", "http://www.google.com", "Foo"
 func ExtractClientPathSpec(accessor, path string) api.FSPathSpec {
-	result := path_specs.NewUnsafeFilestorePath()
+	result := path_specs.NewFilestorePath()
 	if accessor != "" {
 		result = result.AddChild(accessor)
 	}

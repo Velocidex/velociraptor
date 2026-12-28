@@ -84,7 +84,7 @@ func (self *ArtifactTestSuite) SetupTest() {
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
 	assert.NoError(self.T(), err)
 
-	self.repository = manager.NewRepository()
+	self.repository = manager.NewRepository("tmp")
 	for _, definition := range test_artifact_definitions {
 		self.repository.LoadYaml(definition,
 			services.ArtifactOptions{

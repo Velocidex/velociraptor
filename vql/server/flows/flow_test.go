@@ -90,7 +90,7 @@ func (self *FilestoreTestSuite) initFlowData() {
 				paths.DSPathSpecFromClientPath(line), &emptypb.Empty{})
 
 		} else {
-			path_spec := path_specs.NewUnsafeFilestorePath(
+			path_spec := path_specs.NewFilestorePath(
 				strings.Split(line, "/")...).
 				SetType(api.PATH_TYPE_FILESTORE_ANY)
 

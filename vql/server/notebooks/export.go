@@ -320,7 +320,7 @@ func ExportNotebookToZip(
 		notebook_id)
 	output_filename := notebook_path_manager.ZipExport()
 	if preferred_name != "" {
-		output_filename = output_filename.Dir().AddUnsafeChild(preferred_name)
+		output_filename = output_filename.Dir().AddChild(preferred_name)
 	}
 
 	// Replace the cell metadata with the full cell definition for
@@ -664,8 +664,8 @@ func ExportNotebookToHTML(
 						continue
 					}
 
-					item_path := path_specs.NewSafeFilestorePath().
-						AddUnsafeChild(upload.Stats.Components...).
+					item_path := path_specs.NewFilestorePath().
+						AddChild(upload.Stats.Components...).
 						SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 					fd, err := file_store_factory.ReadFile(item_path)

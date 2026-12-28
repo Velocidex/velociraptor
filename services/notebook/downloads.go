@@ -69,7 +69,7 @@ func (self *AttachmentManagerImpl) GetAvailableUploadFiles(notebook_id string) (
 				// Build the vfs path by showing the relative path of
 				// the path spec relative to the uploads directory in
 				// the cell. Uploads may be nested in arbitrary paths.
-				vfs_path_spec := path_specs.NewUnsafeFilestorePath(
+				vfs_path_spec := path_specs.NewFilestorePath(
 					ps.Components()[len(upload_directory.Components()):]...).
 					SetType(ps.Type())
 
@@ -100,7 +100,7 @@ func (self *AttachmentManagerImpl) GetAvailableUploadFiles(notebook_id string) (
 
 		// Build the vfs path by showing the relative path of
 		// the path spec relative to the attachment
-		vfs_path_spec := path_specs.NewUnsafeFilestorePath(
+		vfs_path_spec := path_specs.NewFilestorePath(
 			ps.Components()[attachment_directory_components:]...).
 			SetType(ps.Type())
 
@@ -132,7 +132,7 @@ func (self *AttachmentManagerImpl) RemoveAttachment(ctx context.Context,
 	}
 
 	notebook_path_manager := paths.NewNotebookPathManager(notebook_id)
-	attachment_path := path_specs.NewUnsafeFilestorePath(components...).
+	attachment_path := path_specs.NewFilestorePath(components...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 	if !path_specs.IsSubPath(
 		notebook_path_manager.NotebookDirectory(),

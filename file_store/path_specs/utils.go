@@ -52,7 +52,7 @@ func AsGenericComponentList(path api.FSPathSpec) []string {
 // infer the correct type from the component list.
 func FromGenericComponentList(components []string) api.FSPathSpec {
 	components, path_type := getTypeFromComponents(components)
-	return NewUnsafeFilestorePath(components...).SetType(path_type)
+	return NewFilestorePath(components...).SetType(path_type)
 }
 
 var (
@@ -129,7 +129,7 @@ func matchPrefix(components []string, prefix []string) bool {
 // when using in a context that will ignore file extensions.
 func ToAnyType(in api.FSPathSpec) api.FSPathSpec {
 	if in.Type() != api.PATH_TYPE_FILESTORE_ANY {
-		return NewUnsafeFilestorePath(AsGenericComponentList(in)...).
+		return NewFilestorePath(AsGenericComponentList(in)...).
 			SetType(api.PATH_TYPE_FILESTORE_ANY)
 	}
 	return in

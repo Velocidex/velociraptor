@@ -284,7 +284,7 @@ func (self *MemoryFileStore) ListDirectory(root_path api.FSPathSpec) ([]api.File
 
 			// The next level after root_path
 			name := components[len(root_components)]
-			child := root_path.AddUnsafeChild(name).
+			child := root_path.AddChild(name).
 				SetType(api.PATH_TYPE_FILESTORE_DIRECTORY)
 
 			new_child := &vtesting.MockFileInfo{

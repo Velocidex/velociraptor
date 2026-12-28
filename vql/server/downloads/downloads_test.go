@@ -218,7 +218,7 @@ sources:
 	assert.Error(self.T(), err)
 
 	// Calling downloadFlowToZip directly without uploads.json must succeed.
-	test_zip_path := path_specs.NewUnsafeFilestorePath("tmp", "no_uploads.zip")
+	test_zip_path := path_specs.NewFilestorePath("tmp", "no_uploads.zip")
 	fd, err := file_store_factory.WriteFileWithCompletion(
 		test_zip_path, utils.SyncCompleter)
 	assert.NoError(self.T(), err)
@@ -230,7 +230,7 @@ sources:
 
 	err = downloadFlowToZip(self.Ctx, scope, self.ConfigObj,
 		reporting.ContainerFormatJson, constants.VELOCIRAPTOR_SERVER_CLIENT_ID,
-		path_specs.NewUnsafeFilestorePath(), flow_id, false, container)
+		path_specs.NewFilestorePath(), flow_id, false, container)
 	close_err := container.Close()
 	assert.NoError(self.T(), err)
 	assert.NoError(self.T(), close_err)

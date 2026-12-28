@@ -12,7 +12,7 @@ type BackupsPathManager struct{}
 
 func (self BackupsPathManager) CustomBackup(
 	name string) api.FSPathSpec {
-	return BACKUPS_ROOT.AddUnsafeChild(name).
+	return BACKUPS_ROOT.AddChild(name).
 		SetType(api.PATH_TYPE_FILESTORE_DOWNLOAD_ZIP)
 }
 

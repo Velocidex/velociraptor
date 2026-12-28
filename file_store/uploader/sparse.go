@@ -26,7 +26,7 @@ func (self *FileStoreUploader) maybeCollectSparseFile(ctx context.Context,
 		return nil, errors.New("Not supported")
 	}
 
-	output_path := self.root_path.AddUnsafeChild(store_as_name.Components...)
+	output_path := self.root_path.AddChild(store_as_name.Components...)
 	writer, err := self.file_store.WriteFile(output_path)
 	if err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func (self *FileStoreUploader) maybeCollectSparseFile(ctx context.Context,
 	}
 
 	// Return paths relative to the storage root.
-	relative_path := path_specs.NewUnsafeFilestorePath(store_as_name.Components...).
+	relative_path := path_specs.NewFilestorePath(store_as_name.Components...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 	return &uploads.UploadResponse{

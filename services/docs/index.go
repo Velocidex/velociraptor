@@ -126,7 +126,7 @@ func (self *DocManager) unpackIndex(
 		}
 
 		w, err := file_store_factory.WriteFile(
-			index_path.AddUnsafeChild(utils.SplitComponents(file.Name)...))
+			index_path.AddChild(utils.SplitComponents(file.Name)...))
 		if err != nil {
 			return err
 		}

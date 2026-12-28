@@ -21,7 +21,9 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -188,8 +190,15 @@ func (self *Server) Decrypt(ctx context.Context, request []byte) (
 func (self *Server) Process(
 	ctx context.Context,
 	message_info *crypto.MessageInfo,
-	drain_requests_for_client bool) (
-	[]byte, int, error) {
+	drain_requests_for_client bool) (resp []byte, jobs int, err error) {
+
+	defer func() {
+		r := recover()
+		if r != nil {
+			debug.PrintStack()
+			err = fmt.Errorf("PANIC %v\n", r)
+		}
+	}()
 
 	// json.TraceMessage(message_info.Source, message_info)
 

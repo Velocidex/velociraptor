@@ -183,7 +183,7 @@ func (self *DatastoreAPITest) TestACLS() {
 	assert.NoError(self.T(), err)
 
 	// Check if the user can read the datastore
-	path_spec := path_specs.NewUnsafeFilestorePath("clients", "C.1234", "foobar")
+	path_spec := path_specs.NewFilestorePath("clients", "C.1234", "foobar")
 	_, principal, err := api.CheckDataStorePermissions(
 		ctx, "", path_spec, acls.READ_RESULTS)
 	assert.Error(self.T(), err)
@@ -204,7 +204,7 @@ func (self *DatastoreAPITest) TestACLS() {
 	assert.Equal(self.T(), username, principal)
 
 	// But they are not allowed to read private areas
-	path_spec_private := path_specs.NewUnsafeFilestorePath("config", "foobar")
+	path_spec_private := path_specs.NewFilestorePath("config", "foobar")
 	_, principal, err = api.CheckDataStorePermissions(
 		ctx, "root", path_spec_private, acls.READ_RESULTS)
 	assert.Error(self.T(), err)

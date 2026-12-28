@@ -53,7 +53,7 @@ func (self *TestSuite) TestFlowLogsTable() {
 }
 
 func (self *TestSuite) TestStackTable() {
-	path := path_specs.NewUnsafeFilestorePath(
+	path := path_specs.NewFilestorePath(
 		"config", "Bar", "Baz", "stack")
 	self.WriteResultSet(path)
 

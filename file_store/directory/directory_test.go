@@ -40,7 +40,7 @@ func (self *DirectoryTestSuite) TearDownTest() {
 }
 
 func (self *DirectoryTestSuite) TestMultithreadedWrites() {
-	filename := path_specs.NewSafeFilestorePath("Foo", "Bar")
+	filename := path_specs.NewFilestorePath("Foo", "Bar")
 
 	write_line := func() {
 		writer, err := self.file_store.WriteFile(filename)

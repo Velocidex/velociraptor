@@ -84,8 +84,8 @@ type ScopeBuilder struct {
 // specifically does not IO by itself, but it is fully managed by the
 // RepositoryManager which implements the backend work.
 type Repository interface {
-	// Make a copy of this repository.
-	Copy() Repository
+	// Make a copy of this repository. The name of the copy must be specified.
+	Copy(name string) (Repository, error)
 
 	// Load definition in yaml
 	LoadYaml(data string, options ArtifactOptions) (
@@ -122,7 +122,7 @@ type Repository interface {
 // Manages the global artifact repository
 type RepositoryManager interface {
 	// Make a new empty repository
-	NewRepository() Repository
+	NewRepository(name string) Repository
 
 	// Get the global repository - Velociraptor uses a global
 	// repository containing all artifacts it knows about. The

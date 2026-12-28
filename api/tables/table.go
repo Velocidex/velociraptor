@@ -203,7 +203,7 @@ func getStackTable(
 		ColumnTypes: getColumnTypes(ctx, config_obj, in),
 	}
 
-	path_spec := path_specs.NewUnsafeFilestorePath(
+	path_spec := path_specs.NewFilestorePath(
 		utils.FilterSlice(in.StackPath, "")...).
 		SetType(api.PATH_TYPE_FILESTORE_JSON)
 

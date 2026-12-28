@@ -33,7 +33,7 @@ func (self *Indexer) SetSimpleIndex(
 		// The entity and keywords are not trusted because
 		// they are user provided.
 		keyword = strings.ToLower(keyword)
-		subject := index_urn.AddUnsafeChild(keyword, entity)
+		subject := index_urn.AddChild(keyword, entity)
 		err := db.SetSubjectWithCompletion(
 			config_obj, subject, &emptypb.Empty{}, nil)
 		if err != nil {
@@ -79,7 +79,7 @@ func (self *Indexer) CheckSimpleIndex(
 	for _, keyword := range keywords {
 		message := &emptypb.Empty{}
 		keyword = strings.ToLower(keyword)
-		subject := index_urn.AddUnsafeChild(keyword, entity)
+		subject := index_urn.AddChild(keyword, entity)
 		return db.GetSubject(config_obj, subject, message)
 	}
 	return errors.New("Client does not have label")

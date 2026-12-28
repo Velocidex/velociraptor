@@ -53,7 +53,7 @@ func (self *ArtifactSetFunction) Call(ctx context.Context,
 		return vfilter.Null{}
 	}
 
-	tmp_repository := manager.NewRepository()
+	tmp_repository := manager.NewRepository("tmp")
 	definition, err := tmp_repository.LoadYaml(arg.Definition,
 		services.ArtifactOptions{
 			ValidateArtifact:  true,
@@ -111,12 +111,16 @@ func (self *ArtifactSetFunction) Call(ctx context.Context,
 			local_repository = cached_repository
 		} else {
 			scope.Log("artifact_set: creating new repository '%s'", arg.Repository)
-			local_repository = manager.NewRepository()
+			local_repository = manager.NewRepository(arg.Repository)
 			local_repository.SetParent(global_repository, config_obj)
 		}
 
 		// Determine if this is a built-in artifact
-		tmp_repository := local_repository.Copy()
+		tmp_repository, err := local_repository.Copy("tmp")
+		if err != nil {
+			scope.Log("artifact_set: %s", err)
+			return vfilter.Null{}
+		}
 		built_in := false
 
 		artifact, err := tmp_repository.LoadYaml(arg.Definition,

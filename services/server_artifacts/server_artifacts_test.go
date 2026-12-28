@@ -278,7 +278,7 @@ sources:
 
 	// Now read the uploaded file.
 	data := test_utils.FileReadAll(self.T(), self.ConfigObj,
-		path_specs.NewUnsafeFilestorePath(
+		path_specs.NewFilestorePath(
 			"clients", "server", "collections", "F.1234", "uploads", "data", "test.txt").
 			SetType(api.PATH_TYPE_FILESTORE_ANY))
 	assert.Equal(self.T(), "Hello world", string(data))
@@ -319,7 +319,7 @@ sources:
 
 	// Now read the uploaded file.
 	data := test_utils.FileReadAll(self.T(), self.ConfigObj,
-		path_specs.NewUnsafeFilestorePath(
+		path_specs.NewFilestorePath(
 			"clients", "server", "collections", "F.1234",
 			"uploads", "data", "test_many.txt").
 			SetType(api.PATH_TYPE_FILESTORE_ANY))

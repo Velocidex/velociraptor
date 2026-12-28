@@ -23,46 +23,8 @@ this: "/a/b%2Ec/"
 Velociraptor paths can come from many different sources but all
 internal representations consist of a list of components. For example:
 
-Client path -> paths.UnsafeDatastorePathFromClientPath() -> UnsafeDatastorePath()
-path managers -> SafeDatastorePath()
-
-## SafeDatastorePath vs. UnsafeDatastorePath
-
-When encoding to the filesystem, a Velociraptor path needs to be
-sanitized. There are some cases where we know this sanitization is not
-needed. Namely when the path is created by a path manager and does not
-contain user input. In this case we can take a shortcut - we do not
-need to sanitize the data when we write the path in the backing
-filesystem (because we have full control over the path components).
-
-For example, consider the path to a client's datastore record:
-["clients", client_id]
-
-There is no need to escape anything especially here, since we know all
-the components to be safe.
-
-Consider this path from the client:
-["clients", client_id, "vfs", "ntfs", "\\\\.\\c:\\", "Windows"]
-
-This path might need to be escaped since it comes from the client
-(specifically the device name). Therefore we construct an
-UnsafeDatastorePath.
-
-We can convert between an UnsafeDatastorePath to a SafeDatastorePath
-by simply sanitizing all components.
-
-This design strikes a balance between:
-
-1. Avoids the need for any other code to worry about filestore
-   encoding since encoding happens only at the file store -
-   everything else just passes the raw component slice around.
-
-2. Avoids the need to encode/decode paths that are fixed and safe
-   such as paths created for internal use with already known safe
-   names.
-
-Ultimately the path managers determine which API is most appropriate
-by either offering a safe or unsafe path spec
+Client path -> paths.DatastorePathFromClientPath() -> DatastorePath()
+path managers -> DatastorePath()
 */
 
 type PathType int
@@ -181,9 +143,6 @@ type _PathSpec interface {
 	Type() PathType
 
 	String() string
-
-	// Does any of the components need escaping?
-	IsSafe() bool
 }
 
 type DSPathSpec interface {
@@ -193,12 +152,8 @@ type DSPathSpec interface {
 
 	SetType(t PathType) DSPathSpec
 
-	// Adds a child maintaining safety (i.e. for a safe path keeps
-	// the path safe, and for unsafe paths keep them as unsafe).
+	// Adds child components producing a new DSPathSpec
 	AddChild(child ...string) DSPathSpec
-
-	// Adds children but makes sure that the result is unsafe.
-	AddUnsafeChild(child ...string) DSPathSpec
 
 	AsFilestorePath() FSPathSpec
 
@@ -222,10 +177,7 @@ type FSPathSpec interface {
 	Tag() string
 	SetTag(string) FSPathSpec
 
-	// Adds a child maintaining safety (i.e. for a safe path keeps
-	// the path safe, and for unsafe paths keep them as unsafe).
+	// Adds child components producing a new FSPathSpec. Maintains the
+	// tag and type of the parent.
 	AddChild(child ...string) FSPathSpec
-
-	// Adds children but makes sure that the result is unsafe.
-	AddUnsafeChild(child ...string) FSPathSpec
 }
