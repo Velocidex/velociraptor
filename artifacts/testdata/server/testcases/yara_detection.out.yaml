@@ -190,3 +190,51 @@ Output: [
  }
 ]
 
+# Start the flow on the server - we need a rule with strings so it
+# can upload context hits.
+Query: LET Flow <= collect_client(client_id="server", artifacts="Generic.Detection.Yara.Glob", env=dict( YaraRule=MZRule, ContextBytes=100, PathGlob=srcDir + "/artifacts/testdata/files/notnbt.exe"))
+Output: []
+
+# Wait here until the flow completes.
+Query: LET _ <= SELECT * FROM foreach(row={ SELECT * FROM clock() LIMIT 15}, query={ SELECT * FROM flows(client_id="server", flow_id=Flow.flow_id) WHERE state = "FINISHED" }) LIMIT 1
+Output: []
+
+# Test the VQL suggestion
+Query: LET Template <= SELECT sources[0].notebook[0].template AS T FROM artifact_definitions(names="Generic.Detection.Yara.Glob")
+Output: []
+
+# Run the template against the collection. This is similar to
+# running the query in the notebook - prepopulate the usual notebook
+# environment of ArtifactName, FlowId, ClientId.
+Query: SELECT basename(path=OSPath), Size, Rule, HitContext, HitContextText FROM query( query=Template[0].T, env=dict( ArtifactName="Generic.Detection.Yara.Glob", FlowId=Flow.flow_id, ClientId="server"))
+Output: [
+ {
+  "basename(path=OSPath)": "notnbt.exe",
+  "Size": 17920,
+  "Rule": "X",
+  "HitContext": {
+   "Path": "/notnbt.exe_1_0-100",
+   "Size": 102,
+   "UploadId": 0,
+   "StoredSize": 102,
+   "sha256": "8abf8b198f90717f734b76e3846bef1396a3a0acb171f526ce70c11eac05adeb",
+   "md5": "29e28c663ed66b3fd2f28939a8b9bb24",
+   "Components": [
+    "clients",
+    "server",
+    "collections",
+    "F.01",
+    "uploads",
+    "scope",
+    "notnbt.exe_1_0-100"
+   ],
+   "Uploader": "FileStoreUploader"
+  },
+  "HitContextText": "MZ\ufffd\u0000\u0003\u0000\u0000\u0000\u0004\u0000\u0000\u0000\ufffd\ufffd\u0000\u0000\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0000\u0000\u0000\u000e\u001f\ufffd\u000e\u0000\ufffd\t\ufffd!\ufffd\u0001L\ufffd!This program cannot be r"
+ }
+]
+
+# Clean up the flow.
+Query: LET _ <= SELECT * FROM delete_flow(flow_id=Flow.flow_id, client_id="server", really_do_it=TRUE, sync=TRUE)
+Output: []
+

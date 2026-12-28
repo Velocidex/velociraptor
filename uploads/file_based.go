@@ -32,6 +32,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/vfilter"
 )
@@ -120,6 +121,7 @@ func (self *FileBasedUploader) Upload(
 		result = &UploadResponse{
 			Path:       file_path,
 			Components: store_as_name.Components,
+			Uploader:   constants.FileBasedUploaderName,
 		}
 		closer(result)
 		return result, nil
@@ -184,6 +186,7 @@ func (self *FileBasedUploader) Upload(
 		Size:       uint64(offset),
 		Sha256:     hex.EncodeToString(sha_sum.Sum(nil)),
 		Md5:        hex.EncodeToString(md5_sum.Sum(nil)),
+		Uploader:   constants.FileBasedUploaderName,
 	}
 	closer(result)
 	return result, nil
@@ -244,7 +247,8 @@ func (self *FileBasedUploader) maybeCollectSparseFile(
 			range_reader, rng.Length)
 		if err != nil && err != io.EOF {
 			return &UploadResponse{
-				Error: err.Error(),
+				Error:    err.Error(),
+				Uploader: constants.FileBasedUploaderName,
 			}, err
 		}
 		count += n
@@ -262,7 +266,8 @@ func (self *FileBasedUploader) maybeCollectSparseFile(
 		serialized, err := utils.DictsToJson(index, nil)
 		if err != nil {
 			return &UploadResponse{
-				Error: err.Error(),
+				Error:    err.Error(),
+				Uploader: constants.FileBasedUploaderName,
 			}, err
 		}
 		_, err = writer.Write(serialized)
@@ -278,5 +283,6 @@ func (self *FileBasedUploader) maybeCollectSparseFile(
 		Size:       uint64(count),
 		Sha256:     hex.EncodeToString(sha_sum.Sum(nil)),
 		Md5:        hex.EncodeToString(md5_sum.Sum(nil)),
+		Uploader:   constants.FileBasedUploaderName,
 	}, nil
 }

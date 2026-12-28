@@ -13,6 +13,7 @@ import (
 
 	"www.velocidex.com/golang/velociraptor/accessors"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
 	"www.velocidex.com/golang/velociraptor/uploads"
@@ -24,6 +25,7 @@ import (
 type FileStoreUploader struct {
 	file_store api.FileStore
 	root_path  api.FSPathSpec
+	name       string
 }
 
 func (self *FileStoreUploader) Upload(
@@ -122,6 +124,7 @@ loop:
 		Md5:        hex.EncodeToString(md5_sum.Sum(nil)),
 		// Full components to the file in Components
 		Components: output_path.Components(),
+		Uploader:   self.name,
 	}, nil
 }
 
@@ -129,5 +132,9 @@ func NewFileStoreUploader(
 	config_obj *config_proto.Config,
 	fs api.FileStore,
 	root_path api.FSPathSpec) *FileStoreUploader {
-	return &FileStoreUploader{fs, root_path}
+	return &FileStoreUploader{
+		file_store: fs,
+		root_path:  root_path,
+		name:       constants.FileStoreUploaderName,
+	}
 }

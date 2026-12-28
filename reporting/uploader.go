@@ -9,6 +9,7 @@ import (
 	"github.com/go-errors/errors"
 	"www.velocidex.com/golang/velociraptor/accessors"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/uploader"
 	"www.velocidex.com/golang/velociraptor/paths"
@@ -90,6 +91,7 @@ func (self *NotebookUploader) Upload(
 		StoredSize: res.StoredSize,
 		Sha256:     res.Sha256,
 		Md5:        res.Md5,
+		Uploader:   constants.NotebookUploaderName,
 	}
 	closer(result)
 	return result, nil

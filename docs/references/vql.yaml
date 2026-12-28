@@ -14240,7 +14240,7 @@
   metadata:
     File: vql/networking/upload.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking.UploadFunction.Info
-    Line: "134"
+    Line: "135"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -14317,7 +14317,7 @@
   metadata:
     File: vql/networking/upload.go
     Fn: www.velocidex.com/golang/velociraptor/vql/networking.UploadDirectoryFunction.Info
-    Line: "247"
+    Line: "248"
     permissions: FILESYSTEM_WRITE
   platforms:
   - darwin_amd64_cgo
@@ -14365,6 +14365,51 @@
     permissions: FILESYSTEM_READ,NETWORK
   platforms:
   - linux_amd64_cgo_sumo
+- name: upload_path
+  description: |
+    Derive the filestore path to the upload.
+
+    This function is meant to be used in notebook VQL queries which
+    examine the results of the upload() plugin as collected by client
+    or server artifacts.
+
+    The function derives the file store path to be able to read the
+    uploaded file based on information in the upload object. The
+    function abstracts the details of the upload method.
+
+    ```vql
+    SELECT OSPath,
+       read_file(accessor="fs",
+                 filename=upload_path(upload=HitContext),
+                 length=10) AS Header
+    FROM source(artifact="Generic.Detection.Yara.Glob")
+    ```
+
+  type: Function
+  version: 1
+  args:
+  - name: upload
+    type: ordereddict.Dict
+    description: The upload record as returned by the upload() function
+    required: true
+  - name: flow_id
+    type: string
+    description: An optional flow id hint
+  - name: client_id
+    type: string
+    description: An optional client ID hint
+  metadata:
+    File: vql/networking/upload.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/networking.UploadPath.Info
+    Line: "351"
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
 - name: upload_s3
   description: |
     Upload files to S3.
@@ -14621,7 +14666,7 @@
   metadata:
     File: vql/server/flows/uploads.go
     Fn: www.velocidex.com/golang/velociraptor/vql/server/flows.UploadsPlugins.Info
-    Line: "259"
+    Line: "262"
     permissions: READ_RESULTS
   platforms:
   - darwin_amd64_cgo
@@ -16598,4 +16643,3 @@
   - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
-

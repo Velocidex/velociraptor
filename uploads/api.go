@@ -28,6 +28,8 @@ type UploadResponse struct {
 
 	// The type of upload this is (Currently "idx" is an index file)
 	Type string `json:"Type,omitempty"`
+
+	Uploader string `json:"Uploader,omitempty"`
 }
 
 func (self *UploadResponse) AsDict() *ordereddict.Dict {
@@ -70,6 +72,10 @@ func (self *UploadResponse) AsDict() *ordereddict.Dict {
 
 	if self.Type != "" {
 		res.Set("Type", self.Type)
+	}
+
+	if self.Uploader != "" {
+		res.Set("Uploader", self.Uploader)
 	}
 
 	return res

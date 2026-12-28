@@ -11,6 +11,8 @@ import (
 func ResultSetFlusher(ctx context.Context, rs_writer result_sets.ResultSetWriter) func() {
 	sub_ctx, cancel := context.WithCancel(ctx)
 	go func() {
+		defer cancel()
+
 		for {
 			select {
 			case <-sub_ctx.Done():

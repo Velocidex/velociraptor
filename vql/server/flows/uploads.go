@@ -6,6 +6,7 @@ import (
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/acls"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
@@ -116,6 +117,7 @@ func (self UploadsPlugins) Call(
 						Size:       upload.Size,
 						StoredSize: upload.Size,
 						Components: components,
+						Uploader:   constants.FileStoreUploaderName,
 					}):
 				}
 			}
@@ -240,6 +242,7 @@ func readFlowUploads(
 			StoredSize: uint64(stored_size),
 			Components: components,
 			Accessor:   accessor,
+			Uploader:   constants.FileStoreUploaderName,
 		})
 
 		select {

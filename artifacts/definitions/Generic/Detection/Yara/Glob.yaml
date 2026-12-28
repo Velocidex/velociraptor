@@ -127,9 +127,9 @@ sources:
                     String.Offset as HitOffset,
                     upload( accessor='scope',
                             file='String.Data',
-                            name=format(format="%v-%v-%v",
+                            name=format(format="%v_%v_%v-%v",
                             args=[
-                                OSPath,
+                                OSPath.Basename, count(),
                                 if(condition= String.Offset - ContextBytes < 0,
                                     then= 0,
                                     else= String.Offset - ContextBytes),
@@ -142,12 +142,14 @@ sources:
             })
 
       -- upload files if selected
-      LET upload_hits = SELECT *, upload(file=OSPath,name=OSPath) as Upload FROM hits
+      LET upload_hits = SELECT *,
+         upload(file=OSPath,name=OSPath) as Upload
+      FROM hits
 
       -- return rows
       SELECT * FROM if(condition= UploadHits,
-                        then= upload_hits,
-                        else= hits )
+                        then= { SELECT * FROM upload_hits},
+                        else= { SELECT * FROM hits })
 
     notebook:
       - type: vql_suggestion
@@ -161,25 +163,12 @@ sources:
           */
 
           -- Adjust MaxLength to control how many bytes are read per hit.
-          LET MaxLength = 4096
-
-          LET UploadLookup <= to_dict(item={
-              SELECT format(format="%v:%v:%v", args=[ClientId, FlowId, client_path]) AS _key,
-                     vfs_path AS _value
-              FROM uploads()
-              WHERE _accessor = "scope" AND uploaded_size > 0
-          })
-
-          LET ReadHit(Path) = if(
-              condition=Path != NULL,
-              then=read_file(accessor="fs", filename=Path, length=MaxLength))
+          LET MaxLength <= 1024
 
           SELECT *,
-                 if(condition=HitContext.StoredName,
-                    then=ReadHit(Path=get(
-                        item=UploadLookup,
-                        field=format(format="%v:%v:%v",
-                                     args=[ClientId, FlowId, HitContext.StoredName])))) AS HitContextText
+             read_file(accessor="fs",
+                       filename=upload_path(upload=HitContext),
+                       length=MaxLength) AS HitContextText
           FROM source()
 
 column_types:
