@@ -132,8 +132,8 @@ github.com/Velocidex/grok v0.0.1/go.mod h1:tO25ta1WAuru0QA9ajcK0bAsk0gpWiT8so+fR
 github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a h1:AeXPUzhU0yhID/v5JJEIkjaE85ASe+Vh4Kuv1RSLL+4=
 github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a/go.mod h1:ukJBuruT9b24pdgZwWDvOaCYHeS03B7oQPCUWh25bwM=
 github.com/Velocidex/ordereddict v0.0.0-20230909174157-2aa49cc5d11d/go.mod h1:+MqO5UMBemyFSm+yRXslbpFTwPUDhFHUf7HPV92twg4=
-github.com/Velocidex/ordereddict v0.0.0-20261126150131-14d40b7b2eba h1:IeTnbetISKBUwDMInMSULYouRRVyvmBuRrDnp67fKWM=
-github.com/Velocidex/ordereddict v0.0.0-20261126150131-14d40b7b2eba/go.mod h1:e/iAP/Zk5nj0sX4GHFWB23Nop+5XAa4CVR8XBX9sADo=
+github.com/Velocidex/ordereddict v0.0.0-20261228151013-77ae3378a656 h1:2vTD2L1P37JzSpgIMsm5WBl8oxy9+Z3K847OqbC/OQU=
+github.com/Velocidex/ordereddict v0.0.0-20261228151013-77ae3378a656/go.mod h1:e/iAP/Zk5nj0sX4GHFWB23Nop+5XAa4CVR8XBX9sADo=
 github.com/Velocidex/pkcs7 v0.0.0-20230220112103-d4ed02e1862a h1:H7dVazNcaE80V8cy99TF7LPpwzvr1uJ4I2nDjb5ek7E=
 github.com/Velocidex/pkcs7 v0.0.0-20230220112103-d4ed02e1862a/go.mod h1:/fy/Eg4TQz9KkJduvZfGCnbWTQ/LKaknS2wYB52cU6c=
 github.com/Velocidex/sflags v0.3.1-0.20241126160332-cc1a5b66b8f1 h1:fLJ2AjY0dtDZEBhekp3bxyxGpWh5D/+NfOVlGXB5ROA=
@@ -1075,8 +1075,8 @@ software.sslmate.com/src/go-pkcs12 v0.2.0 h1:nlFkj7bTysH6VkC4fGphtjXRbezREPgrHuJ
 software.sslmate.com/src/go-pkcs12 v0.2.0/go.mod h1:23rNcYsMabIc1otwLpTkCCPwUq6kQsTyowttG/as0kQ=
 www.velocidex.com/golang/binparsergen v0.1.1-0.20240404114946-8f66c7cf586e h1:uf1AsYiIzUMJMIdFsVdrIw/BjrGzZbrsnz9xmeZmlYU=
 www.velocidex.com/golang/binparsergen v0.1.1-0.20240404114946-8f66c7cf586e/go.mod h1:jk+uZGukrJZWgnNH6q9tJLUnbugHEDPCQdIOmBBMXY4=
-www.velocidex.com/golang/evtx v0.2.1-0.20261225142149-3bd436be1f0b h1:v6FyBwaKxjXvAlnr9JZ5zZ9AYN0nqceB0Gw0HnCbsjU=
-www.velocidex.com/golang/evtx v0.2.1-0.20261225142149-3bd436be1f0b/go.mod h1:AEH50xeMcAUGiCXLAueUOq800jFgFyqngyPt88fDzow=
+www.velocidex.com/golang/evtx v0.2.1-0.20261228142242-aca2a952d891 h1:z8g0ySvmUDN7VX+2LAfPsm/IUluErPm/yovW/PKI8YM=
+www.velocidex.com/golang/evtx v0.2.1-0.20261228142242-aca2a952d891/go.mod h1:AEH50xeMcAUGiCXLAueUOq800jFgFyqngyPt88fDzow=
 www.velocidex.com/golang/go-ese v0.2.1-0.20261226131604-effd504b5c95 h1:nKqVIwk2ZtoSTAVfkpVK8D4xuDyIZFwS/WT8IHU4KQI=
 www.velocidex.com/golang/go-ese v0.2.1-0.20261226131604-effd504b5c95/go.mod h1:H1Gw62XkspXEtZPT2ep+L57GgdKIDHwueazxKnn5EXc=
 www.velocidex.com/golang/go-ntfs v0.2.2-0.20261226110643-f0df4afd8076 h1:czkvME3Yk4fOvR8Y2AoOHI8bYScXjFQh3Gi6/GpmzwE=

@@ -121,8 +121,8 @@ func CompressComponent(
 		}
 	}
 
-	// The compressed component may be too large to fit in a lft
-	// datastore object. In this case we just lose it.
+	// The compressed component may be too large to fit in a single
+	// long file name `lfn_hashes` datastore object. In this case we just lose it.
 	res, err := compressComponent(db, config_obj, component)
 	if err != nil {
 		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
