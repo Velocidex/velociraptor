@@ -50,9 +50,6 @@ parameters:
     type: int64
   - name: UploadHits
     type: bool
-  - name: LogMode
-    type: bool
-    description: Output String.Data directly in HitContext instead of uploading hit context files (useful when hunting log lines).
   - name: DateAfter
     type: timestamp
     description: "search for events after this date. YYYY-MM-DDTmm:hh:ssZ"
@@ -128,20 +125,18 @@ sources:
                     Rule, Tags, Meta,
                     String.Name as YaraString,
                     String.Offset as HitOffset,
-                    if(condition=LogMode,
-                       then=if(condition=String.Data, then=str(str=String.Data)),
-                       else=upload( accessor='scope',
-                               file='String.Data',
-                               name=format(format="%v-%v-%v",
-                               args=[
-                                   OSPath,
-                                   if(condition= String.Offset - ContextBytes < 0,
-                                       then= 0,
-                                       else= String.Offset - ContextBytes),
-                                   if(condition= String.Offset + ContextBytes > Size,
-                                       then= Size,
-                                       else= String.Offset + ContextBytes) ]
-                               ))) as HitContext
+                    upload( accessor='scope',
+                            file='String.Data',
+                            name=format(format="%v-%v-%v",
+                            args=[
+                                OSPath,
+                                if(condition= String.Offset - ContextBytes < 0,
+                                    then= 0,
+                                    else= String.Offset - ContextBytes),
+                                if(condition= String.Offset + ContextBytes > Size,
+                                    then= Size,
+                                    else= String.Offset + ContextBytes) ]
+                            )) as HitContext
                 FROM yara(rules=yara_rules,files=OSPath,
                   context=ContextBytes,number=NumberOfHits)
             })
@@ -153,6 +148,39 @@ sources:
       SELECT * FROM if(condition= UploadHits,
                         then= upload_hits,
                         else= hits )
+
+    notebook:
+      - type: vql_suggestion
+        name: View HitContext as text
+        template: |
+          /*
+          # View HitContext as text
+
+          Reads uploaded HitContext files from the server filestore so matched
+          log lines can be inspected or post-processed directly in the notebook.
+          */
+
+          -- Adjust MaxLength to control how many bytes are read per hit.
+          LET MaxLength = 4096
+
+          LET UploadLookup <= to_dict(item={
+              SELECT format(format="%v:%v:%v", args=[ClientId, FlowId, client_path]) AS _key,
+                     vfs_path AS _value
+              FROM uploads()
+              WHERE _accessor = "scope" AND uploaded_size > 0
+          })
+
+          LET ReadHit(Path) = if(
+              condition=Path != NULL,
+              then=read_file(accessor="fs", filename=Path, length=MaxLength))
+
+          SELECT *,
+                 if(condition=HitContext.StoredName,
+                    then=ReadHit(Path=get(
+                        item=UploadLookup,
+                        field=format(format="%v:%v:%v",
+                                     args=[ClientId, FlowId, HitContext.StoredName])))) AS HitContextText
+          FROM source()
 
 column_types:
   - name: HitContext

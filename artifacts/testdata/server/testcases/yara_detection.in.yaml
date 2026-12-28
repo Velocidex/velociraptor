@@ -11,20 +11,6 @@ Parameters:
           uint16(0) == 0x5A4D and
           uint32(uint32(0x3C)) == 0x00004550
       }
-  MasscanLogRule: |
-      rule MasscanLog {
-        strings:
-          $a = /[^\r\n]*masscan[^\r\n]*/
-        condition:
-          any of them
-      }
-  MasscanTokenRule: |
-      rule MasscanToken {
-        strings:
-          $a = "masscan/1.0"
-        condition:
-          any of them
-      }
 
 Queries:
   # Setup our mocks --MFT needs to be mocked as below to pass srcDir
@@ -59,19 +45,6 @@ Queries:
               Atime=timestamp(string='2021-03-21T05:57:50.184157002Z'),
               Data=null,
               Size=17920,
-              IsDir=false,
-              IsLink=false
-            ),
-            dict(
-              Name='access.log',
-              ModTime=timestamp(string='2019-12-29T10:34:53Z'),
-              OSPath=pathspec(Path=srcDir + '/artifacts/testdata/files/access.log'),
-              Mtime=timestamp(string='2019-12-29T10:34:53Z'),
-              Btime=timestamp(string='2019-12-29T00:09:47Z'),
-              Ctime=timestamp(string='2019-12-29T10:34:53Z'),
-              Atime=timestamp(string='2019-12-29T10:34:53Z'),
-              Data=null,
-              Size=4695,
               IsDir=false,
               IsLink=false
             )]),
@@ -131,20 +104,6 @@ Queries:
     CleanContext(HitContext=HitContext),
     Size,Rule,Mtime,Atime,Ctime,Btime
     FROM Artifact.Generic.Detection.Yara.Glob(DateBefore='2021-04-01',ContextBytes=10,YaraRule=MZRule)
-
-  # test Generic.Detection.Yara.Glob LogMode outputs String.Data directly in HitContext
-  - SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath,
-      HitContext, YaraString, HitOffset, Size, Rule
-    FROM Artifact.Generic.Detection.Yara.Glob(LogMode=true, YaraRule=MasscanLogRule)
-  - SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath,
-      HitContext, YaraString, HitOffset, Size, Rule
-    FROM Artifact.Generic.Detection.Yara.Glob(LogMode=true, ContextBytes=10, NumberOfHits=5, YaraRule=MasscanTokenRule)
-  - SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath,
-      HitContext, YaraString, HitOffset, Size, Rule
-    FROM Artifact.Generic.Detection.Yara.Glob(DateBefore='2021-04-01', LogMode=true, YaraRule=MZRule)
-  - SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath,
-      HitContext, YaraString, HitOffset, Size, Rule
-    FROM Artifact.Generic.Detection.Yara.Glob(DateBefore='2021-04-01', LogMode=true, YaraRule=IsPE)
 
   # test Windows.Detection.Yara.Device (should also work cross platform)
   - SELECT relpath(path=DevicePath, base=srcDir, sep="/") as TestPath,

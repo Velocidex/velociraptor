@@ -31,19 +31,6 @@ Query: LET _ <= SELECT
           Size=17920,
           IsDir=false,
           IsLink=false
-        ),
-        dict(
-          Name='access.log',
-          ModTime=timestamp(string='2019-12-29T10:34:53Z'),
-          OSPath=pathspec(Path=srcDir + '/artifacts/testdata/files/access.log'),
-          Mtime=timestamp(string='2019-12-29T10:34:53Z'),
-          Btime=timestamp(string='2019-12-29T00:09:47Z'),
-          Ctime=timestamp(string='2019-12-29T10:34:53Z'),
-          Atime=timestamp(string='2019-12-29T10:34:53Z'),
-          Data=null,
-          Size=4695,
-          IsDir=false,
-          IsLink=false
         )]),
       -- First call to Windows.NTFS.MFT reveal target dll info
       -- srcDir needs to be used to align fields
@@ -181,63 +168,6 @@ Output: [
   "Atime": "2021-03-21T05:57:50.184157002Z",
   "Ctime": "2021-03-21T05:57:50.184145696Z",
   "Btime": "2021-03-01T05:57:50.184086639Z"
- }
-]
-
-# test Generic.Detection.Yara.Glob LogMode outputs String.Data directly in HitContext
-Query: SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath, HitContext, YaraString, HitOffset, Size, Rule FROM Artifact.Generic.Detection.Yara.Glob(LogMode=true, YaraRule=MasscanLogRule)
-Output: [
- {
-  "TestPath": "artifacts/testdata/files/access.log",
-  "HitContext": "170.238.36.21 - - [29/Dec/2019:00:09:47 +1000] \"GET / HTTP/1.0\" 401 691 \"-\" \"masscan/1.0 (https://github.com/robertdavidgraham/masscan)\"",
-  "YaraString": "$a",
-  "HitOffset": 0,
-  "Size": 4695,
-  "Rule": "MasscanLog"
- }
-]
-
-Query: SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath, HitContext, YaraString, HitOffset, Size, Rule FROM Artifact.Generic.Detection.Yara.Glob(LogMode=true, ContextBytes=10, NumberOfHits=5, YaraRule=MasscanTokenRule)
-Output: [
- {
-  "TestPath": "artifacts/testdata/files/access.log",
-  "HitContext": " 691 \"-\" \"masscan/1.0 (https://",
-  "YaraString": "$a",
-  "HitOffset": 77,
-  "Size": 4695,
-  "Rule": "MasscanToken"
- },
- {
-  "TestPath": "artifacts/testdata/files/access.log",
-  "HitContext": " 691 \"-\" \"masscan/1.0 (https://",
-  "YaraString": "$a",
-  "HitOffset": 2815,
-  "Size": 4695,
-  "Rule": "MasscanToken"
- }
-]
-
-Query: SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath, HitContext, YaraString, HitOffset, Size, Rule FROM Artifact.Generic.Detection.Yara.Glob(DateBefore='2021-04-01', LogMode=true, YaraRule=MZRule)
-Output: [
- {
-  "TestPath": "artifacts/testdata/files/notnbt.exe",
-  "HitContext": "MZ",
-  "YaraString": "$a",
-  "HitOffset": 0,
-  "Size": 17920,
-  "Rule": "X"
- }
-]
-
-Query: SELECT relpath(path=OSPath, base=srcDir, sep="/") as TestPath, HitContext, YaraString, HitOffset, Size, Rule FROM Artifact.Generic.Detection.Yara.Glob(DateBefore='2021-04-01', LogMode=true, YaraRule=IsPE)
-Output: [
- {
-  "TestPath": "artifacts/testdata/files/notnbt.exe",
-  "HitContext": null,
-  "YaraString": "",
-  "HitOffset": 0,
-  "Size": 17920,
-  "Rule": "IsPE"
  }
 ]
 
