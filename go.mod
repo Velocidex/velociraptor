@@ -124,6 +124,7 @@ require (
 	github.com/shirou/gopsutil/v4 v4.25.1
 	github.com/sirupsen/logrus v1.9.4
 	github.com/stretchr/testify v1.12.1
+	github.com/tc-hib/winres v0.3.1
 	github.com/twmb/franz-go v1.22.3
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261119171311-b97f86806e8e
 	github.com/twmb/franz-go/pkg/kmsg v1.15.1
@@ -157,7 +158,7 @@ require (
 	www.velocidex.com/golang/evtx v0.2.1-0.20261225142149-3bd436be1f0b
 	www.velocidex.com/golang/go-ese v0.2.1-0.20261226131604-effd504b5c95
 	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261226110643-f0df4afd8076
-	www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68
+	www.velocidex.com/golang/go-pe v0.1.1-0.20261228033402-86cafafe8d03
 	www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
 	www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
@@ -305,6 +306,7 @@ require (
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/muesli/termenv v0.15.3-0.20240618155329-98d742f6907a // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
+	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nsf/termbox-go v1.1.2 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/pierrec/lz4/v4 v4.1.33 // indirect
@@ -350,6 +352,7 @@ require (
 	golang.org/x/arch v0.23.0 // indirect
 	golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
 	golang.org/x/exp v0.0.0-20251219203646-944ab1f22d93 // indirect
+	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	google.golang.org/genproto v0.0.0-20260128011058-8636f8732409 // indirect

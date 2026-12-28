@@ -2,24 +2,18 @@ package build
 
 import (
 	"errors"
-	"fmt"
+	"image"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/magefile/mage/mg"
-	"github.com/magefile/mage/sh"
+	"github.com/tc-hib/winres"
+	"github.com/tc-hib/winres/version"
 	"www.velocidex.com/golang/velociraptor/constants"
-	"www.velocidex.com/golang/velociraptor/utils"
 )
 
 func UpdateVersionInfo() error {
-	read, err := os.ReadFile("docs/winres/winres_template.json")
-	if err != nil {
-		return err
-	}
-
 	v, err := semver.NewVersion(constants.VERSION)
 	if err != nil {
 		return err
@@ -38,27 +32,90 @@ func UpdateVersionInfo() error {
 		}
 	}
 
-	version := fmt.Sprintf("%d.%d.%d.%d", v.Major(), v.Minor(),
-		v.Patch(), prerelease)
-	newContents := strings.Replace(string(read), "0.0.0.0", version, -1)
-	err = os.WriteFile("docs/winres/winres.json",
-		[]byte(newContents), utils.DEFAULT_PERMISSION)
+	version_bytes := [4]uint16{uint16(v.Major()),
+		uint16(v.Minor()),
+		uint16(v.Patch()),
+		uint16(prerelease)}
+
+	// Build the windows resources to be packed into the binary.
+	res := winres.ResourceSet{}
+	src, err := os.Open("docs/wix/icon.png")
+	if err != nil {
+		return err
+	}
+	img, _, err := image.Decode(src)
 	if err != nil {
 		return err
 	}
 
-	command := []string{"make",
-		"--in", "docs/winres/winres.json", "--out", "bin/rsrc"}
-
-	err = sh.Run("go-winres", command...)
+	ico, err := winres.NewIconFromImages([]image.Image{img})
 	if err != nil {
-		err = sh.Run(mg.GoCmd(), "install", "github.com/tc-hib/go-winres@d743268d7ea168077ddd443c4240562d4f5e8c3e")
-		if err != nil {
-			return err
-		}
+		return err
+	}
+	res.SetIcon(winres.Name("APP"), ico)
 
-		err = sh.Run("go-winres", command...)
+	manifest := winres.AppManifest{
+		Identity: winres.AssemblyIdentity{
+			Name:    constants.PROGRAM_NAME,
+			Version: version_bytes,
+		},
+		Description:    "Velociraptor: Digging deeper!",
+		Compatibility:  winres.Win10AndAbove,
+		ExecutionLevel: winres.HighestAvailable,
+		DPIAwareness:   winres.DPIAware,
+		LongPathAware:  true,
+	}
 
+	res.SetManifest(manifest)
+
+	vi := version.Info{
+		FileVersion:    version_bytes,
+		ProductVersion: version_bytes,
+	}
+
+	// Language 0x0409 (English - US) string table
+	vi.Set(0x0409, version.Comments, "")
+	vi.Set(0x0409, version.CompanyName, "Rapid 7 Inc")
+	vi.Set(0x0409, version.FileDescription, "Velociraptor: Digging Deeper!")
+	vi.Set(0x0409, version.FileVersion, constants.VERSION)
+	vi.Set(0x0409, version.InternalName, "")
+	vi.Set(0x0409, version.LegalCopyright, "Rapid 7 Inc")
+	vi.Set(0x0409, version.LegalTrademarks, "AGPL License")
+	vi.Set(0x0409, version.OriginalFilename, "Velociraptor.exe")
+	vi.Set(0x0409, version.PrivateBuild, "")
+	vi.Set(0x0409, version.ProductName, "Velociraptor")
+	vi.Set(0x0409, version.ProductVersion, constants.VERSION)
+	vi.Set(0x0409, version.SpecialBuild, "")
+
+	res.SetVersionInfo(vi)
+
+	sysoFile, err := os.Create("bin/rsrc_windows_386.syso")
+	if err != nil {
+		return err
+	}
+	defer sysoFile.Close()
+	err = res.WriteObject(sysoFile, winres.ArchI386)
+	if err != nil {
+		return err
+	}
+
+	sysoFile, err = os.Create("bin/rsrc_windows_amd64.syso")
+	if err != nil {
+		return err
+	}
+	defer sysoFile.Close()
+	err = res.WriteObject(sysoFile, winres.ArchAMD64)
+	if err != nil {
+		return err
+	}
+
+	sysoFile, err = os.Create("bin/rsrc_windows_arm64.syso")
+	if err != nil {
+		return err
+	}
+	defer sysoFile.Close()
+	err = res.WriteObject(sysoFile, winres.ArchARM64)
+	if err != nil {
 		return err
 	}
 
