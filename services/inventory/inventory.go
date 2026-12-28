@@ -52,6 +52,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	artifacts_proto "www.velocidex.com/golang/velociraptor/artifacts/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/datastore"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/logging"
@@ -472,6 +473,10 @@ func (self *InventoryService) addTool(
 		if tool.Url != "" {
 			tool.Filename = utils.SanitizeString(path.Base(tool.Url))
 		}
+	}
+
+	if len(tool.Filename) > constants.MAX_FILENAME {
+		return utils.Wrap(utils.InvalidArgError, "Tool filename is too long (max 250)")
 	}
 
 	return self.setTool(ctx, config_obj, tool)

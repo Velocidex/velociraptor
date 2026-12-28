@@ -53,7 +53,7 @@ func (self timelineTransformer) buildDefaultMessage(event *ordereddict.Dict) str
 
 		// Truncate to 80 chars
 		if b.Len() > 80 {
-			return b.String()[:80] + " ..."
+			return utils.Elide(b.String(), 80)
 		}
 	}
 	return b.String()

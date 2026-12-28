@@ -152,7 +152,7 @@ func (self *RangedReader) readFromARun(
 			to_read = int64(len(buf))
 		}
 
-		if to_read == 0 {
+		if to_read <= 0 {
 			return 0, io.EOF
 		}
 

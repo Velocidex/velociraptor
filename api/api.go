@@ -1182,14 +1182,16 @@ func startAPIServer(
 
 	creds := credentials.NewTLS(tls_config)
 	opts := []grpc.ServerOption{grpc.Creds(creds)}
+
+	var interceptors []grpc.UnaryServerInterceptor
 	if len(config_obj.GUI.RedirectedOrgs) > 0 {
-		opts = append(opts,
-			grpc.ChainUnaryInterceptor(
-				ProxyInterceptor,
-				recovery.UnaryServerInterceptor(
-					recovery.WithRecoveryHandler(panicHandler(config_obj))),
-			))
+		interceptors = append(interceptors, ProxyInterceptor)
 	}
+	interceptors = append(interceptors,
+		recovery.UnaryServerInterceptor(
+			recovery.WithRecoveryHandler(panicHandler(config_obj))))
+
+	opts = append(opts, grpc.ChainUnaryInterceptor(interceptors...))
 
 	grpcServer := grpc.NewServer(opts...)
 	api_proto.RegisterAPIServer(

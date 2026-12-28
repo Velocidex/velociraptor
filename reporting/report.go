@@ -157,13 +157,11 @@ func GenerateMonitoringDailyReport(template_engine TemplateEngine,
 }
 
 func truncateLongLines(in string) string {
-	q_lines := strings.Split(in, "\n")
-	for i := range q_lines {
-		if len(q_lines[i]) > 200 {
-			q_lines[i] = q_lines[i][:200] + " ..."
-		}
+	lines := strings.Split(in, "\n")
+	for i := range lines {
+		lines[i] = utils.Elide(lines[i], 200)
 	}
-	return strings.Join(q_lines, "\n")
+	return strings.Join(lines, "\n")
 }
 
 func GenerateArtifactDescriptionReport(
