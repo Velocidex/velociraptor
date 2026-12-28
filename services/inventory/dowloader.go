@@ -59,6 +59,10 @@ func DownloadToolFromUpstream(
 				tool.Filename = utils.SanitizeString(path.Base(tool.ServeUrl))
 			}
 		}
+
+		if len(tool.Filename) > constants.MAX_FILENAME {
+			return nil, utils.Wrap(utils.InvalidArgError, "Tool filename is too long (max 250)")
+		}
 	}
 
 	logger := logging.GetLogger(config_obj, &logging.FrontendComponent)

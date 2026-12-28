@@ -58,11 +58,8 @@ func (self RemappingFunc) Call(ctx context.Context,
 	}
 
 	remapping_config = config_obj.Remappings
-	elided := json.MustMarshalString(remapping_config)
-	if len(elided) > 100 {
-		elided = elided[:100] + " ..."
-	}
-	scope.Log("Applying remapping %v", elided)
+	scope.Log("Applying remapping %v",
+		utils.Elide(json.MustMarshalString(remapping_config), 100))
 
 	manager := accessors.GetManager(scope)
 	if arg.Clear {

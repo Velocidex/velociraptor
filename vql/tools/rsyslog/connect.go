@@ -125,11 +125,7 @@ func (self *Logger) _Write(message string) (err error) {
 
 		case "udp":
 			_ = self.netConn.SetWriteDeadline(deadline)
-			if len(message) > 1024 {
-				message = message[:1024]
-			}
-
-			_, err = io.WriteString(self.netConn, message)
+			_, err = io.WriteString(self.netConn, utils.Elide(message, 1024))
 
 		default:
 			return fmt.Errorf("Network protocol %s not supported: %T",

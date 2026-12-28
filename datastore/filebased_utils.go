@@ -10,8 +10,10 @@ import (
 
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/path_specs"
+	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/utils"
 )
 
@@ -112,18 +114,27 @@ func CompressComponent(
 	db DataStore,
 	config_obj *config_proto.Config,
 	component string) string {
-	sanitized_component := utils.SanitizeString(component)
-	if len(sanitized_component) < 250 {
-		return sanitized_component
+	if len(component) <= constants.MAX_FILENAME {
+		sanitized_component := utils.SanitizeString(component)
+		if len(sanitized_component) < constants.MAX_FILENAME {
+			return sanitized_component
+		}
 	}
 
-	return compressComponent(db, config_obj, component)
+	// The compressed component may be too large to fit in a single
+	// long file name `lfn_hashes` datastore object. In this case we just lose it.
+	res, err := compressComponent(db, config_obj, component)
+	if err != nil {
+		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
+		logger.Error("While compressing component: %v\n", err)
+	}
+	return res
 }
 
 func compressComponent(
 	db DataStore,
 	config_obj *config_proto.Config,
-	component string) string {
+	component string) (string, error) {
 
 	// Hash compress the original component
 	hash := sha1.Sum([]byte(component))
@@ -132,9 +143,9 @@ func compressComponent(
 	ds_pathspec := &api_proto.DSPathSpec{
 		Components: []string{component},
 	}
-	_ = db.SetSubject(config_obj,
+	err := db.SetSubject(config_obj,
 		LFNCompressedHashPath(component_hash), ds_pathspec)
-	return component_hash
+	return component_hash, err
 }
 
 // Long file names are compressed into hashes and stored in the

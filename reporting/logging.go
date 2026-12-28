@@ -89,11 +89,7 @@ func (self *notebookCellLogger) Printf(scope types.Scope, format string, args ..
 	// all the log messages.
 	self.mu.Lock()
 	if len(self.messages) < 10 {
-		snippet := raw_msg
-		if len(snippet) > 1000 {
-			snippet = snippet[:100] + " ..."
-		}
-		self.messages = append(self.messages, snippet)
+		self.messages = append(self.messages, utils.Elide(raw_msg, 1000))
 
 	} else {
 		self.more_messages = true

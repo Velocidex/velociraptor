@@ -33,7 +33,7 @@ require (
 	github.com/Velocidex/go-yara v1.1.10-0.20260915111603-5c94650bd2f5
 	github.com/Velocidex/grok v0.0.1
 	github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a
-	github.com/Velocidex/ordereddict v0.0.0-20261126150131-14d40b7b2eba
+	github.com/Velocidex/ordereddict v0.0.0-20261228151013-77ae3378a656
 	github.com/Velocidex/pkcs7 v0.0.0-20230220112103-d4ed02e1862a
 	github.com/Velocidex/sflags v0.3.1-0.20241126160332-cc1a5b66b8f1
 	github.com/Velocidex/sigma-go v0.0.0-20241113062227-c1c5ea4b5250
@@ -155,7 +155,7 @@ require (
 	gopkg.in/gomail.v2 v2.0.0-20160411212932-81ebce5c23df
 	howett.net/plist v1.0.1
 	software.sslmate.com/src/go-pkcs12 v0.2.0
-	www.velocidex.com/golang/evtx v0.2.1-0.20261225142149-3bd436be1f0b
+	www.velocidex.com/golang/evtx v0.2.1-0.20261228142242-aca2a952d891
 	www.velocidex.com/golang/go-ese v0.2.1-0.20261226131604-effd504b5c95
 	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261226110643-f0df4afd8076
 	www.velocidex.com/golang/go-pe v0.1.1-0.20261228033402-86cafafe8d03

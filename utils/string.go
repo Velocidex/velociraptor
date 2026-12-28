@@ -7,11 +7,12 @@ import (
 )
 
 func Elide(in string, length int) string {
-	if len(in) < length {
+	runes := []rune(in)
+	if len(runes) < length {
 		return in
 	}
 
-	return in[:length] + " ..."
+	return string(runes[:length]) + " ..."
 }
 
 func Uniquify(in []string) []string {

@@ -20,4 +20,8 @@ const (
 
 	// Largest uploaded file that makes sense 1Tb.
 	MAX_FILE_SIZE = 1024 * 1024 * 1024 * 1024
+
+	// Maximum length of a reasonable filename in bytes. Filenames
+	// long than this will be compressed in the filestore.
+	MAX_FILENAME = 256
 )

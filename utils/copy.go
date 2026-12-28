@@ -122,7 +122,7 @@ func CopyWithBuffer(ctx context.Context, dst io.Writer,
 				return offset, err
 			}
 
-			if n == 0 {
+			if n <= 0 {
 				return offset, nil
 			}
 
@@ -157,7 +157,7 @@ func CopyN(ctx context.Context, dst io.Writer, src io.Reader, count int64) (
 				return offset, err
 			}
 
-			if n == 0 {
+			if n <= 0 {
 				return offset, nil
 			}
 

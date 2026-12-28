@@ -85,7 +85,14 @@ func SanitizeString(component string) string {
 		if !shouldEscape(c) {
 			result[result_idx] = c
 			result_idx += 1
+
 		} else {
+
+			// component does not fit, this will lead to data loss.
+			if result_idx+3 > len(result) {
+				break
+			}
+
 			result[result_idx] = '%'
 			result[result_idx+1] = hexTable[c>>4]
 			result[result_idx+2] = hexTable[c&15]
