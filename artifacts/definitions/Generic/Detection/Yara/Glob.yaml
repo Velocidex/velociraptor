@@ -50,6 +50,9 @@ parameters:
     type: int64
   - name: UploadHits
     type: bool
+  - name: LogMode
+    type: bool
+    description: Output String.Data directly in HitContext instead of uploading hit context files (useful when hunting log lines).
   - name: DateAfter
     type: timestamp
     description: "search for events after this date. YYYY-MM-DDTmm:hh:ssZ"
@@ -125,18 +128,20 @@ sources:
                     Rule, Tags, Meta,
                     String.Name as YaraString,
                     String.Offset as HitOffset,
-                    upload( accessor='scope',
-                            file='String.Data',
-                            name=format(format="%v-%v-%v",
-                            args=[
-                                OSPath,
-                                if(condition= String.Offset - ContextBytes < 0,
-                                    then= 0,
-                                    else= String.Offset - ContextBytes),
-                                if(condition= String.Offset + ContextBytes > Size,
-                                    then= Size,
-                                    else= String.Offset + ContextBytes) ]
-                            )) as HitContext
+                    if(condition=LogMode,
+                       then=if(condition=String.Data, then=str(str=String.Data)),
+                       else=upload( accessor='scope',
+                               file='String.Data',
+                               name=format(format="%v-%v-%v",
+                               args=[
+                                   OSPath,
+                                   if(condition= String.Offset - ContextBytes < 0,
+                                       then= 0,
+                                       else= String.Offset - ContextBytes),
+                                   if(condition= String.Offset + ContextBytes > Size,
+                                       then= Size,
+                                       else= String.Offset + ContextBytes) ]
+                               ))) as HitContext
                 FROM yara(rules=yara_rules,files=OSPath,
                   context=ContextBytes,number=NumberOfHits)
             })
