@@ -158,7 +158,7 @@ require (
 	www.velocidex.com/golang/evtx v0.2.1-0.20261225142149-3bd436be1f0b
 	www.velocidex.com/golang/go-ese v0.2.1-0.20261226131604-effd504b5c95
 	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261226110643-f0df4afd8076
-	www.velocidex.com/golang/go-pe v0.1.1-0.20261028151057-4246ef149d68
+	www.velocidex.com/golang/go-pe v0.1.1-0.20261228033402-86cafafe8d03
 	www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
 	www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
