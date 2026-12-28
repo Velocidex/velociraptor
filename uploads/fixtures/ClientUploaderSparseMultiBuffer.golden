@@ -10,7 +10,8 @@
    "foo"
   ],
   "Accessor": "ntfs",
-  "UploadId": 0
+  "UploadId": 0,
+  "Uploader": "Client"
  },
  "Messages": [
   {

@@ -127,9 +127,9 @@ sources:
                     String.Offset as HitOffset,
                     upload( accessor='scope',
                             file='String.Data',
-                            name=format(format="%v-%v-%v",
+                            name=format(format="%v_%v_%v-%v",
                             args=[
-                                OSPath,
+                                OSPath.Basename, count(),
                                 if(condition= String.Offset - ContextBytes < 0,
                                     then= 0,
                                     else= String.Offset - ContextBytes),
@@ -142,12 +142,34 @@ sources:
             })
 
       -- upload files if selected
-      LET upload_hits = SELECT *, upload(file=OSPath,name=OSPath) as Upload FROM hits
+      LET upload_hits = SELECT *,
+         upload(file=OSPath,name=OSPath) as Upload
+      FROM hits
 
       -- return rows
       SELECT * FROM if(condition= UploadHits,
-                        then= upload_hits,
-                        else= hits )
+                        then= { SELECT * FROM upload_hits},
+                        else= { SELECT * FROM hits })
+
+    notebook:
+      - type: vql_suggestion
+        name: View HitContext as text
+        template: |
+          /*
+          # View HitContext as text
+
+          Reads uploaded HitContext files from the server filestore so matched
+          log lines can be inspected or post-processed directly in the notebook.
+          */
+
+          -- Adjust MaxLength to control how many bytes are read per hit.
+          LET MaxLength <= 1024
+
+          SELECT *,
+             read_file(accessor="fs",
+                       filename=upload_path(upload=HitContext),
+                       length=MaxLength) AS HitContextText
+          FROM source()
 
 column_types:
   - name: HitContext

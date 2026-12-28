@@ -147,7 +147,8 @@ Output: [
     "uploads",
     "data",
     "remapping.yaml"
-   ]
+   ],
+   "Uploader": "Container"
   },
   "RemappingFile": false,
   "_Source": "Windows.Collectors.Remapping/WriteRemapping"

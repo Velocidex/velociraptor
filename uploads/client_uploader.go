@@ -154,6 +154,7 @@ func (self *VelociraptorUploader) Start(ctx context.Context) {
 					Components: t.Components,
 					Accessor:   t.Accessor,
 					ID:         t.UploadId,
+					Uploader:   constants.ClientUploaderName,
 				}
 			}
 
@@ -317,6 +318,7 @@ func (self *VelociraptorUploader) Upload(
 			Accessor:   accessor,
 			Components: utils.CopySlice(store_as_name.Components),
 			ID:         upload_id,
+			Uploader:   constants.ClientUploaderName,
 		}
 		closer(result)
 		return result, nil
@@ -406,6 +408,7 @@ func (self *VelociraptorUploader) _Upload(
 		Accessor:   accessor,
 		Components: utils.CopySlice(store_as_name.Components),
 		ID:         upload_id,
+		Uploader:   constants.ClientUploaderName,
 	}
 	if accessor != "data" {
 		result.Path = filename.String()
@@ -522,6 +525,7 @@ func (self *VelociraptorUploader) maybeUploadSparse(
 		StoredName: store_as_name.String(),
 		Components: store_as_name.Components,
 		Accessor:   accessor,
+		Uploader:   constants.ClientUploaderName,
 	}
 	if accessor != "data" {
 		result.Path = filename.String()

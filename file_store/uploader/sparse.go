@@ -70,7 +70,8 @@ func (self *FileStoreUploader) maybeCollectSparseFile(ctx context.Context,
 			range_reader, rng.Length)
 		if err != nil && err != io.EOF {
 			return &uploads.UploadResponse{
-				Error: err.Error(),
+				Error:    err.Error(),
+				Uploader: self.name,
 			}, err
 		}
 		count += n
@@ -89,7 +90,8 @@ func (self *FileStoreUploader) maybeCollectSparseFile(ctx context.Context,
 		serialized, err := utils.DictsToJson(index.Get(), nil)
 		if err != nil {
 			return &uploads.UploadResponse{
-				Error: err.Error(),
+				Error:    err.Error(),
+				Uploader: self.name,
 			}, err
 		}
 		_, err = writer.Write(serialized)
@@ -110,5 +112,6 @@ func (self *FileStoreUploader) maybeCollectSparseFile(ctx context.Context,
 		StoredSize: uint64(count),
 		Sha256:     hex.EncodeToString(sha_sum.Sum(nil)),
 		Md5:        hex.EncodeToString(md5_sum.Sum(nil)),
+		Uploader:   self.name,
 	}, nil
 }

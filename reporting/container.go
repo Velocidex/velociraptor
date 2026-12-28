@@ -23,6 +23,7 @@ import (
 	actions_proto "www.velocidex.com/golang/velociraptor/actions/proto"
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
+	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/file_store/api"
 	"www.velocidex.com/golang/velociraptor/file_store/csv"
 	"www.velocidex.com/golang/velociraptor/json"
@@ -374,8 +375,9 @@ func (self *Container) Upload(
 	}
 
 	result = &uploads.UploadResponse{
-		Path: files.ElideFilename(filename, accessor),
-		Size: uint64(expected_size),
+		Path:     files.ElideFilename(filename, accessor),
+		Size:     uint64(expected_size),
+		Uploader: constants.ContainerUploaderName,
 	}
 
 	// Avoid sending huge strings inside the JSON
@@ -561,6 +563,7 @@ func (self *Container) maybeCollectSparseFile(
 			Path:       result.Path + ".idx",
 			Reference:  result.Reference,
 			Type:       "idx",
+			Uploader:   constants.ContainerUploaderName,
 		}
 		writer, err := self.Create(idx_upload.StoredName, time.Time{})
 		if err != nil {

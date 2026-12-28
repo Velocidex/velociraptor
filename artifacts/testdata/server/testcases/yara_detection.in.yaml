@@ -1,6 +1,7 @@
 Parameters:
   MZRule: |
       rule X { strings: $a = "MZ" condition: any of them }
+
   IsPE: |
       rule IsPE {
         meta:
@@ -110,3 +111,38 @@ Queries:
       CleanContext(HitContext=HitContext),
       StartOffest,ScanLength,Rule,YaraString,HitOffset
     FROM Artifact.Windows.Detection.Yara.Device(DevicePath=srcDir + "/artifacts/testdata/files/MBR")
+
+  # Start the flow on the server - we need a rule with strings so it
+  # can upload context hits.
+  - LET Flow <= collect_client(client_id="server",
+       artifacts="Generic.Detection.Yara.Glob",
+       env=dict(
+          YaraRule=MZRule, ContextBytes=100,
+          PathGlob=srcDir + "/artifacts/testdata/files/notnbt.exe"))
+
+  # Wait here until the flow completes.
+  - LET _ <= SELECT * FROM foreach(row={ SELECT * FROM clock() LIMIT 15},
+       query={
+         SELECT * FROM
+         flows(client_id="server", flow_id=Flow.flow_id)
+         WHERE state = "FINISHED"
+    }) LIMIT 1
+
+  # Test the VQL suggestion
+  - LET Template <= SELECT sources[0].notebook[0].template AS T
+      FROM artifact_definitions(names="Generic.Detection.Yara.Glob")
+
+  # Run the template against the collection. This is similar to
+  # running the query in the notebook - prepopulate the usual notebook
+  # environment of ArtifactName, FlowId, ClientId.
+  - SELECT basename(path=OSPath), Size, Rule, HitContext, HitContextText
+    FROM query(
+        query=Template[0].T,
+        env=dict(
+           ArtifactName="Generic.Detection.Yara.Glob",
+           FlowId=Flow.flow_id,
+           ClientId="server"))
+
+  # Clean up the flow.
+  - LET _ <= SELECT *
+    FROM delete_flow(flow_id=Flow.flow_id, client_id="server", really_do_it=TRUE, sync=TRUE)

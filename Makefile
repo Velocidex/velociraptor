@@ -17,7 +17,7 @@ golden:
 	./output/velociraptor -v --config artifacts/testdata/windows/test.config.yaml golden artifacts/testdata/server/testcases/ --env srcDir=`pwd` --filter=${GOLDEN}
 
 debug_golden:
-	direnv deny && dlv debug --init ./scripts/dlv.init --build-flags="-tags 'velomain server_vql extras'" ./bin/ -- --config artifacts/testdata/windows/test.config.yaml golden artifacts/testdata/server/testcases/ --env srcDir=`pwd` --disable_alarm -v --debug --filter=${GOLDEN}
+	direnv deny && dlv debug --init ./scripts/dlv.init --build-flags="-tags 'velomain server_vql extras yara'" ./bin/ -- --config artifacts/testdata/windows/test.config.yaml golden artifacts/testdata/server/testcases/ --env srcDir=`pwd` --disable_alarm -v --debug --filter=${GOLDEN}
 
 references:
 	./output/velociraptor vql export docs/references/vql.yaml > docs/references/vql.yaml.tmp
@@ -132,8 +132,8 @@ debug_client:
 
 # Do this after fetching the build artifacts with `gh run download <RunID>`
 UpdateCIArtifacts:
-	mv artifact/server/* artifacts/testdata/server/testcases/
-	mv artifact/windows/* artifacts/testdata/windows/
+	mv artifact-golden/server/testcases/* artifacts/testdata/server/testcases/
+	mv artifact-golden/windows/* artifacts/testdata/windows/
 
 UpdateCerts:
 	cp /etc/ssl/certs/ca-certificates.crt crypto/ca-certificates.crt
