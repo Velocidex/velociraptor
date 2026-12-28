@@ -34,8 +34,8 @@ func TestMemoeyFileStore(t *testing.T) {
 }
 
 func (self *MemoryTestSuite) TestMoveRemovesSourcePath() {
-	src := path_specs.NewSafeFilestorePath("staging")
-	dest := path_specs.NewSafeFilestorePath("live")
+	src := path_specs.NewFilestorePath("staging")
+	dest := path_specs.NewFilestorePath("live")
 	writer, err := self.file_store.WriteFile(src)
 	self.Require().NoError(err)
 	self.Require().NoError(writer.Close())

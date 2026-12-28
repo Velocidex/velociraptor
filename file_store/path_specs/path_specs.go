@@ -16,12 +16,8 @@ type DSPathSpec struct {
 	components []string
 	path_type  api.PathType
 
-	// If this is true we can avoid sanitizing the path on writing
-	// to the filestore.
-	is_safe bool
-	is_dir  bool
-
-	tag string
+	is_dir bool
+	tag    string
 
 	mu                 sync.Mutex
 	cached_client_path *string
@@ -36,7 +32,7 @@ func (self *DSPathSpec) IsDir() bool {
 }
 
 func (self *DSPathSpec) IsSafe() bool {
-	return self.is_safe
+	return false
 }
 
 func (self *DSPathSpec) SetDir() api.DSPathSpec {
@@ -91,15 +87,6 @@ func (self *DSPathSpec) AddChild(child ...string) api.DSPathSpec {
 	return &DSPathSpec{
 		components: append(utils.CopySlice(self.components), child...),
 		path_type:  self.path_type,
-		is_safe:    self.is_safe,
-	}
-}
-
-func (self *DSPathSpec) AddUnsafeChild(child ...string) api.DSPathSpec {
-	return &DSPathSpec{
-		components: append(utils.CopySlice(self.components), child...),
-		path_type:  self.path_type,
-		is_safe:    false,
 	}
 }
 
@@ -107,7 +94,6 @@ func (self *DSPathSpec) SetType(ext api.PathType) api.DSPathSpec {
 	return &DSPathSpec{
 		components: self.components,
 		path_type:  ext,
-		is_safe:    self.is_safe,
 	}
 }
 
@@ -129,7 +115,6 @@ func (self *DSPathSpec) AsFilestorePath() api.FSPathSpec {
 	return &FSPathSpec{DSPathSpec: &DSPathSpec{
 		components: self.components,
 		path_type:  api.PATH_TYPE_FILESTORE_JSON,
-		is_safe:    self.is_safe,
 	}}
 }
 
@@ -138,7 +123,6 @@ func NewUnsafeDatastorePath(path_components ...string) api.DSPathSpec {
 		components: path_components,
 		// By default write JSON files.
 		path_type: api.PATH_TYPE_DATASTORE_JSON,
-		is_safe:   false,
 	}
 
 	return result
@@ -148,7 +132,6 @@ func NewSafeDatastorePath(path_components ...string) api.DSPathSpec {
 	result := &DSPathSpec{
 		components: path_components,
 		path_type:  api.PATH_TYPE_DATASTORE_JSON,
-		is_safe:    true,
 	}
 
 	return result

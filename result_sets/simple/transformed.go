@@ -44,10 +44,10 @@ func (self ResultSetFactory) getFilteredReader(
 
 	transformed_path := log_path
 	if options.StartIdx != 0 || options.EndIdx != 0 {
-		transformed_path = transformed_path.AddUnsafeChild(
+		transformed_path = transformed_path.AddChild(
 			fmt.Sprintf("Range %d-%d", options.StartIdx, options.EndIdx))
 	}
-	transformed_path = transformed_path.AddUnsafeChild(
+	transformed_path = transformed_path.AddChild(
 		"filter", options.FilterColumn, options.FilterRegex.String())
 
 	if options.FilterExclude {
@@ -144,15 +144,15 @@ func (self ResultSetFactory) getSortedReader(
 
 	transformed_path := log_path
 	if options.StartIdx != 0 || options.EndIdx != 0 {
-		transformed_path = transformed_path.AddUnsafeChild(
+		transformed_path = transformed_path.AddChild(
 			fmt.Sprintf("Range %d-%d", options.StartIdx, options.EndIdx))
 	}
 
 	if options.SortAsc {
-		transformed_path = transformed_path.AddUnsafeChild(
+		transformed_path = transformed_path.AddChild(
 			"sorted", options.SortColumn, "asc")
 	} else {
-		transformed_path = transformed_path.AddUnsafeChild(
+		transformed_path = transformed_path.AddChild(
 			"sorted", options.SortColumn, "desc")
 	}
 

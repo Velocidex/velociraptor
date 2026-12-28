@@ -100,7 +100,7 @@ func (self *FlowStorageManager) DeleteFlow(
 					continue
 				}
 
-				pathspec := path_specs.NewUnsafeFilestorePath(
+				pathspec := path_specs.NewFilestorePath(
 					components...).SetType(api.PATH_TYPE_FILESTORE_ANY)
 				r.emit_bulk_file("Upload", pathspec)
 				continue

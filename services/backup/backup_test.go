@@ -118,7 +118,7 @@ func (self *BackupTestSuite) TestBackups() {
 	backup_service.Register(provider)
 
 	// Now force a backup file
-	export_path := path_specs.NewUnsafeFilestorePath(
+	export_path := path_specs.NewFilestorePath(
 		"backups", "backup_2001-09-09T01_46_40Z").
 		SetType(api.PATH_TYPE_FILESTORE_DOWNLOAD_ZIP)
 	stats, err := backup_service.(*backup.BackupService).

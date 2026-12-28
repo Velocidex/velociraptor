@@ -202,7 +202,7 @@ func (self *GeneralAPITest) getQueryResults(
 }
 
 func (self *GeneralAPITest) TestVFSGetBuffer() {
-	filename := path_specs.NewSafeFilestorePath("A", "B", "C").
+	filename := path_specs.NewFilestorePath("A", "B", "C").
 		SetType(file_store_api.PATH_TYPE_FILESTORE_ANY)
 
 	// Write some data to the filestore

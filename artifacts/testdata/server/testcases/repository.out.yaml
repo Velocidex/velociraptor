@@ -1,0 +1,32 @@
+# We dont have this tool defined.
+Query: SELECT inventory_get(tool="MySpecialTool", probe=TRUE) FROM scope()
+Output: [
+ {
+  "inventory_get(tool=\"MySpecialTool\", probe=TRUE)": null
+ }
+]
+
+# Verify an artifact into a temporary repository
+Query: SELECT verify(artifact=ArtifactDefinition, repository="test") FROM scope()
+Output: [
+ {
+  "verify(artifact=ArtifactDefinition, repository=\"test\")": {
+   "Artifact": "name: Foobar\ntools:\n - name: MySpecialTool\n   url: https://localhost/foo.html\n",
+   "Permissions": null,
+   "Errors": null,
+   "Warnings": null,
+   "Definitions": {},
+   "Suppressions": null
+  }
+ }
+]
+
+# Make sure that the tool did not get loaded - the test repository
+# should not use the inventory service.
+Query: SELECT inventory_get(tool="MySpecialTool", probe=TRUE) FROM scope()
+Output: [
+ {
+  "inventory_get(tool=\"MySpecialTool\", probe=TRUE)": null
+ }
+]
+

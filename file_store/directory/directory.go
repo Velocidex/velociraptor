@@ -123,7 +123,7 @@ func (self *DirectoryFileStore) ListDirectory(dirname api.FSPathSpec) (
 
 		result = append(result,
 			file_store_file_info.NewFileStoreFileInfo(self.config_obj,
-				dirname.AddUnsafeChild(name).SetType(name_type),
+				dirname.AddChild(name).SetType(name_type),
 				fileinfo))
 	}
 

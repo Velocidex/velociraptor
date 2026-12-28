@@ -797,7 +797,7 @@ func (self *ApiServer) SetArtifactFile(
 		return nil, Status(self.verbose, err)
 	}
 
-	tmp_repository := manager.NewRepository()
+	tmp_repository := manager.NewRepository("tmp")
 	artifact_definition, err := tmp_repository.LoadYaml(
 		in.Artifact, services.ArtifactOptions{
 			ValidateArtifact: true,

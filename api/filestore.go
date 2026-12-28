@@ -30,7 +30,7 @@ func (self *ApiServer) VFSGetBuffer(
 
 	} else if len(in.Components) > 0 {
 		if in.PathType > 0 {
-			pathspec = path_specs.NewUnsafeFilestorePath(in.Components...).SetType(
+			pathspec = path_specs.NewFilestorePath(in.Components...).SetType(
 				api.PathType(in.PathType))
 		} else {
 			pathspec = path_specs.FromGenericComponentList(in.Components)
@@ -65,7 +65,7 @@ func (self *ApiServer) FSWriteBuffer(
 	ctx context.Context,
 	in *api_proto.VFSFileBuffer) (*api_proto.FSWriteBufferResponse, error) {
 
-	path_spec := path_specs.NewUnsafeFilestorePath(in.Components...).SetType(
+	path_spec := path_specs.NewFilestorePath(in.Components...).SetType(
 		api.PathType(in.PathType))
 
 	config_obj, principal, err := CheckDataStorePermissions(ctx, in.OrgId, path_spec)
@@ -116,7 +116,7 @@ func (self *ApiServer) FSStat(
 		return nil, Status(self.verbose, utils.InvalidArgError)
 	}
 
-	filename := path_specs.NewUnsafeFilestorePath(
+	filename := path_specs.NewFilestorePath(
 		path.Components...).SetType(api.PathType(path.PathType))
 
 	org_config_obj, principal, err := CheckDataStorePermissions(
@@ -156,7 +156,7 @@ func (self *ApiServer) FSDelete(
 		return nil, Status(self.verbose, utils.InvalidArgError)
 	}
 
-	filename := path_specs.NewUnsafeFilestorePath(
+	filename := path_specs.NewFilestorePath(
 		path.Components...).SetType(api.PathType(path.PathType))
 
 	org_config_obj, principal, err := CheckDataStorePermissions(ctx, in.OrgId, filename)
@@ -189,7 +189,7 @@ func (self *ApiServer) FSReadDir(
 		return nil, Status(self.verbose, utils.InvalidArgError)
 	}
 
-	filename := path_specs.NewUnsafeFilestorePath(
+	filename := path_specs.NewFilestorePath(
 		path.Components...).SetType(api.PathType(path.PathType))
 
 	org_config_obj, principal, err := CheckDataStorePermissions(

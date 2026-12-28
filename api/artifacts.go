@@ -125,7 +125,7 @@ func setArtifactFile(
 	case api_proto.SetArtifactRequest_DELETE:
 
 		// First ensure that the artifact is correct.
-		tmp_repository := manager.NewRepository()
+		tmp_repository := manager.NewRepository("tmp")
 		artifact_definition, err := tmp_repository.LoadYaml(
 			in.Artifact, services.ArtifactOptions{
 				ValidateArtifact: true,
@@ -144,7 +144,7 @@ func setArtifactFile(
 			principal, artifact_definition.Name)
 
 	case api_proto.SetArtifactRequest_CHECK:
-		tmp_repository := manager.NewRepository()
+		tmp_repository := manager.NewRepository("tmp")
 		return tmp_repository.LoadYaml(
 			in.Artifact, services.ArtifactOptions{
 				ValidateArtifact: true,
@@ -194,7 +194,7 @@ func checkArtifact(
 
 	// Load it into a local repository for checking - this will
 	// not commit it to the global repository yet
-	local_repository := manager.NewRepository()
+	local_repository := manager.NewRepository("local")
 	local_repository.SetParent(repository, config_obj)
 
 	artifact_obj, err := local_repository.LoadYaml(artifact,
@@ -799,7 +799,7 @@ func getZipReader(
 		return nil, nil, errors.New("vfs_path should be a temp path")
 	}
 
-	pathspec := path_specs.NewUnsafeFilestorePath(in.VfsPath...).
+	pathspec := path_specs.NewFilestorePath(in.VfsPath...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 	err := file_store_accessor.IsFileAccessible(pathspec, principal)

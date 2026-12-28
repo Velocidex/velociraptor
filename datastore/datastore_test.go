@@ -263,7 +263,7 @@ func (self BaseTestSuite) TestUnsafeListChildren() {
 	message := &crypto_proto.VeloMessage{Source: "Server"}
 
 	root := path_specs.NewSafeDatastorePath("a")
-	urn := root.AddUnsafeChild("b:b", "c:b")
+	urn := root.AddChild("b:b", "c:b")
 	err := self.datastore.SetSubject(self.config_obj,
 		urn.AddChild("1"), message)
 	assert.NoError(self.T(), err)

@@ -39,7 +39,7 @@ func (self *NotebookPathManager) NotebookId() string {
 //     remains valid because the attachment is stored in the notebook
 //     and not the cell.
 func (self *NotebookPathManager) Attachment(name string) api.FSPathSpec {
-	return self.root.AddUnsafeChild(self.notebook_id, "attach", name).
+	return self.root.AddChild(self.notebook_id, "attach", name).
 		AsFilestorePath().SetType(api.PATH_TYPE_FILESTORE_ANY)
 }
 
@@ -135,7 +135,7 @@ func (self *NotebookPathManager) SuperTimeline(
 
 func rootPathFromNotebookID(notebook_id string) api.DSPathSpec {
 	if utils.DashboardNotebookId(notebook_id) {
-		return NOTEBOOK_ROOT.AddUnsafeChild("Dashboards").
+		return NOTEBOOK_ROOT.AddChild("Dashboards").
 			SetType(api.PATH_TYPE_DATASTORE_JSON)
 	}
 
@@ -158,7 +158,7 @@ func rootPathFromNotebookID(notebook_id string) api.DSPathSpec {
 	if ok {
 		// For event notebooks, store them in the client's monitoring
 		// area.
-		return CLIENTS_ROOT.AddUnsafeChild(client_id,
+		return CLIENTS_ROOT.AddChild(client_id,
 			"monitoring_notebooks", artifact).
 			SetType(api.PATH_TYPE_DATASTORE_JSON)
 	}
@@ -193,7 +193,7 @@ func (self *NotebookCellPathManager) DSDirectory() api.DSPathSpec {
 }
 
 func (self *NotebookCellPathManager) Path() api.DSPathSpec {
-	return self.root.AddUnsafeChild(self.notebook_id, self.cell_id).
+	return self.root.AddChild(self.notebook_id, self.cell_id).
 		SetTag("NotebookCell")
 }
 
@@ -242,7 +242,7 @@ func (self *NotebookCellPathManager) QueryStorage(id int64) *NotebookCellQuery {
 // Uploads are stored at the network level.
 func (self *NotebookCellPathManager) UploadsDir() api.FSPathSpec {
 	return self.root.AsFilestorePath().
-		AddUnsafeChild(self.notebook_id, self.cell_id, "uploads").
+		AddChild(self.notebook_id, self.cell_id, "uploads").
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 }
 
@@ -250,7 +250,7 @@ func (self *NotebookCellPathManager) GetUploadsFile(filename string) api.FSPathS
 	// Uploads exist inside each cell so when cells are reaped we
 	// remove the uploads.
 	return self.root.AsFilestorePath().
-		AddUnsafeChild(self.notebook_id, self.cell_id, "uploads", filename).
+		AddChild(self.notebook_id, self.cell_id, "uploads", filename).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 }
 
@@ -262,7 +262,7 @@ type NotebookCellQuery struct {
 }
 
 func (self *NotebookCellQuery) Path() api.FSPathSpec {
-	return self.root.AddUnsafeChild(self.notebook_id, self.cell_id,
+	return self.root.AddChild(self.notebook_id, self.cell_id,
 		fmt.Sprintf("query_%d", self.id)).
 		SetTag("NotebookQuery")
 }

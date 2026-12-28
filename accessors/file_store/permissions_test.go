@@ -43,10 +43,10 @@ func TestFSAccessorSecurity(t *testing.T) {
 	sanity_service.CheckSecuritySettings(config_obj)
 
 	// Make sure we treat files with empty components correcrly.
-	filename1 := path_specs.NewUnsafeFilestorePath("backups", "file")
+	filename1 := path_specs.NewFilestorePath("backups", "file")
 	assert.Error(t, fs_accessor.IsFileAccessible(filename1, ""))
 
-	filename2 := path_specs.NewUnsafeFilestorePath("", "backups", "file")
+	filename2 := path_specs.NewFilestorePath("", "backups", "file")
 	assert.Error(t, fs_accessor.IsFileAccessible(filename2, ""))
 
 	// Both pathspecs actually end up in the same filepath
@@ -66,7 +66,7 @@ func TestFSAccessorSecurity(t *testing.T) {
 
 	// Case insensitive
 	assert.Error(t, fs_accessor.IsFileAccessible(
-		path_specs.NewUnsafeFilestorePath("Backups", "File"), ""))
+		path_specs.NewFilestorePath("Backups", "File"), ""))
 }
 
 func (self *FSAccessorTest) TestUnicodePaths() {

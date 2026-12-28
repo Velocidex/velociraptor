@@ -52,6 +52,9 @@ type Repository struct {
 	// in our parents as well.
 	parent            services.Repository
 	parent_config_obj *config_proto.Config
+
+	// The name of this repository. If empty this is the global repository.
+	name string
 }
 
 // A Parent repository is another repository we can delegate to if we
@@ -65,7 +68,12 @@ func (self *Repository) SetParent(
 	self.parent_config_obj = parent_config_obj
 }
 
-func (self *Repository) Copy() services.Repository {
+func (self *Repository) Copy(name string) (services.Repository, error) {
+	if name == "" {
+		return nil, utils.Wrap(utils.InvalidArgError,
+			"A name must be specified for copies of the repository")
+	}
+
 	self.mu.Lock()
 	defer self.mu.Unlock()
 
@@ -74,11 +82,12 @@ func (self *Repository) Copy() services.Repository {
 		config_obj:        self.config_obj,
 		parent:            self.parent,
 		parent_config_obj: self.parent_config_obj,
+		name:              name,
 	}
 	for k, v := range self.Data {
 		result.Data[k] = v
 	}
-	return result
+	return result, nil
 }
 
 var query_regexp = regexp.MustCompile(`(?im)^[\s-]*(precondition|query):\s*$`)
@@ -342,7 +351,7 @@ func (self *Repository) LoadProto(
 	}
 	self.mu.Unlock()
 
-	return artifact, updateTools(
+	return artifact, self.updateTools(
 		context.Background(), self.config_obj, artifact)
 }
 
@@ -423,7 +432,7 @@ func (self *Repository) Get(
 
 	// Delay processing until we need it. This means loading
 	// artifacts is faster.
-	err := compileArtifact(ctx, config_obj, result)
+	err := self.compileArtifact(ctx, config_obj, result)
 	if err != nil {
 		logger := logging.GetLogger(config_obj, &logging.GenericComponent)
 		logger.Error("While compiling artifact %v: %v", name, err)
@@ -562,7 +571,7 @@ func splitQueryToQueries(query string) ([]string, error) {
 	return result, nil
 }
 
-func compileArtifact(
+func (self *Repository) compileArtifact(
 	ctx context.Context, config_obj *config_proto.Config,
 	artifact *artifacts_proto.Artifact) error {
 
@@ -594,12 +603,19 @@ func compileArtifact(
 	}
 	artifact.Compiled = true
 
-	return updateTools(ctx, config_obj, artifact)
+	return self.updateTools(ctx, config_obj, artifact)
 }
 
-func updateTools(
+func (self *Repository) updateTools(
 	ctx context.Context, config_obj *config_proto.Config,
 	artifact *artifacts_proto.Artifact) error {
+
+	// Only the global repository can define tools - temporary
+	// repositories ignore tools.
+	if self.name != "" {
+		return nil
+	}
+
 	// Make sure tools are all defined.
 	inventory, err := services.GetInventory(config_obj)
 	if err != nil {

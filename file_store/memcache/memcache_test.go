@@ -36,7 +36,7 @@ func (self *MemcacheTestSuite) TestWriterExpiry() {
 
 	data := []byte("Hello")
 
-	filename := path_specs.NewSafeFilestorePath("test", "file")
+	filename := path_specs.NewFilestorePath("test", "file")
 	fd, err := file_store.WriteFileWithCompletion(filename, utils.SyncCompleter)
 	assert.NoError(self.T(), err)
 
@@ -73,7 +73,7 @@ func (self *MemcacheTestSuite) TestSizeReporting() {
 
 	data := []byte("Hello")
 
-	filename := path_specs.NewSafeFilestorePath("test", "file")
+	filename := path_specs.NewFilestorePath("test", "file")
 	fd, err := file_store.WriteFileWithCompletion(filename, utils.SyncCompleter)
 	assert.NoError(self.T(), err)
 
@@ -129,7 +129,7 @@ func (self *MemcacheTestSuite) TestSizeReporting() {
 func (self *MemcacheTestSuite) TestFileAsyncWrite() {
 	file_store := NewTestMemcacheFilestore(self.config_obj)
 
-	filename := path_specs.NewSafeFilestorePath("test", "async")
+	filename := path_specs.NewFilestorePath("test", "async")
 	fd, err := file_store.WriteFile(filename)
 	assert.NoError(self.T(), err)
 
@@ -170,7 +170,7 @@ func (self *MemcacheTestSuite) TestFileSyncWrite() {
 
 	file_store := NewTestMemcacheFilestore(config_obj)
 
-	filename := path_specs.NewSafeFilestorePath("test", "sync")
+	filename := path_specs.NewFilestorePath("test", "sync")
 	fd, err := file_store.WriteFileWithCompletion(filename, utils.SyncCompleter)
 	assert.NoError(self.T(), err)
 
@@ -198,7 +198,7 @@ func (self *MemcacheTestSuite) TestFileWriteCompletions() {
 	var mu sync.Mutex
 	result := []string{}
 
-	filename := path_specs.NewSafeFilestorePath("test", "completions")
+	filename := path_specs.NewFilestorePath("test", "completions")
 	file_store := NewTestMemcacheFilestore(self.config_obj)
 
 	fd, err := file_store.WriteFileWithCompletion(
@@ -272,7 +272,7 @@ func (self *MemcacheTestSuite) TestDelayedWrites() {
 	self.config_obj.Datastore.MemcacheWriteMutationMinAge = 100
 
 	file_store := NewTestMemcacheFilestore(self.config_obj)
-	filename := path_specs.NewSafeFilestorePath("test", "merged")
+	filename := path_specs.NewFilestorePath("test", "merged")
 
 	// Write 10 short messages quickly.
 	for i := 0; i < 10; i++ {
@@ -333,8 +333,8 @@ func (self *MemcacheTestSuite) TestMoveFlushesAndInvalidatesCachedWriters() {
 	defer file_store.Close()
 
 	id := utils.GetId()
-	src := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("src_%d", id))
-	dest := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("dest_%d", id))
+	src := path_specs.NewFilestorePath("test", fmt.Sprintf("src_%d", id))
+	dest := path_specs.NewFilestorePath("test", fmt.Sprintf("dest_%d", id))
 
 	// Write existing dest and leave its closed writer cached in MemcacheFileStore.
 	dest_fd, err := file_store.WriteFileWithCompletion(dest, utils.SyncCompleter)
@@ -378,7 +378,7 @@ func (self *MemcacheTestSuite) TestTruncateOnlyCreatesEmptyBackingFile() {
 	file_store := NewTestMemcacheFilestore(self.config_obj)
 	defer file_store.Close()
 
-	filename := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("empty_truncate_%d", utils.GetId()))
+	filename := path_specs.NewFilestorePath("test", fmt.Sprintf("empty_truncate_%d", utils.GetId()))
 	fd, err := file_store.WriteFileWithCompletion(filename, utils.SyncCompleter)
 	assert.NoError(self.T(), err)
 	assert.NoError(self.T(), fd.Truncate())
@@ -432,8 +432,8 @@ func (self *MemcacheTestSuite) TestMoveWaitsForInFlightFlush() {
 	release := sync.OnceFunc(func() { close(blocked.resume) })
 	defer release()
 
-	src := path_specs.NewSafeFilestorePath("test", fmt.Sprintf("pending_%d", utils.GetId()))
-	dest := path_specs.NewSafeFilestorePath("test", "published")
+	src := path_specs.NewFilestorePath("test", fmt.Sprintf("pending_%d", utils.GetId()))
+	dest := path_specs.NewFilestorePath("test", "published")
 	fd, err := store.WriteFileWithCompletion(src, utils.BackgroundWriter)
 	self.Require().NoError(err)
 	_, err = fd.Write([]byte("new"))

@@ -54,13 +54,13 @@ func NewFileStoreTestSuite(config_obj *config_proto.Config,
 }
 
 func (self *FileStoreTestSuite) TestListChildrenIntermediateDirs() {
-	components := path_specs.NewSafeFilestorePath("a", "b", "c", "d", "Foo")
+	components := path_specs.NewFilestorePath("a", "b", "c", "d", "Foo")
 	fd, err := self.Filestore.WriteFile(components)
 	assert.NoError(self.T(), err)
 	fd.Close()
 
 	infos, err := self.Filestore.ListDirectory(
-		path_specs.NewSafeFilestorePath("a"))
+		path_specs.NewFilestorePath("a"))
 	assert.NoError(self.T(), err)
 
 	names := []string{}
@@ -73,9 +73,9 @@ func (self *FileStoreTestSuite) TestListChildrenIntermediateDirs() {
 }
 
 func (self *FileStoreTestSuite) TestListChildrenComplicatedNames() {
-	dir_path_spec := path_specs.NewSafeFilestorePath("subdir")
+	dir_path_spec := path_specs.NewFilestorePath("subdir")
 
-	fd, err := self.Filestore.WriteFile(dir_path_spec.AddUnsafeChild("Foo/Bar").
+	fd, err := self.Filestore.WriteFile(dir_path_spec.AddChild("Foo/Bar").
 		SetType(api.PATH_TYPE_FILESTORE_JSON))
 	assert.NoError(self.T(), err)
 	fd.Close()
@@ -101,7 +101,7 @@ func (self *FileStoreTestSuite) TestListChildrenComplicatedNames() {
 }
 
 func (self *FileStoreTestSuite) TestListChildrenSameNameDifferentTypes() {
-	dir_path_spec := path_specs.NewSafeFilestorePath("subdir")
+	dir_path_spec := path_specs.NewFilestorePath("subdir")
 
 	// Store a JSON file type.
 
@@ -174,7 +174,7 @@ func (self *FileStoreTestSuite) TestListChildrenWithTypes() {
 
 		api.PATH_TYPE_FILESTORE_ANY,
 	} {
-		filename := path_specs.NewSafeFilestorePath(
+		filename := path_specs.NewFilestorePath(
 			"a", fmt.Sprintf("b%v", idx)).SetType(t)
 
 		fd, err := self.Filestore.WriteFile(filename.AddChild("Foo.txt"))
@@ -236,7 +236,7 @@ func (self *FileStoreTestSuite) TestListChildrenUntypedPaths() {
 
 		api.PATH_TYPE_FILESTORE_ANY,
 	} {
-		filename := path_specs.NewSafeFilestorePath(
+		filename := path_specs.NewFilestorePath(
 			"public", fmt.Sprintf("b%v", idx)).SetType(t)
 
 		fd, err := self.Filestore.WriteFile(filename.AddChild("Foo.txt"))
@@ -258,7 +258,7 @@ func (self *FileStoreTestSuite) TestListChildrenUntypedPaths() {
 }
 
 func (self *FileStoreTestSuite) TestListDirectory() {
-	filename := path_specs.NewSafeFilestorePath("a", "b")
+	filename := path_specs.NewFilestorePath("a", "b")
 	fd, err := self.Filestore.WriteFile(filename.AddChild("Foo.txt"))
 	assert.NoError(self.T(), err)
 	fd.Close()
@@ -309,7 +309,7 @@ func (self *FileStoreTestSuite) TestListDirectory() {
 }
 
 func (self *FileStoreTestSuite) TestFileUpdate() {
-	filename := path_specs.NewSafeFilestorePath("test", "foo")
+	filename := path_specs.NewFilestorePath("test", "foo")
 	fd, err := self.Filestore.WriteFile(filename)
 	assert.NoError(self.T(), err)
 
@@ -340,7 +340,7 @@ func (self *FileStoreTestSuite) TestFileUpdate() {
 }
 
 func (self *FileStoreTestSuite) TestFileUpdatePastEndOfFile() {
-	filename := path_specs.NewSafeFilestorePath("test", "foo")
+	filename := path_specs.NewFilestorePath("test", "foo")
 	fd, err := self.Filestore.WriteFile(filename)
 	assert.NoError(self.T(), err)
 
@@ -374,7 +374,7 @@ func (self *FileStoreTestSuite) TestFileUpdatePastEndOfFile() {
 }
 
 func (self *FileStoreTestSuite) TestCompressedStat() {
-	filename := path_specs.NewSafeFilestorePath("compressed", "file_stat")
+	filename := path_specs.NewFilestorePath("compressed", "file_stat")
 	// Write some data.
 	test_str := []byte(strings.Repeat("Some data", 100))
 	buffer, err := utils.Compress(test_str)
@@ -395,7 +395,7 @@ func (self *FileStoreTestSuite) TestCompressedStat() {
 }
 
 func (self *FileStoreTestSuite) TestCompressedFileReadWrite() {
-	filename := path_specs.NewSafeFilestorePath("compressed", "foo")
+	filename := path_specs.NewFilestorePath("compressed", "foo")
 	fd, err := self.Filestore.WriteFile(filename)
 	assert.NoError(self.T(), err)
 
@@ -520,7 +520,7 @@ func (self *FileStoreTestSuite) TestCompressedFileReadWrite() {
 const ZipBomb = "1f8b0808287ce86900036c617267652e64642e677a5f00edc13f2bc4010000d05f39bae964b162632049062229246e67e1d41d5d995828c3a59c81626270590c86cb6238c525130629165784bae10cb7c9bf14bec7f5de6b580f879b975f9341d5dcf4fc6ca22d1e0fca374d919558909e2e5c854a4333c5c6ebf85b7d4de465632b3cb9d2bc162b86439bb1f6abba787fe7dffbf7ddee59efe7574fd76deee4e77da261f5f034973c1aee984a2ffc46f2d9ecc3c1e37e66fbbeb8d81dfaedfd5b1adc5803000000000000000000000000000000000000000000000000000000000000808a739cebb90c05a9c6e0bcbdb67564a06f34d592ff28ef010000000000000000000000000000000054b4a79dc9e7cbb144a63a3a1e2d15ce2f827fd77788cbccc50000"
 
 func (self *FileStoreTestSuite) TestLargeCompressedFileReadWrite() {
-	filename := path_specs.NewSafeFilestorePath("compressed", "large")
+	filename := path_specs.NewFilestorePath("compressed", "large")
 	fd, err := self.Filestore.WriteFile(filename)
 	assert.NoError(self.T(), err)
 
@@ -558,7 +558,7 @@ func (self *FileStoreTestSuite) TestLargeCompressedFileReadWrite() {
 }
 
 func (self *FileStoreTestSuite) TestFileReadWrite() {
-	filename := path_specs.NewSafeFilestorePath("test", "foo")
+	filename := path_specs.NewFilestorePath("test", "foo")
 	fd, err := self.Filestore.WriteFile(filename)
 	assert.NoError(self.T(), err)
 
@@ -689,7 +689,7 @@ func (self *QueueManagerTestSuite) FilestoreGet(path api.FSPathSpec) string {
 func (self *QueueManagerTestSuite) TestPush() {
 	artifact_name := "System.Hunt.Participation"
 
-	log_path := path_specs.NewUnsafeFilestorePath("log_path")
+	log_path := path_specs.NewFilestorePath("log_path")
 	path_manager := MockPathManager{
 		Path:         log_path,
 		ArtifactName: artifact_name,

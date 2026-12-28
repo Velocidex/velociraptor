@@ -55,8 +55,8 @@ func (self *FileStoreUploader) Upload(
 		return res, nil
 	}
 
-	output_path := self.root_path.AddUnsafeChild(accessor).
-		AddUnsafeChild(store_as_name.Components...)
+	output_path := self.root_path.AddChild(accessor).
+		AddChild(store_as_name.Components...)
 	out_fd, err := self.file_store.WriteFileWithCompletion(
 		output_path, utils.SyncCompleter)
 
@@ -110,7 +110,7 @@ loop:
 	}
 
 	// Return paths relative to the storage root.
-	relative_path := path_specs.NewUnsafeFilestorePath(store_as_name.Components...).
+	relative_path := path_specs.NewFilestorePath(store_as_name.Components...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 	scope.Log("Uploaded %v (%v bytes)", relative_path.AsClientPath(), offset)

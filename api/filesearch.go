@@ -53,7 +53,7 @@ func (self *ApiServer) SearchFile(ctx context.Context,
 		return nil, Status(self.verbose, err)
 	}
 
-	path_spec := path_specs.NewUnsafeFilestorePath(in.VfsComponents...).
+	path_spec := path_specs.NewFilestorePath(in.VfsComponents...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 	err = file_store_accessor.IsFileAccessible(path_spec, principal)

@@ -84,7 +84,10 @@ func (self *collectionManager) GetRepository(extra_artifacts vfilter.Any) (err e
 	}
 
 	// Private copy of the repository.
-	self.repository = self.repository.Copy()
+	self.repository, err = self.repository.Copy("collector")
+	if err != nil {
+		return err
+	}
 
 	definitions, err := parseExtraDefinitions(self.ctx, extra_artifacts)
 	if err != nil {
@@ -319,7 +322,7 @@ func (self *collectionManager) collectQuery(
 
 	total_rows, err := self.container.StoreArtifact(
 		self.config_obj, self.ctx, subscope, query,
-		path_specs.NewUnsafeFilestorePath("results"),
+		path_specs.NewFilestorePath("results"),
 		self.format)
 
 	status.LogRows = int64(self.logger.Count())

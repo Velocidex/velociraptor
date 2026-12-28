@@ -189,7 +189,7 @@ func vfsFileDownloadHandler(
 
 			// Newer API calls pass the filestore components directly
 			if len(request.FSComponents) > 0 {
-				path_spec = path_specs.NewUnsafeFilestorePath(request.FSComponents...).
+				path_spec = path_specs.NewFilestorePath(request.FSComponents...).
 					SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 				filename = utils.Base(request.VfsPath)
@@ -493,7 +493,7 @@ func getRows(
 		return rs_reader.Rows(ctx), rs_reader.Close, log_path, err
 
 	} else if request.Type == "STACK" {
-		log_path = path_specs.NewUnsafeFilestorePath(
+		log_path = path_specs.NewFilestorePath(
 			utils.FilterSlice(request.StackPath, "")...).
 			SetType(api.PATH_TYPE_FILESTORE_JSON)
 

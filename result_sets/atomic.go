@@ -20,12 +20,7 @@ func tempPathForAtomicWrite(log_path api.FSPathSpec) api.FSPathSpec {
 		components[last] = fmt.Sprintf(".%s.tmp.%d", components[last], utils.GetId())
 	}
 
-	var tmp api.FSPathSpec
-	if log_path.IsSafe() {
-		tmp = path_specs.NewSafeFilestorePath(components...)
-	} else {
-		tmp = path_specs.NewUnsafeFilestorePath(components...)
-	}
+	tmp := path_specs.NewFilestorePath(components...)
 	return tmp.SetType(log_path.Type())
 }
 

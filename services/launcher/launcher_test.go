@@ -1366,7 +1366,7 @@ sources:
 `}
 
 	manager, _ := services.GetRepositoryManager(self.ConfigObj)
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 
 	for _, definition := range artifact_definitions {
 		_, err := repository.LoadYaml(definition,
@@ -1398,7 +1398,7 @@ sources:
 `}
 
 	manager, _ := services.GetRepositoryManager(self.ConfigObj)
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 
 	for _, definition := range artifact_definitions {
 		_, err := repository.LoadYaml(definition,
@@ -1480,7 +1480,7 @@ sources:
 `}
 
 	manager, _ := services.GetRepositoryManager(self.ConfigObj)
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 	for _, definition := range artifact_definitions {
 		_, err := repository.LoadYaml(definition,
 			services.ArtifactOptions{
@@ -1565,7 +1565,7 @@ sources:
 `}
 
 	manager, _ := services.GetRepositoryManager(self.ConfigObj)
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 
 	for _, definition := range artifact_definitions {
 		_, err := repository.LoadYaml(definition,

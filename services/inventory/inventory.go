@@ -47,7 +47,6 @@ import (
 	"time"
 
 	"github.com/Velocidex/ordereddict"
-	"github.com/go-errors/errors"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"google.golang.org/protobuf/proto"
@@ -167,7 +166,10 @@ func (self *InventoryService) ProbeToolInfo(
 		}
 	}
 
-	return nil, errors.New("Not Found")
+	if err == nil {
+		err = utils.NotFoundError
+	}
+	return nil, err
 }
 
 // The same tool may be defined in multiple artifacts and these

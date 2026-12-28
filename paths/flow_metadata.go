@@ -88,17 +88,17 @@ func (self FlowPathManager) UploadTransactions() api.FSPathSpec {
 }
 
 func (self FlowPathManager) UploadContainer() api.FSPathSpec {
-	return self.Path().AddUnsafeChild("uploads").
+	return self.Path().AddChild("uploads").
 		AsFilestorePath().
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 }
 
 func (self FlowPathManager) GetDownloadsDirectory() api.FSPathSpec {
-	return DOWNLOADS_ROOT.AddUnsafeChild(self.client_id, self.flow_id)
+	return DOWNLOADS_ROOT.AddChild(self.client_id, self.flow_id)
 }
 
 func (self FlowPathManager) GetDownloadsFileRawName(filename string) api.FSPathSpec {
-	return DOWNLOADS_ROOT.AddUnsafeChild(self.client_id, self.flow_id, filename)
+	return DOWNLOADS_ROOT.AddChild(self.client_id, self.flow_id, filename)
 }
 
 func (self FlowPathManager) GetDownloadsStats(
@@ -117,7 +117,7 @@ func (self FlowPathManager) GetDownloadsFile(
 	if encrypted {
 		filename += "_locked"
 	}
-	return DOWNLOADS_ROOT.AddUnsafeChild(self.client_id, self.flow_id, filename)
+	return DOWNLOADS_ROOT.AddChild(self.client_id, self.flow_id, filename)
 }
 
 func (self FlowPathManager) GetReportsFile(hostname string) api.FSPathSpec {
@@ -125,7 +125,7 @@ func (self FlowPathManager) GetReportsFile(hostname string) api.FSPathSpec {
 	if hostname != "" {
 		hostname += "-"
 	}
-	return DOWNLOADS_ROOT.AddUnsafeChild(self.client_id, self.flow_id,
+	return DOWNLOADS_ROOT.AddChild(self.client_id, self.flow_id,
 		fmt.Sprintf("Report %v%v-%v", hostname,
 			self.client_id, self.flow_id)).
 		SetType(api.PATH_TYPE_FILESTORE_DOWNLOAD_REPORT)
@@ -148,14 +148,14 @@ func (self FlowPathManager) GetUploadsFile(
 		components = ExtractClientPathComponents(client_path)
 	}
 
-	base_path := CLIENTS_ROOT.AddUnsafeChild(self.client_id, "collections",
+	base_path := CLIENTS_ROOT.AddChild(self.client_id, "collections",
 		self.flow_id, "uploads").AsFilestorePath().
 		SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 	return &UploadFile{
 		client_path: client_path,
-		path: base_path.AddUnsafeChild(accessor).
-			AddUnsafeChild(components...),
+		path: base_path.AddChild(accessor).
+			AddChild(components...),
 	}
 }
 

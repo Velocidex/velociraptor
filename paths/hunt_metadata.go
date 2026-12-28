@@ -20,7 +20,7 @@ func (self HuntPathManager) Request() api.DSPathSpec {
 }
 
 func (self HuntPathManager) HuntDownloadsDirectory() api.FSPathSpec {
-	return DOWNLOADS_ROOT.AddUnsafeChild("hunts", self.hunt_id)
+	return DOWNLOADS_ROOT.AddChild("hunts", self.hunt_id)
 }
 
 // Get the file store path for placing the download zip for the flow.
@@ -35,7 +35,7 @@ func (self HuntPathManager) GetHuntDownloadsFile(only_combined bool,
 		filename += "_locked"
 	}
 
-	return DOWNLOADS_ROOT.AddUnsafeChild(
+	return DOWNLOADS_ROOT.AddChild(
 		"hunts", self.hunt_id, filename).SetType(
 		api.PATH_TYPE_FILESTORE_DOWNLOAD_ZIP)
 }

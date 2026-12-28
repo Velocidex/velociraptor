@@ -42,7 +42,7 @@ func ResumeTransactions(
 		return
 	}
 
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 
 	logger := NewLogWriter(ctx, config_obj, responder)
 	uploader := uploads.NewVelociraptorUploader(ctx, logger,

@@ -34,9 +34,6 @@ func AsFilestoreDirectory(
 		data_store_root = config_obj.Datastore.FilestoreDirectory
 	}
 
-	if path.IsSafe() {
-		return asSafeDirWithRoot(path.AsDatastorePath(), data_store_root)
-	}
 	return asUnsafeDirWithRoot(db, config_obj,
 		path.AsDatastorePath(), data_store_root)
 }
@@ -48,9 +45,6 @@ func AsDatastoreDirectory(
 		location = config_obj.Datastore.Location
 	}
 
-	if path.IsSafe() {
-		return asSafeDirWithRoot(path, location)
-	}
 	return asUnsafeDirWithRoot(db, config_obj, path, location)
 }
 
@@ -85,36 +79,6 @@ func AsDatastoreFilename(
 	db DataStore, config_obj *config_proto.Config, path api.DSPathSpec) string {
 	return AsDatastoreDirectory(db, config_obj, path) +
 		api.GetExtensionForDatastore(path)
-}
-
-// If the path spec is already safe we can shortcut it and not
-// sanitize. Safe paths are assumed to be generated from within the
-// application and therefore can not overflow path lengths - so we
-// don't need to compress them.
-func asSafeDirWithRoot(
-	path api.DSPathSpec, root string) string {
-	// No need to sanitize here because the DSPathSpec is already
-	// safe.
-	sep := string(filepath.Separator)
-
-	// This relies on the filepath starting with a drive letter
-	// and having \ as path separators, and having a trailing
-	// \. Main's config.ValidateDatastoreConfig() ensures this is
-	// the case.
-	if runtime.GOOS == "windows" {
-		// Remove empty components which are broken on windows due to
-		// the long filename hack.
-		components := make([]string, 0, len(path.Components()))
-		for _, c := range path.Components() {
-			if c != "" {
-				components = append(components, c)
-			}
-		}
-		return WINDOWS_LFN_PREFIX + root + sep +
-			strings.Join(components, sep)
-	}
-
-	return root + sep + strings.Join(path.Components(), sep)
 }
 
 // This function is only really called when listing a directory - we

@@ -159,7 +159,7 @@ func (self *FileReader) Stat() (api.FileInfo, error) {
 		return nil, utils.StatusToError(err)
 	}
 
-	urn := path_specs.NewUnsafeFilestorePath(grpc_result.Components...).
+	urn := path_specs.NewFilestorePath(grpc_result.Components...).
 		SetType(api.PathType(grpc_result.Type))
 
 	return &vtesting.MockFileInfo{

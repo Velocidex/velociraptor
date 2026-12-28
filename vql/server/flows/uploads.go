@@ -96,7 +96,7 @@ func (self UploadsPlugins) Call(
 					components[len(components)-1] += upload.Type
 				}
 
-				vfs_path := path_specs.NewUnsafeFilestorePath(components...).
+				vfs_path := path_specs.NewFilestorePath(components...).
 					SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 				select {
@@ -218,13 +218,13 @@ func readFlowUploads(
 		}
 
 		if len(components) > 0 {
-			pathspec = path_specs.NewUnsafeFilestorePath(components...).
+			pathspec = path_specs.NewFilestorePath(components...).
 				SetType(api.PATH_TYPE_FILESTORE_ANY)
 
 			row.Set("client_path", vfs_path)
 		} else {
 			// Each row is the full filestore path of the upload.
-			pathspec = path_specs.NewUnsafeFilestorePath(
+			pathspec = path_specs.NewFilestorePath(
 				utils.SplitComponents(vfs_path)...).
 				SetType(api.PATH_TYPE_FILESTORE_ANY)
 

@@ -55,15 +55,6 @@ func (self *FSPathSpec) AddChild(child ...string) api.FSPathSpec {
 	return &FSPathSpec{DSPathSpec: &DSPathSpec{
 		components: append(utils.CopySlice(self.components), child...),
 		path_type:  self.path_type,
-		is_safe:    self.is_safe,
-	}}
-}
-
-func (self *FSPathSpec) AddUnsafeChild(child ...string) api.FSPathSpec {
-	return &FSPathSpec{DSPathSpec: &DSPathSpec{
-		components: append(utils.CopySlice(self.components), child...),
-		path_type:  self.path_type,
-		is_safe:    false,
 	}}
 }
 
@@ -71,7 +62,6 @@ func (self *FSPathSpec) SetType(ext api.PathType) api.FSPathSpec {
 	return &FSPathSpec{DSPathSpec: &DSPathSpec{
 		components: self.components,
 		path_type:  ext,
-		is_safe:    self.is_safe,
 	}}
 }
 
@@ -89,22 +79,11 @@ func (self *FSPathSpec) AsClientPath() string {
 	return res
 }
 
-func NewUnsafeFilestorePath(path_components ...string) api.FSPathSpec {
+func NewFilestorePath(path_components ...string) api.FSPathSpec {
 	result := &FSPathSpec{DSPathSpec: &DSPathSpec{
 		components: path_components,
 		// By default write JSON files.
 		path_type: api.PATH_TYPE_FILESTORE_JSON,
-		is_safe:   false,
-	}}
-
-	return result
-}
-
-func NewSafeFilestorePath(path_components ...string) api.FSPathSpec {
-	result := &FSPathSpec{DSPathSpec: &DSPathSpec{
-		components: path_components,
-		path_type:  api.PATH_TYPE_FILESTORE_JSON,
-		is_safe:    true,
 	}}
 
 	return result

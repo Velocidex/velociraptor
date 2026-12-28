@@ -32,7 +32,7 @@ func NewDashboardPathManager(dashboard_type, artifact,
 		client_id:   client_id,
 		cell_id:     artifact,
 		notebook_id: "Dashboards",
-		root: CLIENTS_ROOT.AddUnsafeChild(client_id).
+		root: CLIENTS_ROOT.AddChild(client_id).
 			SetType(api.PATH_TYPE_DATASTORE_JSON),
 	}
 }

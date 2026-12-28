@@ -72,7 +72,7 @@ func (self ClientPathManager) Task(task_id uint64) api.DSPathSpec {
 
 // Where we store client VFS information - depends on client paths.
 func (self ClientPathManager) VFSPath(vfs_components []string) api.DSPathSpec {
-	return CLIENTS_ROOT.AddUnsafeChild(self.client_id, "vfs").
+	return CLIENTS_ROOT.AddChild(self.client_id, "vfs").
 		AddChild(vfs_components...).
 		SetType(api.PATH_TYPE_DATASTORE_JSON).
 		SetTag("VFS")
@@ -80,7 +80,7 @@ func (self ClientPathManager) VFSPath(vfs_components []string) api.DSPathSpec {
 
 // A PathSpec for reading the client's file store
 func (self ClientPathManager) FSItem(components []string) api.FSPathSpec {
-	return CLIENTS_ROOT.AddUnsafeChild(self.client_id).
+	return CLIENTS_ROOT.AddChild(self.client_id).
 		AddChild(components...).AsFilestorePath()
 }
 
@@ -88,7 +88,7 @@ func (self ClientPathManager) FSItem(components []string) api.FSPathSpec {
 // file in the datastore.
 func (self ClientPathManager) VFSDownloadInfoPath(
 	vfs_components []string) api.DSPathSpec {
-	return CLIENTS_ROOT.AddUnsafeChild(self.client_id, "vfs_files").
+	return CLIENTS_ROOT.AddChild(self.client_id, "vfs_files").
 		AddChild(vfs_components...).
 		SetType(api.PATH_TYPE_DATASTORE_JSON).
 		SetTag("VFSFile")
@@ -100,7 +100,7 @@ func (self ClientPathManager) VFSDownloadInfoPath(
 // directory.
 func (self ClientPathManager) VFSDownloadInfoResultSet(
 	directory_vfs_components []string) api.FSPathSpec {
-	return CLIENTS_ROOT.AddUnsafeChild(self.client_id, "vfs_files").
+	return CLIENTS_ROOT.AddChild(self.client_id, "vfs_files").
 		AddChild(directory_vfs_components...).AsFilestorePath().
 		SetTag("VFSDownloadInfoResultSet")
 }
@@ -121,6 +121,6 @@ func (self ClientPathManager) GetUploadsFileFromVFSPath(vfs_path string) (
 		return nil, errors.New("Invalid vfs_path")
 	}
 
-	return path_specs.NewUnsafeFilestorePath(components...).
+	return path_specs.NewFilestorePath(components...).
 		SetType(api.PATH_TYPE_FILESTORE_ANY), nil
 }

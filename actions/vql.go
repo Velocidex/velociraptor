@@ -146,7 +146,7 @@ func (self VQLClientAction) StartQuery(
 		return
 	}
 
-	repository := manager.NewRepository()
+	repository := manager.NewRepository("tmp")
 	for _, artifact := range arg.Artifacts {
 		artifact.BuiltIn = false
 		_, err := repository.LoadProto(artifact,

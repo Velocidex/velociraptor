@@ -269,7 +269,7 @@ func (self *VFSService) ProcessListDirectoryLegacy(
 		}
 
 		// Where would this file end up in the VFS?
-		file_vfs_path := path_specs.NewUnsafeFilestorePath(accessor).
+		file_vfs_path := path_specs.NewFilestorePath(accessor).
 			AddChild(paths.ExtractClientPathComponents(full_path)...)
 
 		dir_components := file_vfs_path.Dir().Components()

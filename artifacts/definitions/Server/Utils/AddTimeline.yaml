@@ -6,7 +6,7 @@ description: |
 type: SERVER
 
 required_permissions:
-  - READ_RESULTS
+  - NOTEBOOK_EDITOR
 
 parameters:
   - name: NotebookId
