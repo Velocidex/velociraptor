@@ -105,6 +105,7 @@ func (self UnzipPlugin) Call(
 			scope.Log("unzip: %v", err)
 			return
 		}
+		defer fd.Close()
 
 		if arg.Type == "" {
 			// Try to guess the type from the file extension.
@@ -189,7 +190,9 @@ func (self *UnzipPlugin) unpackZip(
 			return err
 		}
 		in_fd.Close()
-		out_fd.Close()
+		if err := out_fd.Close(); err != nil {
+			return err
+		}
 
 		output := &UnzipResponse{
 			OriginalPath: member.Name,
@@ -265,10 +268,13 @@ func (self *UnzipPlugin) unpackTGZ(
 		if err != nil {
 			return err
 		}
-		defer out_fd.Close()
 
 		n, err := utils.Copy(ctx, out_fd, tr)
 		if err != nil {
+			out_fd.Close()
+			return err
+		}
+		if err := out_fd.Close(); err != nil {
 			return err
 		}
 
