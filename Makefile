@@ -132,8 +132,8 @@ debug_client:
 
 # Do this after fetching the build artifacts with `gh run download <RunID>`
 UpdateCIArtifacts:
-	mv artifact/server/* artifacts/testdata/server/testcases/
-	mv artifact/windows/* artifacts/testdata/windows/
+	mv artifact-golden/server/testcases/* artifacts/testdata/server/testcases/
+	mv artifact-golden/windows/* artifacts/testdata/windows/
 
 UpdateCerts:
 	cp /etc/ssl/certs/ca-certificates.crt crypto/ca-certificates.crt

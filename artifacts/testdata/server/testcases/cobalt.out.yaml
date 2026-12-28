@@ -118,7 +118,8 @@ Output: [
     "uploads",
     "data",
     "cobalt_strike_beacon_0.bin"
-   ]
+   ],
+   "Uploader": "Container"
   }
  },
  {
@@ -163,7 +164,8 @@ Output: [
     "uploads",
     "data",
     "cobalt_strike_beacon_11001.bin"
-   ]
+   ],
+   "Uploader": "Container"
   }
  }
 ]

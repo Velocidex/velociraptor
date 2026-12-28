@@ -30,6 +30,6 @@ debug.test*
 artifacts/testdata/server/hunts/H.*
 artifacts/testdata/server/users/
 build/packages/
-
+artifact-golden/
 
 bin/rsrc_windows_*.syso
