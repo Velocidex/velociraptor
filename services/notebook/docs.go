@@ -77,7 +77,7 @@ To mitigate this, recent versions employ some UX steps:
       malicious VQL.
 
    2. Show the last editor of each notebook cell. Users can quickly
-      see if another user edited the cell unexpectadly.
+      see if another user edited the cell unexpectedly.
 
    3. Disable the "Refresh" button when the cell's last editor is not
       the same as the current user. The user is then forced to hit the

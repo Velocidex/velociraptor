@@ -794,10 +794,10 @@ export default class NotebookCellRenderer extends React.Component {
         // 3. The cell is not selected or edited - no decorations.
         //
         // If the last editor of the cell is not the same as the
-        // current user, disable the recalculate button to force the
-        // user to hit edit - and view the cell content before they
-        // calculate it. This stop a malicious user from racing to
-        // update the cell before a victim user realizes, and
+        // current user, disable the recalculate button. This forces
+        // the user to hit edit - and view the cell content before
+        // they calculate it. This stops a malicious user from racing
+        // to update the cell before a victim user realizes, and
         // therefore force them to evaluate untrusted VQL with their
         // permission.
         let non_editing_toolbar = (
