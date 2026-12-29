@@ -165,6 +165,9 @@ message NotebookCell {
 
     string current_version = 14;
     repeated string available_versions = 15;
+
+    // The name of the last user to edit this cell.
+    string last_editor = 19;
 }
 
 message NotebookFileUploadRequest {

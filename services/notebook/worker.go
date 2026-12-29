@@ -68,6 +68,7 @@ func (self *NotebookWorker) ProcessUpdateRequest(
 		Env:               in.Env,
 		CurrentVersion:    in.Version,
 		AvailableVersions: in.AvailableVersions,
+		LastEditor:        user_name,
 	}
 
 	notebook_path_manager := paths.NewNotebookPathManager(
@@ -197,7 +198,7 @@ func (self *NotebookWorker) ProcessUpdateRequest(
 		config_obj, store, tmpl,
 		in.CurrentlyEditing, in.NotebookId,
 		in.CellId, in.Version, in.AvailableVersions,
-		cell_type, in.Env, query_cancel, input, in.Input)
+		cell_type, in.Env, user_name, query_cancel, input, in.Input)
 	if err != nil {
 		logger.Error("Rendering error: %v", err)
 	}
@@ -217,6 +218,7 @@ func (self *NotebookWorker) updateCellContents(
 	available_versions []string,
 	cell_type string,
 	env []*api_proto.Env,
+	principal string,
 	query_cancel func(),
 	input, original_input string) (res *api_proto.NotebookCell, err error) {
 
@@ -251,6 +253,7 @@ func (self *NotebookWorker) updateCellContents(
 			// Version management
 			CurrentVersion:    version,
 			AvailableVersions: available_versions,
+			LastEditor:        principal,
 		}
 	}
 

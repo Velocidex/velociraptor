@@ -749,8 +749,10 @@ type NotebookCell struct {
 	Error             string   `protobuf:"bytes,13,opt,name=error,proto3" json:"error,omitempty"`
 	CurrentVersion    string   `protobuf:"bytes,14,opt,name=current_version,json=currentVersion,proto3" json:"current_version,omitempty"`
 	AvailableVersions []string `protobuf:"bytes,15,rep,name=available_versions,json=availableVersions,proto3" json:"available_versions,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The name of the last user to edit this cell.
+	LastEditor    string `protobuf:"bytes,19,opt,name=last_editor,json=lastEditor,proto3" json:"last_editor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NotebookCell) Reset() {
@@ -907,6 +909,13 @@ func (x *NotebookCell) GetAvailableVersions() []string {
 		return x.AvailableVersions
 	}
 	return nil
+}
+
+func (x *NotebookCell) GetLastEditor() string {
+	if x != nil {
+		return x.LastEditor
+	}
+	return ""
 }
 
 type NotebookFileUploadRequest struct {
@@ -1128,7 +1137,7 @@ const file_notebooks_proto_rawDesc = "" +
 	"\fcolumn_types\x18\x11 \x03(\v2\x11.proto.ColumnTypeR\vcolumnTypes\x12<\n" +
 	"\vsuggestions\x18\x13 \x03(\v2\x1a.proto.NotebookCellRequestR\vsuggestions\":\n" +
 	"\tNotebooks\x12-\n" +
-	"\x05items\x18\x01 \x03(\v2\x17.proto.NotebookMetadataR\x05items\"\xa8\x04\n" +
+	"\x05items\x18\x01 \x03(\v2\x17.proto.NotebookMetadataR\x05items\"\xc9\x04\n" +
 	"\fNotebookCell\x12\x1f\n" +
 	"\vnotebook_id\x18\x10 \x01(\tR\n" +
 	"notebookId\x12\x14\n" +
@@ -1150,7 +1159,9 @@ const file_notebooks_proto_rawDesc = "" +
 	".proto.EnvR\x03env\x12\x14\n" +
 	"\x05error\x18\r \x01(\tR\x05error\x12'\n" +
 	"\x0fcurrent_version\x18\x0e \x01(\tR\x0ecurrentVersion\x12-\n" +
-	"\x12available_versions\x18\x0f \x03(\tR\x11availableVersions\"\xd9\x01\n" +
+	"\x12available_versions\x18\x0f \x03(\tR\x11availableVersions\x12\x1f\n" +
+	"\vlast_editor\x18\x13 \x01(\tR\n" +
+	"lastEditor\"\xd9\x01\n" +
 	"\x19NotebookFileUploadRequest\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\tR\x04data\x12\x1a\n" +
 	"\bfilename\x18\x02 \x01(\tR\bfilename\x122\n" +
