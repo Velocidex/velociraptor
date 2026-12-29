@@ -31,7 +31,7 @@ import { quoteString } from '../utils/escapes.jsx';
 import {CancelToken} from 'axios';
 import api from '../core/api-service.jsx';
 import VeloTable, { getFormatter } from '../core/table.jsx';
-
+import UserConfig from '../core/user.jsx';
 
 const cell_types = ["Markdown", "VQL"];
 
@@ -167,6 +167,8 @@ class AddCellFromHunt extends React.PureComponent {
 
 
 export default class NotebookCellRenderer extends React.Component {
+    static contextType = UserConfig;
+
     static propTypes = {
         env: PropTypes.object,
         cell_metadata: PropTypes.object,
@@ -771,6 +773,8 @@ export default class NotebookCellRenderer extends React.Component {
         let cells = (this.props.notebook_metadata &&
                      this.props.notebook_metadata.cell_metadata) || [];
         let pos = 0;
+        let last_editor = this.state.cell.last_editor;
+
         // Find the cell position.
         for(pos=0;pos < cells.length; pos++) {
             if(cell_id == cells[pos].cell_id) {
@@ -788,6 +792,14 @@ export default class NotebookCellRenderer extends React.Component {
         // 1. The cell is selected but not being edited: Show the cell manipulation toolbar.
         // 2. The cell is being edited: Show the editing toolbar
         // 3. The cell is not selected or edited - no decorations.
+        //
+        // If the last editor of the cell is not the same as the
+        // current user, disable the recalculate button. This forces
+        // the user to hit edit - and view the cell content before
+        // they calculate it. This stops a malicious user from racing
+        // to update the cell before a victim user realizes, and
+        // therefore force them to evaluate untrusted VQL with their
+        // permission.
         let non_editing_toolbar = (
             <>
               <ButtonGroup>
@@ -798,7 +810,8 @@ export default class NotebookCellRenderer extends React.Component {
                   </Button>
                 </ToolTip>
                 <ToolTip tooltip={T("Recalculate")}>
-                  <Button disabled={this.state.cell.calculating}
+                  <Button disabled={this.state.cell.calculating ||
+                                    this.context.traits.username != last_editor}
                           onClick={()=>this.recalculate(this.state.cell)}
                           variant="default">
                     <FontAwesomeIcon icon="sync"/>
@@ -965,13 +978,16 @@ export default class NotebookCellRenderer extends React.Component {
                 </ToolTip>
               </ButtonGroup>
               <ButtonGroup className="float-right">
-                <ToolTip tooltip={T("Rendered")}>
+                <ToolTip tooltip={T("Last Editor")}>
                   <Button variant="outline-info">
-                    <VeloTimestamp usec={this.state.cell.timestamp } />
-                    { this.state.cell.duration &&
-                      <span>&nbsp;({this.state.cell.duration}s) </span> }
+                    { last_editor }
                   </Button>
                 </ToolTip>
+                <Button variant="outline-info">
+                  <VeloTimestamp usec={this.state.cell.timestamp } />
+                  { this.state.cell.duration &&
+                    <span>&nbsp;({this.state.cell.duration}s) </span> }
+                </Button>
               </ButtonGroup>
             </>
         );
@@ -1014,6 +1030,11 @@ export default class NotebookCellRenderer extends React.Component {
               </ButtonGroup>
 
               <ButtonGroup className="float-right">
+                <ToolTip tooltip={T("Last Editor")}>
+                  <Button variant="outline-info">
+                    { last_editor }
+                  </Button>
+                </ToolTip>
                 <ToolTip tooltip={T("Delete Cell")}>
                   <Button onClick={this.deleteCell}
                           variant="default">

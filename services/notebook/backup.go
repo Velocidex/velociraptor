@@ -187,6 +187,9 @@ func (self NotebookBackupProvider) Restore(ctx context.Context,
 					continue
 				}
 
+				// Mark the cell as restored from backup
+				cell.LastEditor = "Backup"
+
 				err = self.notebook_manager.Store.SetNotebookCell(
 					cell.NotebookId, cell)
 				if err != nil {

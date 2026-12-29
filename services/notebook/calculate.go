@@ -14,7 +14,7 @@ import (
 func (self *NotebookManager) UpdateNotebookCell(
 	ctx context.Context,
 	notebook_metadata *api_proto.NotebookMetadata,
-	user_name string,
+	principal string,
 	in *api_proto.NotebookCellRequest) (*api_proto.NotebookCell, error) {
 
 	// Request does not specify a version - get the current version
@@ -78,6 +78,7 @@ func (self *NotebookManager) UpdateNotebookCell(
 		Env:               in.Env,
 		CurrentVersion:    in.Version,
 		AvailableVersions: in.AvailableVersions,
+		LastEditor:        principal,
 	}
 
 	// If the output field is specified, we just set it as is without
@@ -91,7 +92,7 @@ func (self *NotebookManager) UpdateNotebookCell(
 	}
 
 	// Audit that the user updated the cell.
-	err := services.LogAudit(ctx, self.config_obj, user_name,
+	err := services.LogAudit(ctx, self.config_obj, principal,
 		"UpdateNotebookCell",
 		ordereddict.NewDict().
 			Set("NotebookId", notebook_metadata.NotebookId).
@@ -109,7 +110,7 @@ func (self *NotebookManager) UpdateNotebookCell(
 
 	request := &NotebookRequest{
 		NotebookMetadata:    notebook_metadata,
-		Username:            user_name,
+		Username:            principal,
 		NotebookCellRequest: in,
 	}
 
