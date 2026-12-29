@@ -51,7 +51,8 @@
   "available_versions": [
    "03",
    "04"
-  ]
+  ],
+  "last_editor": "admin"
  },
  "VQL Cell": {
   "notebook_id": "N.01",
@@ -68,7 +69,8 @@
    "03",
    "04",
    "05"
-  ]
+  ],
+  "last_editor": "admin"
  },
  "Full Notebook after update": {
   "name": "Test Notebook",

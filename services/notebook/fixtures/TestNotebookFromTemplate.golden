@@ -110,7 +110,8 @@
   "current_version": "03",
   "available_versions": [
    "03"
-  ]
+  ],
+  "last_editor": "admin"
  },
  "UpdatedNotebook": {
   "name": "Test Notebook",
@@ -217,6 +218,7 @@
   "available_versions": [
    "03",
    "04"
-  ]
+  ],
+  "last_editor": "admin"
  }
 }
