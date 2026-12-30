@@ -1,0 +1,334 @@
+name: Generic.Applications.Chrome.IndexedDB
+description: |
+  Extracts records and sidecar blob metadata from `IndexedDB` stores
+  across Chromium-based browsers (Chrome, Brave, Edge, Vivaldi,
+  Opera, and Chromium).
+
+  Chromium persists each origin or storage bucket `IndexedDB` state inside
+  a LevelDB directory (`*.indexeddb.leveldb` or
+  `WebStorage/*/IndexedDB/indexeddb.leveldb`) ordered by the custom
+  `idb_cmp1` comparator, with large external files stored in a sibling
+  `*.indexeddb.blob` directory. User values inside `ObjectStoreData`
+  records use a Blink and `V8` `SerializedScriptValue` wire envelope
+  with optional Snappy compression.
+
+  This artifact reads the LevelDB store in place without modifying the
+  directory or acquiring a lock. Enable `IncludeHistorical` to recover
+  deleted, superseded, and orphaned records in addition to active entries.
+  Enable `IncludeMetadata` to emit internal schema metadata,
+  `ExistsEntry` version markers, and secondary `IndexData` rows.
+
+reference:
+  - https://chromium.googlesource.com/chromium/src/+/HEAD/content/browser/indexed_db/indexed_db_leveldb_coding.cc
+  - https://chromium.googlesource.com/v8/v8/+/HEAD/src/objects/value-serializer.cc
+
+type: CLIENT
+
+parameters:
+- name: IndexedDBGlobs
+  type: csv
+  default: |
+    Glob
+    C:/Users/*/AppData/Local/Google/Chrome/User Data/*/IndexedDB/*.indexeddb.leveldb
+    C:/Users/*/AppData/Local/BraveSoftware/Brave*/User Data/*/IndexedDB/*.indexeddb.leveldb
+    C:/Users/*/AppData/Local/Microsoft/Edge/User Data/*/IndexedDB/*.indexeddb.leveldb
+    C:/Users/*/AppData/Local/Chromium/User Data/*/IndexedDB/*.indexeddb.leveldb
+    C:/Users/*/AppData/Local/Vivaldi/User Data/*/IndexedDB/*.indexeddb.leveldb
+    C:/Users/*/AppData/Roaming/Opera Software/Opera Stable/IndexedDB/*.indexeddb.leveldb
+    C:/Users/*/AppData/Local/Google/Chrome/User Data/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    C:/Users/*/AppData/Local/BraveSoftware/Brave*/User Data/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    C:/Users/*/AppData/Local/Microsoft/Edge/User Data/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    C:/Users/*/AppData/Local/Chromium/User Data/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /home/*/.config/google-chrome/*/IndexedDB/*.indexeddb.leveldb
+    /home/*/.config/chromium/*/IndexedDB/*.indexeddb.leveldb
+    /home/*/.config/BraveSoftware/Brave-Browser/*/IndexedDB/*.indexeddb.leveldb
+    /home/*/.config/microsoft-edge/*/IndexedDB/*.indexeddb.leveldb
+    /home/*/.config/vivaldi/*/IndexedDB/*.indexeddb.leveldb
+    /home/*/.config/google-chrome/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /home/*/.config/chromium/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /home/*/.config/BraveSoftware/Brave-Browser/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /home/*/.config/microsoft-edge/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /Users/*/Library/Application Support/Google/Chrome/*/IndexedDB/*.indexeddb.leveldb
+    /Users/*/Library/Application Support/BraveSoftware/Brave*/*/IndexedDB/*.indexeddb.leveldb
+    /Users/*/Library/Application Support/Microsoft Edge/*/IndexedDB/*.indexeddb.leveldb
+    /Users/*/Library/Application Support/Chromium/*/IndexedDB/*.indexeddb.leveldb
+    /Users/*/Library/Application Support/Vivaldi/*/IndexedDB/*.indexeddb.leveldb
+    /Users/*/Library/Application Support/Google/Chrome/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /Users/*/Library/Application Support/BraveSoftware/Brave*/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /Users/*/Library/Application Support/Microsoft Edge/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+    /Users/*/Library/Application Support/Chromium/*/WebStorage/*/IndexedDB/indexeddb.leveldb
+
+- name: Accessor
+  description: The accessor to use when reading `IndexedDB` directories.
+- name: IncludeHistorical
+  type: bool
+  description: Recover deleted, superseded, and orphaned records in addition to active entries.
+- name: IncludeMetadata
+  type: bool
+  description: Emit internal `GlobalMetadata`, `DatabaseMetadata`, `ExistsEntry`, and `IndexData` rows.
+- name: OriginRegex
+  type: regex
+  default: .
+  description: Filter extracted rows by origin identifier.
+- name: DatabaseRegex
+  type: regex
+  default: .
+  description: Filter extracted rows by `IndexedDB` database name.
+- name: KeyRegex
+  type: regex
+  default: .
+  description: Filter extracted rows by decoded user key.
+- name: MaxRecords
+  type: int
+  default: 200000
+  description: Maximum LevelDB records scanned per `IndexedDB` directory (0 means unlimited).
+- name: AlsoUpload
+  type: bool
+  description: If selected, upload files from both `*.indexeddb.leveldb` and any sibling `*.indexeddb.blob` directory.
+
+sources:
+- precondition:
+    SELECT * FROM info()
+    WHERE version(plugin="leveldb") >= 2
+      AND version(function="parse_idb_key") >= 1
+
+  query: |
+    LET PathOriginFallback(OSPath) = if(
+      condition=basename(path=OSPath) = "indexeddb.leveldb",
+      then=format(
+        format="WebStorage/%v",
+        args=[parse_string_with_regex(
+          string=OSPath,
+          regex='WebStorage[/\\\\](?P<Bucket>[^/\\\\]+)').Bucket]),
+      else=regex_replace(
+        source=basename(path=OSPath),
+        re="\\.indexeddb\\.leveldb$",
+        replace=""))
+
+    LET MetaCandidates(OSPath) = SELECT Key,
+           Value,
+           format(
+             format="%d|%d|%020d|%020d|%012d|%010d",
+             args=[
+               if(condition=Status IN ("Live", "Indeterminate"), then=2,
+                  else=if(condition=InManifest, then=1, else=0)),
+               if(condition=SequenceValid, then=1, else=0),
+               Sequence, FileNumber, Offset, BatchIndex]) AS _MetaRank,
+           parse_idb_key(key=Key) AS KeyOnly
+    FROM leveldb(
+      file=OSPath,
+      accessor=Accessor,
+      active_only=if(condition=IncludeHistorical, then=FALSE, else=TRUE),
+      max_records=MaxRecords)
+    WHERE Type = "Value"
+      AND KeyOnly.Kind IN ("GlobalMetadata", "DatabaseMetadata")
+
+    LET CollectMeta(OSPath) = array(_={
+      SELECT _MetaRank,
+             parse_idb_key(key=Key, value=Value) AS IDB
+      FROM MetaCandidates(OSPath=OSPath)
+      ORDER BY _MetaRank
+    })
+
+    LET BuildOriginsByDB(Meta) = to_dict(item={
+      SELECT format(format="%d",
+                    args=[if(condition=IDB.Kind = "GlobalMetadata",
+                             then=IDB.DecodedValue,
+                             else=IDB.DatabaseID)]) AS _key,
+             if(condition=IDB.Kind = "GlobalMetadata",
+                then=IDB.Origin,
+                else=IDB.DecodedValue) AS _value
+      FROM Meta
+      WHERE (IDB.Kind = "GlobalMetadata"
+             AND IDB.SubType = "DatabaseName"
+             AND IDB.DecodedValue != Null
+             AND IDB.Origin)
+         OR (IDB.Kind = "DatabaseMetadata"
+             AND IDB.SubType = "OriginName"
+             AND IDB.DecodedValue)
+    })
+
+    LET BuildDBNamesByDB(Meta) = to_dict(item={
+      SELECT format(format="%d",
+                    args=[if(condition=IDB.Kind = "GlobalMetadata",
+                             then=IDB.DecodedValue,
+                             else=IDB.DatabaseID)]) AS _key,
+             if(condition=IDB.Kind = "GlobalMetadata",
+                then=IDB.DatabaseName,
+                else=IDB.DecodedValue) AS _value
+      FROM Meta
+      WHERE (IDB.Kind = "GlobalMetadata"
+             AND IDB.SubType = "DatabaseName"
+             AND IDB.DecodedValue != Null
+             AND IDB.DatabaseName)
+         OR (IDB.Kind = "DatabaseMetadata"
+             AND IDB.SubType = "DatabaseName"
+             AND IDB.DecodedValue)
+    })
+
+    LET BuildStoreNames(Meta) = to_dict(item={
+      SELECT format(format="%d:%d",
+                    args=[IDB.DatabaseID,
+                          if(condition=IDB.SubType = "ObjectStoreName",
+                             then=IDB.DecodedValue,
+                             else=IDB.ObjectStoreID)]) AS _key,
+             if(condition=IDB.SubType = "ObjectStoreName",
+                then=IDB.ObjectStoreName,
+                else=IDB.DecodedValue) AS _value
+      FROM Meta
+      WHERE IDB.Kind = "DatabaseMetadata"
+        AND ((IDB.SubType = "ObjectStoreName"
+              AND IDB.DecodedValue != Null
+              AND IDB.ObjectStoreName)
+          OR (IDB.SubType = "ObjectStoreMetaData.Name"
+              AND IDB.DecodedValue))
+    })
+
+    LET BuildIndexNames(Meta) = to_dict(item={
+      SELECT format(format="%d:%d:%d",
+                    args=[IDB.DatabaseID, IDB.ObjectStoreID,
+                          if(condition=IDB.SubType = "IndexName",
+                             then=IDB.DecodedValue,
+                             else=IDB.IndexID)]) AS _key,
+             if(condition=IDB.SubType = "IndexName",
+                then=IDB.IndexName,
+                else=IDB.DecodedValue) AS _value
+      FROM Meta
+      WHERE IDB.Kind = "DatabaseMetadata"
+        AND ((IDB.SubType = "IndexName"
+              AND IDB.DecodedValue != Null
+              AND IDB.IndexName)
+          OR (IDB.SubType = "IndexMetaData.Name"
+              AND IDB.DecodedValue))
+    })
+
+    LET FilteredDataCandidates(OSPath) = SELECT Key,
+           Value,
+           Status,
+           Type,
+           Sequence,
+           File,
+           Offset,
+           parse_idb_key(key=Key) AS KeyOnly
+    FROM leveldb(
+      file=OSPath,
+      accessor=Accessor,
+      active_only=if(condition=IncludeHistorical, then=FALSE, else=TRUE),
+      max_records=MaxRecords)
+    WHERE (IncludeHistorical OR Type = "Value")
+      AND KeyOnly.Kind
+      AND (IncludeMetadata OR KeyOnly.Kind IN ("ObjectStoreData", "BlobEntry"))
+
+    LET RawDataStream(OSPath) = SELECT Status,
+           Type,
+           Sequence,
+           File,
+           Offset,
+           parse_idb_key(key=Key, value=Value) AS IDB
+    FROM FilteredDataCandidates(OSPath=OSPath)
+
+    LET StreamStore(OSPath, FallbackOrigin, OriginsByDB,
+                    DBNamesByDB, StoreNames, IndexNames) = SELECT OSPath,
+           Status,
+           Type,
+           IDB.Kind AS Kind,
+           if(condition=IDB.Origin,
+              then=IDB.Origin,
+              else=get(
+                item=OriginsByDB,
+                field=format(format="%d", args=[IDB.DatabaseID])) ||
+                FallbackOrigin) AS Origin,
+           if(condition=IDB.DatabaseName,
+              then=IDB.DatabaseName,
+              else=get(
+                item=DBNamesByDB,
+                field=format(format="%d", args=[IDB.DatabaseID]),
+                default="")) AS Database,
+           if(condition=IDB.ObjectStoreName,
+              then=IDB.ObjectStoreName,
+              else=get(
+                item=StoreNames,
+                field=format(format="%d:%d",
+                             args=[IDB.DatabaseID, IDB.ObjectStoreID]),
+                default="")) AS ObjectStore,
+           if(condition=IDB.IndexName,
+              then=IDB.IndexName,
+              else=get(
+                item=IndexNames,
+                field=format(format="%d:%d:%d",
+                             args=[IDB.DatabaseID, IDB.ObjectStoreID,
+                                   IDB.IndexID]),
+                default="")) AS Index,
+           if(condition=IDB.SubType,
+              then=IDB.SubType,
+              else=IDB.UserKey) AS Key,
+           IDB.UserKeyType AS KeyType,
+           IDB.PrimaryKey AS PrimaryKey,
+           IDB.RecordVersion AS RecordVersion,
+           IDB.WrapperMode AS WrapperMode,
+           IDB.DecodedValue AS Value,
+           IDB.ExternalBlobs AS ExternalBlobs,
+           Sequence,
+           File,
+           Offset
+    FROM RawDataStream(OSPath=OSPath)
+    WHERE (OriginRegex = "." OR Origin =~ OriginRegex)
+      AND (DatabaseRegex = "." OR Database =~ DatabaseRegex)
+      AND (KeyRegex = "." OR Key =~ KeyRegex)
+
+    LET UploadStoreAndBlobs(OSPath) = SELECT Upload FROM chain(
+      a={
+        SELECT upload(file=OSPath, accessor=Accessor) AS Upload
+        FROM glob(globs="*", root=OSPath, accessor=Accessor)
+        WHERE NOT IsDir
+      },
+      b={
+        SELECT * FROM foreach(row={
+          SELECT OSPath AS BlobRoot
+          FROM stat(
+            filename=regex_replace(
+              source=OSPath, re="\\.leveldb$", replace=".blob"),
+            accessor=Accessor)
+          WHERE IsDir
+        }, query={
+          SELECT upload(file=OSPath, accessor=Accessor) AS Upload
+          FROM glob(globs="**", root=BlobRoot, accessor=Accessor)
+          WHERE NOT IsDir
+        })
+      })
+
+    LET MetaRow(OSPath) = SELECT CollectMeta(OSPath=OSPath) AS Meta
+    FROM scope()
+
+    LET DumpStore(OSPath) = SELECT * FROM foreach(row={
+      SELECT PathOriginFallback(OSPath=OSPath) AS FallbackOrigin,
+             BuildOriginsByDB(Meta=Meta) AS OriginsByDB,
+             BuildDBNamesByDB(Meta=Meta) AS DBNamesByDB,
+             BuildStoreNames(Meta=Meta) AS StoreNames,
+             BuildIndexNames(Meta=Meta) AS IndexNames
+      FROM MetaRow(OSPath=OSPath)
+    }, query={
+      SELECT *
+      FROM StreamStore(
+        OSPath=OSPath,
+        FallbackOrigin=FallbackOrigin,
+        OriginsByDB=OriginsByDB,
+        DBNamesByDB=DBNamesByDB,
+        StoreNames=StoreNames,
+        IndexNames=IndexNames)
+    })
+
+    LET hits = SELECT OSPath
+    FROM glob(globs=IndexedDBGlobs.Glob, accessor=Accessor)
+    WHERE IsDir
+
+    SELECT * FROM foreach(row={
+      SELECT OSPath,
+             if(condition=AlsoUpload, then={
+               SELECT Upload FROM UploadStoreAndBlobs(OSPath=OSPath)
+             }) AS Upload
+      FROM hits
+      WHERE log(message="Processing %v", args=OSPath)
+    }, query={
+      SELECT * FROM DumpStore(OSPath=OSPath)
+    })

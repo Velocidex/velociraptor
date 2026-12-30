@@ -884,6 +884,32 @@ Completions:
   }
  },
  {
+  "label": "parse_idb_key",
+  "labelDetails": {
+   "detail": "Function",
+   "description": "Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and ..."
+  },
+  "kind": 1,
+  "detail": "Built in Function",
+  "documentation": {
+   "kind": "markdown",
+   "value": "Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and optional record value pay ..."
+  },
+  "textEdit": {
+   "range": {
+    "start": {
+     "line": 0,
+     "character": 14
+    },
+    "end": {
+     "line": 0,
+     "character": 21
+    }
+   },
+   "newText": "parse_idb_key()"
+  }
+ },
+ {
   "label": "parse_journald",
   "labelDetails": {
    "detail": "Plugin",
@@ -1438,6 +1464,7 @@ parse_j -> parse_ese()
 parse_j -> parse_ese_catalog()
 parse_j -> parse_evtx()
 parse_j -> parse_float()
+parse_j -> parse_idb_key()
 parse_j -> parse_journald()
 parse_j -> parse_json()
 parse_j -> parse_json_array()
@@ -1647,6 +1674,32 @@ Completions:
     }
    },
    "newText": "parse_float()"
+  }
+ },
+ {
+  "label": "parse_idb_key",
+  "labelDetails": {
+   "detail": "Function",
+   "description": "Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and ..."
+  },
+  "kind": 1,
+  "detail": "Built in Function",
+  "documentation": {
+   "kind": "markdown",
+   "value": "Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and optional record value pay ..."
+  },
+  "textEdit": {
+   "range": {
+    "start": {
+     "line": 0,
+     "character": 14
+    },
+    "end": {
+     "line": 0,
+     "character": 18
+    }
+   },
+   "newText": "parse_idb_key()"
   }
  },
  {
@@ -2204,6 +2257,7 @@ pars -> parse_ese()
 pars -> parse_ese_catalog()
 pars -> parse_evtx()
 pars -> parse_float()
+pars -> parse_idb_key()
 pars -> parse_journald()
 pars -> parse_json()
 pars -> parse_json_array()
@@ -2463,6 +2517,32 @@ Completions:
     }
    },
    "newText": "parse_float()"
+  }
+ },
+ {
+  "label": "parse_idb_key",
+  "labelDetails": {
+   "detail": "Function",
+   "description": "Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and ..."
+  },
+  "kind": 1,
+  "detail": "Built in Function",
+  "documentation": {
+   "kind": "markdown",
+   "value": "Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and optional record value pay ..."
+  },
+  "textEdit": {
+   "range": {
+    "start": {
+     "line": 0,
+     "character": 7
+    },
+    "end": {
+     "line": 0,
+     "character": 13
+    }
+   },
+   "newText": "parse_idb_key()"
   }
  },
  {
@@ -3020,6 +3100,7 @@ parse_ -> parse_ese()
 parse_ -> parse_ese_catalog()
 parse_ -> parse_evtx()
 parse_ -> parse_float()
+parse_ -> parse_idb_key()
 parse_ -> parse_journald()
 parse_ -> parse_json()
 parse_ -> parse_json_array()

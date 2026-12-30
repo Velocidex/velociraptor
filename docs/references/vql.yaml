@@ -8856,6 +8856,32 @@
   - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
+- name: parse_idb_key
+  description: Decode a Chromium IndexedDB (idb_cmp1) LevelDB key and optional record
+    value payload.
+  type: Function
+  version: 1
+  args:
+  - name: key
+    type: string
+    description: Raw Chromium IndexedDB (idb_cmp1) LevelDB key bytes.
+    required: true
+  - name: value
+    type: string
+    description: Optional raw IndexedDB record value bytes to decode.
+  category: parsers
+  metadata:
+    File: vql/parsers/leveldb_idb.go
+    Fn: www.velocidex.com/golang/velociraptor/vql/parsers.ParseIDBKeyFunction.Info
+    Line: "32"
+  platforms:
+  - darwin_amd64_cgo
+  - darwin_arm64_cgo
+  - linux_amd64_cgo
+  - linux_amd64_cgo_sumo
+  - linux_arm64_cgo
+  - windows_386_cgo
+  - windows_amd64_cgo
 - name: parse_journald
   description: Parse a journald file.
   type: Plugin

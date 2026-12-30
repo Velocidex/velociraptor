@@ -1,0 +1,258 @@
+Query: LET X <= format(format=RemappingTemplate, args=[srcDir + '/artifacts/testdata/files/IndexedDB.zip'])
+Output: []
+
+Query: LET _ <= remap(config=X, clear=TRUE)
+Output: []
+
+Query: SELECT OSPath, Status, Type, Kind, Origin, Database, ObjectStore, Key, KeyType, RecordVersion, WrapperMode, Value, ExternalBlobs, Sequence FROM Artifact.Generic.Applications.Chrome.IndexedDB(Accessor="ntfs") ORDER BY Sequence
+Output: [
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\IndexedDB\\https_example.com_0.indexeddb.leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "0",
+  "KeyType": "Number",
+  "RecordVersion": 2,
+  "WrapperMode": "snappy_ssv",
+  "Value": {
+   "active": true,
+   "balance": 250,
+   "tier": "pro"
+  },
+  "ExternalBlobs": null,
+  "Sequence": 14
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\IndexedDB\\https_example.com_0.indexeddb.leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "KeyType": "String",
+  "RecordVersion": 5,
+  "WrapperMode": "raw_ssv",
+  "Value": {
+   "owner": "alice",
+   "report": {
+    "_host": "FileIndex",
+    "index": 0
+   }
+  },
+  "ExternalBlobs": null,
+  "Sequence": 15
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\IndexedDB\\https_example.com_0.indexeddb.leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "BlobEntry",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "KeyType": "String",
+  "RecordVersion": null,
+  "WrapperMode": "blob_entry",
+  "Value": [
+   {
+    "Kind": "File",
+    "BlobNumber": 270,
+    "MimeType": "text/csv",
+    "Size": 18,
+    "FileName": "audit.csv",
+    "LastModifiedUTC": "2025-01-01T00:00:00Z",
+    "RelativeBlobPath": "104/01/10e"
+   }
+  ],
+  "ExternalBlobs": [
+   {
+    "Kind": "File",
+    "BlobNumber": 270,
+    "MimeType": "text/csv",
+    "Size": 18,
+    "FileName": "audit.csv",
+    "LastModifiedUTC": "2025-01-01T00:00:00Z",
+    "RelativeBlobPath": "104/01/10e"
+   }
+  ],
+  "Sequence": 17
+ },
+ {
+  "OSPath": "C:\\Users\\Admin\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\WebStorage\\7\\IndexedDB\\indexeddb.leveldb",
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://portal.test",
+  "Database": "SessionCache",
+  "ObjectStore": "items",
+  "Key": "cfg",
+  "KeyType": "String",
+  "RecordVersion": 1,
+  "WrapperMode": "raw_ssv",
+  "Value": {
+   "dark_mode": true
+  },
+  "ExternalBlobs": null,
+  "Sequence": 33
+ }
+]
+
+Query: SELECT Status, Type, Kind, Origin, Database, ObjectStore, Key, RecordVersion, WrapperMode, Value, Sequence FROM Artifact.Generic.Applications.Chrome.IndexedDB( Accessor="ntfs", OriginRegex="example\\.com$", IncludeHistorical=TRUE) ORDER BY Sequence
+Output: [
+ {
+  "Status": "Superseded",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "0",
+  "RecordVersion": 1,
+  "WrapperMode": "raw_ssv",
+  "Value": {
+   "balance": 100,
+   "tier": "basic"
+  },
+  "Sequence": 5
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "0",
+  "RecordVersion": 2,
+  "WrapperMode": "snappy_ssv",
+  "Value": {
+   "active": true,
+   "balance": 250,
+   "tier": "pro"
+  },
+  "Sequence": 14
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "RecordVersion": 5,
+  "WrapperMode": "raw_ssv",
+  "Value": {
+   "owner": "alice",
+   "report": {
+    "_host": "FileIndex",
+    "index": 0
+   }
+  },
+  "Sequence": 15
+ },
+ {
+  "Status": "Live",
+  "Type": "Value",
+  "Kind": "BlobEntry",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "RecordVersion": null,
+  "WrapperMode": "blob_entry",
+  "Value": [
+   {
+    "Kind": "File",
+    "BlobNumber": 270,
+    "MimeType": "text/csv",
+    "Size": 18,
+    "FileName": "audit.csv",
+    "LastModifiedUTC": "2025-01-01T00:00:00Z",
+    "RelativeBlobPath": "104/01/10e"
+   }
+  ],
+  "Sequence": 17
+ },
+ {
+  "Status": "Deleted",
+  "Type": "Value",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "revoked_token",
+  "RecordVersion": 6,
+  "WrapperMode": "raw_ssv",
+  "Value": "tok_secret_99",
+  "Sequence": 18
+ },
+ {
+  "Status": "Deleted",
+  "Type": "Deletion",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "revoked_token",
+  "RecordVersion": null,
+  "WrapperMode": null,
+  "Value": null,
+  "Sequence": 19
+ }
+]
+
+Query: SELECT Status, Kind, Origin, Database, ObjectStore, Key, Value FROM Artifact.Generic.Applications.Chrome.IndexedDB( Accessor="ntfs", DatabaseRegex="^VaultDB$", KeyRegex="^acct_", IncludeMetadata=TRUE) ORDER BY Kind
+Output: [
+ {
+  "Status": "Live",
+  "Kind": "BlobEntry",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "Value": [
+   {
+    "Kind": "File",
+    "BlobNumber": 270,
+    "MimeType": "text/csv",
+    "Size": 18,
+    "FileName": "audit.csv",
+    "LastModifiedUTC": "2025-01-01T00:00:00Z",
+    "RelativeBlobPath": "104/01/10e"
+   }
+  ]
+ },
+ {
+  "Status": "Live",
+  "Kind": "ExistsEntry",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "Value": 5
+ },
+ {
+  "Status": "Live",
+  "Kind": "ObjectStoreData",
+  "Origin": "https://example.com",
+  "Database": "VaultDB",
+  "ObjectStore": "accounts",
+  "Key": "acct_1",
+  "Value": {
+   "owner": "alice",
+   "report": {
+    "_host": "FileIndex",
+    "index": 0
+   }
+  }
+ }
+]
+
