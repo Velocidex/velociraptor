@@ -19,6 +19,11 @@ parameters:
 imports:
    - Windows.Registry.NTUser
 
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
+
 sources:
   - precondition:
       SELECT OS From info() where OS = 'windows'
@@ -41,7 +46,7 @@ sources:
   - name: RawRegistry
     description: Detect keys using Raw Registry Analysis
     query: |
-      -- Apply Raw Registry Mappings
+      -- Apply Raw Registry Mappings from Windows.Registry.NTUser
       LET _ <= MapRawRegistryHives
 
       -- Make sure to call the other sources otherwise we get recursion errors!

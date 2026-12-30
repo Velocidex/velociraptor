@@ -41,6 +41,11 @@ parameters:
     description: "groups MRU entries to one message line"
     type: bool
 
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
+
 sources:
  - query: |
         // linter: symbol_mask_warn:source|user

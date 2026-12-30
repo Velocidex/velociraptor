@@ -5,6 +5,7 @@ import (
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/accessors"
+	"www.velocidex.com/golang/velociraptor/acls"
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/constants"
 	"www.velocidex.com/golang/velociraptor/json"
@@ -34,6 +35,11 @@ func (self RemappingFunc) Call(ctx context.Context,
 		scope.Log("remap: %s", err.Error())
 		return false
 	}
+
+	//  This plugin can run arbitrary queries, which might need
+	//  arbitrary permissions. We add the most important ones here - a
+	//  noop function only used by the static analyzer.
+	vql_subsystem.ImplyPermissions(acls.EXECVE, acls.FILESYSTEM_WRITE, acls.MACHINE_STATE)
 
 	config_obj := &config_proto.Config{}
 	remapping_config := []*config_proto.RemappingConfig{}
@@ -106,10 +112,14 @@ func (self RemappingFunc) Call(ctx context.Context,
 
 func (self RemappingFunc) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
 	return &vfilter.FunctionInfo{
-		Name:     "remap",
-		Doc:      "Apply a remapping configuration to the root scope.",
-		ArgType:  type_map.AddType(scope, &RemappingArgs{}),
-		Metadata: vql_subsystem.VQLMetadata().Build(),
+		Name:    "remap",
+		Doc:     "Apply a remapping configuration to the root scope.",
+		ArgType: type_map.AddType(scope, &RemappingArgs{}),
+
+		// Remapping allows to execute arbitrary VQL so we assert the
+		// highest permissions.
+		Metadata: vql_subsystem.VQLMetadata().Permissions(
+			acls.EXECVE, acls.NETWORK, acls.MACHINE_STATE).Build(),
 	}
 }
 

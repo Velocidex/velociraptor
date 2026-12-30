@@ -1,11 +1,21 @@
 #!/bin/bash
 
-# This script fetches the last failed run and views it.
+REPO="Velocidex/velociraptor"
 
-all=$(gh api "/repos/Velocidex/velociraptor/actions/runs?per_page=5&status=failure" | jq .workflow_runs[].id)
+# Extract run IDs for failed checks on the current branch's PR
+failed_runs=$(gh pr checks --json name,state,link --jq '.[] | select(.state == "FAILURE") | .link' \
+    | grep -oE '/actions/runs/[0-9]+' \
+    | awk -F'/' '{print $4}' \
+    | sort -u)
 
-echo $all
+if [ -z "$failed_runs" ]; then
+    echo "No failed PR checks found for the current branch."
+    exit 0
+fi
 
-for i in $all; do
-    gh run view $i --log-failed
+for id in $failed_runs; do
+    echo "=========================================="
+    echo "Fetching failed logs for PR Run ID: $id"
+    echo "=========================================="
+    gh run view "$id" -R "$REPO" --log-failed
 done

@@ -333,8 +333,7 @@ func PopulateArtifactsVQLCollectorArgs(
 			// client. Only pass the bare necessary
 			// details of the definition.
 			filtered_parameters := make(
-				[]*artifacts_proto.ArtifactParameter, 0,
-				len(artifact.Parameters))
+				[]*artifacts_proto.ArtifactParameter, 0, len(artifact.Parameters))
 			for _, param := range artifact.Parameters {
 				filtered_parameters = append(filtered_parameters,
 					&artifacts_proto.ArtifactParameter{

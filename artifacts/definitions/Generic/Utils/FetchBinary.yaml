@@ -2,7 +2,7 @@ name: Generic.Utils.FetchBinary
 description: |
    A utility artifact which fetches a binary (or data file) from a URL
    and caches it on disk.
-   
+
    It verifies the hash of the binary on disk, and if it does not
    match fetches it again from the source URL.
 
@@ -34,10 +34,6 @@ parameters:
     default: "20"
     type: int
     description: A time to sleep before fetching the binary.
-
-  - name: ToolInfo
-    type: hidden
-    description: A dict containing the tool information (deprecated).
 
   - name: TemporaryOnly
     type: bool

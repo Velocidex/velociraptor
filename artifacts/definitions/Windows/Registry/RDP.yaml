@@ -4,12 +4,12 @@ description: |
   Extracts historical RDP connection server names and MRU entries from
   each user's NTUSER.DAT registry hive.
 
-  1. Servers - list of all RDP connections that have ever been established by 
-  this user.   
-    - UsernameHint shows the username used to connect to the RDP/RDS host.  
+  1. Servers - list of all RDP connections that have ever been established by
+  this user.
+    - UsernameHint shows the username used to connect to the RDP/RDS host.
     - CertHash variable contains the RDP server SSL certificate thumbprint.
 
-  2. MRU 10 - Most recently used RDP connections 
+  2. MRU 10 - Most recently used RDP connections
 
   UserRegex and SidRegex can be used to target a specific user.
 
@@ -26,14 +26,18 @@ parameters:
      default: .
      description: Regex filter to select a target SID
      type: regex
-     
+
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
 
 precondition: SELECT OS From info() where OS = 'windows'
-      
+
 sources:
   - name: Servers
     query: |
-      LET servers <= SELECT 
+      LET servers <= SELECT
             Mtime as LastWriteTime,
             basename(path=OSPath.Dirname) as Server,
             OSPath.Basename as KeyName,
@@ -50,21 +54,21 @@ sources:
 
       LET find_value(path, sid, keyname ) = SELECT KeyValue,
             format(format='%x',args=read_file(accessor='data',filename=KeyValue,length=ValueLength)) as CertHash
-        FROM servers 
+        FROM servers
         WHERE KeyName = keyname AND Key=path AND SID=sid
-        
-      LET results = SELECT 
-            Username || dirname(path=HiveName).Basename as Username,  
+
+      LET results = SELECT
+            Username || dirname(path=HiveName).Basename as Username,
             SID,
             HiveName,
-            Key,  
+            Key,
             LastWriteTime,
             Server
         FROM servers
         WHERE Username =~ UserRegex AND SID =~ SidRegex
         GROUP BY SID,Key,HiveName,LastWriteTime
-            
-      
+
+
       SELECT *
         find_value(path=Key,sid=SID,keyname='UsernameHint')[0].KeyValue as UsernameHint,
         find_value(path=Key,sid=SID,keyname='CertHash')[0].CertHash as CertHash
@@ -72,7 +76,7 @@ sources:
 
   - name: Mru
     query: |
-      LET mru <= SELECT 
+      LET mru <= SELECT
             Mtime as LastWriteTime,
             OSPath.Basename as KeyName,
             Data.value as KeyValue,
@@ -83,19 +87,19 @@ sources:
         FROM Artifact.Windows.Registry.NTUser(KeyGlob=KeyGlob)
         WHERE NOT Data.type = 'Key'
             AND OSPath =~ '''Terminal Server Client\\\\Default\\\\MRU'''
-    
-      LET find_mru(sid) = SELECT KeyValue FROM mru 
+
+      LET find_mru(sid) = SELECT KeyValue FROM mru
         WHERE SID=sid
-        
+
       LET results = SELECT *,
             Username || dirname(path=HiveName).Basename as Username
-        FROM mru 
+        FROM mru
         WHERE Username =~ UserRegex AND SID =~ SidRegex
         GROUP BY Sid,HiveName
-      
-      SELECT 
+
+      SELECT
         Username,
-        SID,  
+        SID,
         HiveName,
         Key,
         LastWriteTime,

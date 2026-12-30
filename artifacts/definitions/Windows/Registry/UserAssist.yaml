@@ -40,6 +40,11 @@ parameters:
   - name: UserAssistKey
     default: Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\*\Count\*
 
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
+
 export:
   LET userAssistProfile = '''
       [

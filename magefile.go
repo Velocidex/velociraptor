@@ -271,6 +271,7 @@ func LinuxDebug() error {
 		extra_tags:  " release yara dev ",
 		goos:        "linux",
 		debug_build: true,
+		filename:    "velociraptor-linux-debug",
 		arch:        "amd64"}.Run()
 }
 
