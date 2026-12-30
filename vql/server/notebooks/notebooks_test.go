@@ -2,9 +2,11 @@ package notebooks
 
 import (
 	"archive/zip"
+	"context"
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -218,26 +220,7 @@ func (self *NotebookTestSuite) TestCreateNotebook() {
 	// Uncomment this to debug the test.
 	// mem_file_store.Debug()
 
-	export_path := res_any.(api.FSPathSpec)
-	file_store_factory := file_store.GetFileStore(self.ConfigObj)
-	fd, err := file_store_factory.ReadFile(export_path)
-	assert.NoError(self.T(), err)
-
-	stats, err := fd.Stat()
-	assert.NoError(self.T(), err)
-
-	zip, err := zip.NewReader(
-		utils.MakeReaderAtter(fd), stats.Size())
-	assert.NoError(self.T(), err)
-
-	files := ordereddict.NewDict()
-	for _, f := range zip.File {
-		member, err := f.Open()
-		assert.NoError(self.T(), err)
-		data, err := io.ReadAll(member)
-		assert.NoError(self.T(), err)
-		files.Set(f.Name, strings.Split(string(data), "\n"))
-	}
+	files := self.readZip(res_any.(api.FSPathSpec))
 
 	// Uncomment to debug zip file output
 	// json.Dump(files)
@@ -258,6 +241,21 @@ func (self *NotebookTestSuite) TestCreateNotebook() {
 	// Attachments are also exported.
 	data, _ = files.GetStrings("N.01/attach/NA.04-attachment.txt")
 	assert.Contains(self.T(), data[0], "Hello world")
+
+	// The GUI's export returns before the zip is written, so its
+	// request context is done while the cells are copied.
+	// Cancel it first so that the test does not depend on timing.
+	ctx, cancel := context.WithCancel(self.Ctx)
+	cancel()
+	wg := &sync.WaitGroup{}
+	export_path, err := ExportNotebookToZip(ctx, self.ConfigObj, wg,
+		notebook.NotebookId, "admin", "AfterReturn")
+	assert.NoError(self.T(), err)
+	wg.Wait()
+
+	files = self.readZip(export_path)
+	data, _ = files.GetStrings("N.01/NC.02/query_1.json")
+	assert.Contains(self.T(), data[0], "{\"A\":1,\"B\":2,\"Upload\"")
 
 	// Now export the notebook to html
 	// Export the notebook to html.
@@ -295,6 +293,31 @@ func (self *NotebookTestSuite) TestCreateNotebook() {
 
 	// Make sure uploads are properly encoded into the file
 	assert.Contains(self.T(), html_export, "downloadFile('aGVsbG8=', 'file.txt')")
+}
+
+// Read every member of a zip in the file store, split into lines.
+func (self *NotebookTestSuite) readZip(path api.FSPathSpec) *ordereddict.Dict {
+	file_store_factory := file_store.GetFileStore(self.ConfigObj)
+	fd, err := file_store_factory.ReadFile(path)
+	assert.NoError(self.T(), err)
+	defer fd.Close()
+
+	stats, err := fd.Stat()
+	assert.NoError(self.T(), err)
+
+	zip, err := zip.NewReader(
+		utils.MakeReaderAtter(fd), stats.Size())
+	assert.NoError(self.T(), err)
+
+	files := ordereddict.NewDict()
+	for _, f := range zip.File {
+		member, err := f.Open()
+		assert.NoError(self.T(), err)
+		data, err := io.ReadAll(member)
+		assert.NoError(self.T(), err)
+		files.Set(f.Name, strings.Split(string(data), "\n"))
+	}
+	return files
 }
 
 func (self *NotebookTestSuite) buildUserScope(

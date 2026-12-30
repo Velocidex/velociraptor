@@ -368,7 +368,10 @@ func ExportNotebookToZip(
 
 	exported_path_manager := reporting.NewNotebookExportPathManager(notebook.NotebookId)
 
-	cell_copier := func(cell_id, version string) {
+	// The copy runs after we return, when the ctx of the caller (e.g.
+	// an API request) may already be done, so it takes the ctx of the
+	// export itself.
+	cell_copier := func(ctx context.Context, cell_id, version string) {
 		cell_path_manager := notebook_path_manager.Cell(cell_id, version)
 
 		// Copy cell contents
@@ -414,7 +417,7 @@ func ExportNotebookToZip(
 		defer zip_writer.Close()
 
 		for _, cell := range notebook.CellMetadata {
-			cell_copier(cell.CellId, cell.CurrentVersion)
+			cell_copier(ctx, cell.CellId, cell.CurrentVersion)
 		}
 
 		// Copy the attachments - Attachments may not exist if there
