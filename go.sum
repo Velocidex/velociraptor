@@ -111,8 +111,8 @@ github.com/Velocidex/go-fat v0.0.0-20261230084311-4be9a648cdce h1:UEuneFMTKJJRTM
 github.com/Velocidex/go-fat v0.0.0-20261230084311-4be9a648cdce/go.mod h1:eIgJ3KnRtnoO6lXOfZBina/KGAoyUBFUYjy+iZGVvkc=
 github.com/Velocidex/go-journalctl v0.0.0-20261230081529-fe19cf068e89 h1:5w0D0bEjUyU+R24r1eNAi+WfMAz4mGlkjZTg2z5i+xw=
 github.com/Velocidex/go-journalctl v0.0.0-20261230081529-fe19cf068e89/go.mod h1:DkDvnUyalSYuos+6gag5RjpzXj6CRvrZ6USFM5fnK3o=
-github.com/Velocidex/go-leveldb v0.0.0-20261216015123-436151d8b59e h1:rY/RiDEMwgpIHqygqVbVLD7eSKrtBq9dpHnTiO5vNc0=
-github.com/Velocidex/go-leveldb v0.0.0-20261216015123-436151d8b59e/go.mod h1:G7khZdvPmFnYP3h0N/DqfZQCyR+QK8cnSkY9Ex6AidI=
+github.com/Velocidex/go-leveldb v0.0.0-20261230022734-ac71d2752c21 h1:3DlF94TIaV9mxdFoTvoP3dZ06XZPLVcOgtsOcCoFOrU=
+github.com/Velocidex/go-leveldb v0.0.0-20261230022734-ac71d2752c21/go.mod h1:G7khZdvPmFnYP3h0N/DqfZQCyR+QK8cnSkY9Ex6AidI=
 github.com/Velocidex/go-macos-unifiedlogs v0.0.0-20261014164346-8dc42d82b713 h1:PHiA6mwixdSbCFU4YpuI9ED4KIemqOSUPVhYpo7Z5Ko=
 github.com/Velocidex/go-macos-unifiedlogs v0.0.0-20261014164346-8dc42d82b713/go.mod h1:ik3pHp3RKTHdCmfe8i8EsNs5XXmLX3wREqyGPYN01w8=
 github.com/Velocidex/go-magic v0.0.0-20260915105357-ee314c304181 h1:qwzdWT3jrG19NFsrOJprcwHeZ030PkRGVx5RznzuWog=

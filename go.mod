@@ -24,7 +24,7 @@ require (
 	github.com/Velocidex/go-ext4 v0.0.0-20261230080044-371754bfd4eb
 	github.com/Velocidex/go-fat v0.0.0-20261230084311-4be9a648cdce
 	github.com/Velocidex/go-journalctl v0.0.0-20261230081529-fe19cf068e89
-	github.com/Velocidex/go-leveldb v0.0.0-20261216015123-436151d8b59e
+	github.com/Velocidex/go-leveldb v0.0.0-20261230022734-ac71d2752c21
 	github.com/Velocidex/go-macos-unifiedlogs v0.0.0-20261014164346-8dc42d82b713
 	github.com/Velocidex/go-magic v0.0.0-20260915105357-ee314c304181
 	github.com/Velocidex/go-mscfb v0.0.0-20261230103952-5d4554c5f34f
