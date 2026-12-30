@@ -18,6 +18,10 @@ func compileParametersToVQLPreamble(
 	res []string, res_env []*actions_proto.VQLEnv) {
 
 	for _, parameter := range artifact.Parameters {
+		if isInternalParameter(parameter.Name) {
+			continue
+		}
+
 		value := parameter.Default
 		name := parameter.Name
 

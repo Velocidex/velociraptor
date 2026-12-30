@@ -97,8 +97,11 @@ reference:
 type: SERVER
 
 required_permissions:
-  - FILESYSTEM_READ
-  - FILESYSTEM_WRITE
+- FILESYSTEM_READ
+- FILESYSTEM_WRITE
+- EXECVE
+- NETWORK
+- MACHINE_STATE
 
 # Check if the collection container has file uploads
 precondition: |

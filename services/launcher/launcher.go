@@ -480,7 +480,7 @@ func (self *Launcher) GetVQLCollectorArgs(
 		return nil, err
 	}
 
-	err = self.AddArtifactCollectorArgs(vql_collector_args, spec)
+	err = self.AddArtifactCollectorArgs(vql_collector_args, spec, artifact)
 	if err != nil {
 		return nil, err
 	}
@@ -965,7 +965,8 @@ func (self *Launcher) scheduleClientCollection(
 // VQLCollectorArgs.
 func (self *Launcher) AddArtifactCollectorArgs(
 	vql_collector_args *actions_proto.VQLCollectorArgs,
-	spec *flows_proto.ArtifactSpec) error {
+	spec *flows_proto.ArtifactSpec,
+	artifact *artifacts_proto.Artifact) error {
 
 	// Add any Environment Parameters from the request.
 	if spec.Parameters == nil {
@@ -975,12 +976,41 @@ func (self *Launcher) AddArtifactCollectorArgs(
 	// We can only specify a parameter which is defined already
 	if spec.Parameters != nil {
 		for _, item := range spec.Parameters.Env {
+			// Skip internal parameters
+			if isInternalParameter(item.Key) {
+				continue
+			}
+
+			// If the spec arg is not defined in the artifact we
+			// ignore it.
+			if !artifactDefinesParameter(item.Key, artifact) {
+				continue
+			}
 			vql_collector_args.Env = addOrReplaceParameter(
 				item, vql_collector_args.Env)
 		}
 	}
 
 	return nil
+}
+
+func artifactDefinesParameter(parameter string, artifact *artifacts_proto.Artifact) bool {
+	for _, a := range artifact.Parameters {
+		if a.Name == parameter {
+			return true
+		}
+	}
+	return false
+}
+
+func isInternalParameter(key string) bool {
+	// Users may not set the Tool parameters - only the server can
+	// control this one.
+	if strings.HasPrefix(key, "Tool_") {
+		return true
+	}
+
+	return false
 }
 
 // We do not expect too many parameters so linear search is appropriate.

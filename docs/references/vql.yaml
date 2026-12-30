@@ -11607,7 +11607,8 @@
   metadata:
     File: vql/remapping/remapping.go
     Fn: www.velocidex.com/golang/velociraptor/vql/remapping.RemappingFunc.Info
-    Line: "115"
+    Line: "122"
+    permissions: EXECVE,NETWORK,MACHINE_STATE
   platforms:
   - darwin_amd64_cgo
   - darwin_arm64_cgo
@@ -14169,7 +14170,7 @@
   metadata:
     File: vql/tools/unzip.go
     Fn: www.velocidex.com/golang/velociraptor/vql/tools.UnzipPlugin.Info
-    Line: "299"
+    Line: "305"
     permissions: FILESYSTEM_WRITE,FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -14410,7 +14411,6 @@
                  length=10) AS Header
     FROM source(artifact="Generic.Detection.Yara.Glob")
     ```
-
   type: Function
   version: 1
   args:
@@ -16669,3 +16669,4 @@
   - linux_arm64_cgo
   - windows_386_cgo
   - windows_amd64_cgo
+

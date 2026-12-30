@@ -20,20 +20,20 @@ require (
 	github.com/Velocidex/file-rotatelogs v0.0.0-20211221020724-d12e4dae4e11
 	github.com/Velocidex/fileb0x v1.1.2-0.20260924031635-cd9b52cfe09c
 	github.com/Velocidex/go-elasticsearch/v9 v9.0.0-20260310165104-23947f88cc85
-	github.com/Velocidex/go-ewf v0.0.0-20260301075014-ed09cb7887b6
-	github.com/Velocidex/go-ext4 v0.0.0-20250510085914-b0b955af0359
-	github.com/Velocidex/go-fat v0.0.0-20260301005230-08fb790838a9
-	github.com/Velocidex/go-journalctl v0.0.0-20261211072219-3862548fc487
+	github.com/Velocidex/go-ewf v0.0.0-20261230082600-52c307ab897a
+	github.com/Velocidex/go-ext4 v0.0.0-20261230080044-371754bfd4eb
+	github.com/Velocidex/go-fat v0.0.0-20261230084311-4be9a648cdce
+	github.com/Velocidex/go-journalctl v0.0.0-20261230081529-fe19cf068e89
 	github.com/Velocidex/go-leveldb v0.0.0-20261230022734-ac71d2752c21
 	github.com/Velocidex/go-macos-unifiedlogs v0.0.0-20261014164346-8dc42d82b713
 	github.com/Velocidex/go-magic v0.0.0-20260915105357-ee314c304181
-	github.com/Velocidex/go-mscfb v0.0.0-20240618091452-31f4ccc54002
-	github.com/Velocidex/go-vhdx v0.0.0-20250511013458-5cba970cdeda
-	github.com/Velocidex/go-vmdk v0.0.0-20250505140221-bd4633ce2fbf
+	github.com/Velocidex/go-mscfb v0.0.0-20261230103952-5d4554c5f34f
+	github.com/Velocidex/go-vhdx v0.0.0-20261230102923-12a0a5cd7145
+	github.com/Velocidex/go-vmdk v0.0.0-20261230094747-3f0e4517632c
 	github.com/Velocidex/go-yara v1.1.10-0.20260915111603-5c94650bd2f5
 	github.com/Velocidex/grok v0.0.1
 	github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a
-	github.com/Velocidex/ordereddict v0.0.0-20261228151013-77ae3378a656
+	github.com/Velocidex/ordereddict v0.0.0-20261228154436-e10ba8fa7bb1
 	github.com/Velocidex/pkcs7 v0.0.0-20230220112103-d4ed02e1862a
 	github.com/Velocidex/sflags v0.3.1-0.20241126160332-cc1a5b66b8f1
 	github.com/Velocidex/sigma-go v0.0.0-20241113062227-c1c5ea4b5250
@@ -95,7 +95,7 @@ require (
 	github.com/jackwakefield/gopac v1.0.2
 	github.com/juju/ratelimit v1.0.1
 	github.com/kaptinlin/jsonschema v0.5.2
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.1-0.20261223091104-ba49eb829179
 	github.com/leodido/go-syslog v1.0.1
 	github.com/lib/pq v1.10.9
 	github.com/lpar/gzipped v1.1.0
@@ -157,13 +157,13 @@ require (
 	howett.net/plist v1.0.1
 	software.sslmate.com/src/go-pkcs12 v0.2.0
 	www.velocidex.com/golang/evtx v0.2.1-0.20261228142242-aca2a952d891
-	www.velocidex.com/golang/go-ese v0.2.1-0.20261226131604-effd504b5c95
-	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261226110643-f0df4afd8076
-	www.velocidex.com/golang/go-pe v0.1.1-0.20261228033402-86cafafe8d03
+	www.velocidex.com/golang/go-ese v0.2.1-0.20261230100317-186c112a0117
+	www.velocidex.com/golang/go-ntfs v0.2.2-0.20261230080608-a88f80ee061b
+	www.velocidex.com/golang/go-pe v0.1.1-0.20261230164204-6f5ea3e92ca1
 	www.velocidex.com/golang/go-prefetch v0.0.0-20260922101442-4bae97962980
 	www.velocidex.com/golang/oleparse v0.0.0-20250312121321-f7c2b4ec0959
 	www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
-	www.velocidex.com/golang/vfilter v0.0.0-20261222021835-495c80bde73d
+	www.velocidex.com/golang/vfilter v0.0.0-20261228163645-ea5c6d275368
 	www.velocidex.com/golang/vtypes v0.0.0-20261127125624-ce9d69458e26
 )
 

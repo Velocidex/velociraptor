@@ -2,7 +2,7 @@ name: Windows.Registry.MountPoints2
 description: |
   Extracts MountPoints2 registry entries with ADMIN$ share paths to
   identify lateral movement via mapped drives.
-  
+
   This detection will collect any items in the MountPoints2 registry
   key. With a "$" in the share path. This key will store all
   remotely mapped drives unless removed so it's a great hunt for
@@ -11,6 +11,10 @@ description: |
 author: Matt Green - @mgreen27
 
 precondition: SELECT OS From info() where OS = 'windows'
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
 
 parameters:
  - name: KeyGlob

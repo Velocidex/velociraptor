@@ -23,6 +23,11 @@ description: |
 
 precondition: SELECT OS From info() where OS = 'windows'
 
+required_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
+
 parameters:
  - name: KeyGlob
    default: Software\Microsoft\Windows\CurrentVersion\Explorer\ComDlg32\**

@@ -91,12 +91,12 @@ func Regexp(t TestingT, expected, actual interface{}, msgAndArgs ...interface{})
 	assert.Regexp(t, expected, actual, msgAndArgs...)
 }
 
-func Contains(t TestingT, expected, actual interface{}, msgAndArgs ...interface{}) {
-	assert.Contains(t, expected, actual, msgAndArgs...)
+func Contains(t TestingT, actual, expected interface{}, msgAndArgs ...interface{}) {
+	assert.Contains(t, actual, expected, msgAndArgs...)
 }
 
-func NotContains(t TestingT, expected, actual interface{}, msgAndArgs ...interface{}) {
-	assert.NotContains(t, expected, actual, msgAndArgs...)
+func NotContains(t TestingT, actual, expected interface{}, msgAndArgs ...interface{}) {
+	assert.NotContains(t, actual, expected, msgAndArgs...)
 }
 
 func True(t TestingT, expected bool, msgAndArgs ...interface{}) {

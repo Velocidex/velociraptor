@@ -31,6 +31,11 @@ parameters:
    - name: FlowId
      description: The FlowID of the collection
 
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
+
 export: |
    -- Get the base path of files in the filestore for this client id
    -- and flow id

@@ -1379,6 +1379,84 @@ sources:
 
 }
 
+// Check that artifacts do not allow Tool parameters to be set from
+// the user.
+func (self *LauncherTestSuite) TestArtifactTools() {
+	artifact_definitions := []string{`
+name: Test.Artifact.Tool
+parameters:
+- name: Tool_Foobar_Hash
+- name: Tool_Foobar_URL
+- name: Timestamp
+sources:
+- query: |
+    SELECT * FROM scope()
+`}
+
+	manager, _ := services.GetRepositoryManager(self.ConfigObj)
+	repository := manager.NewRepository("tmp")
+
+	for _, definition := range artifact_definitions {
+		_, err := repository.LoadYaml(definition,
+			services.ArtifactOptions{
+				ValidateArtifact:  true,
+				ArtifactIsBuiltIn: true})
+
+		assert.NoError(self.T(), err)
+	}
+
+	request := &flows_proto.ArtifactCollectorArgs{
+		Artifacts: []string{
+			"Test.Artifact.Tool",
+		},
+		Specs: []*flows_proto.ArtifactSpec{{
+			Artifact: "Test.Artifact.Tool",
+			Parameters: &flows_proto.ArtifactParameters{
+				Env: []*actions_proto.VQLEnv{{
+					Key:   "Tool_Foobar_Hash",
+					Value: "Some Hash",
+				}, {
+					Key:   "Tool_XXXX_Hash",
+					Value: "Some Hash",
+				}, {
+					Key:   "UndefinedArg",
+					Value: "Foobar",
+				}, {
+					Key:   "Timestamp",
+					Value: "now",
+				}},
+			},
+		}},
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Compile the artifact request into VQL
+	acl_manager := acl_managers.NullACLManager{}
+	launcher, err := services.GetLauncher(self.ConfigObj)
+	assert.NoError(self.T(), err)
+
+	// No timeout specified in the request causes the timeout to
+	// be set according to the artifact defaults.
+	compiled, err := launcher.CompileCollectorArgs(
+		ctx, self.ConfigObj, acl_manager, repository,
+		services.CompilerOptions{}, request)
+	assert.NoError(self.T(), err)
+
+	golden := json.MustStringIndent(compiled)
+	// Tool parameters are set internally and not allowed to be set by the user.
+	assert.NotContains(self.T(), golden, "Tool_Foobar_Hash")
+	assert.NotContains(self.T(), golden, "Tool_XXXX_Hash")
+
+	// If the parameter is not defined in the artifact we do not
+	// expect it - just ignore it.
+	assert.NotContains(self.T(), golden, "UndefinedArg")
+
+	// Other parameters are accepted.
+	assert.Contains(self.T(), golden, "Timestamp")
+}
+
 func (self *LauncherTestSuite) TestArtifactResources() {
 	artifact_definitions := []string{`
 name: Test.Artifact.Timeout

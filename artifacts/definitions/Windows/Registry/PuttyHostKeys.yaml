@@ -24,6 +24,11 @@ parameters:
    - name: TargetKeyValue
      default: .
 
+implied_permissions:
+  - EXECVE
+  - NETWORK
+  - MACHINE_STATE
+
 sources:
   - precondition:
       SELECT OS From info() where OS = 'windows'
@@ -41,4 +46,3 @@ sources:
       FROM Artifact.Windows.Registry.NTUser(KeyGlob=KeyGlob,userRegex=TargetUser)
       WHERE KeyName =~ TargetKeyName
         AND KeyValue =~ TargetKeyValue
-
