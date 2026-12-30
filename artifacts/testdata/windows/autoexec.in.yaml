@@ -10,7 +10,6 @@ Queries:
     FROM scope()
 
   - SELECT Company FROM  Artifact.Windows.Sysinternals.Autoruns(
-         All=FALSE, `Boot execute`=TRUE,
-         ToolInfo=inventory_get(tool='Autorun_amd64'))
+         All=FALSE, `Boot execute`=TRUE)
     WHERE Company =~ 'Microsoft'
     LIMIT 1
