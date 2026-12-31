@@ -501,6 +501,31 @@ Output: [
  }
 ]
 
+# Collect one unit in a time window via the Matches parameter.
+Query: SELECT System.Seq, System._SYSTEMD_UNIT FROM Artifact.Linux.Forensics.Journal( Matches='Field,Value\n_SYSTEMD_UNIT,user@1000.service\n', DateAfter='2024-07-19T07:52:30.5Z', DateBefore='2024-07-19T07:52:30.51Z', JournalGlob='/compact.journal')
+Output: [
+ {
+  "System.Seq": 5017,
+  "System._SYSTEMD_UNIT": "user@1000.service"
+ },
+ {
+  "System.Seq": 5018,
+  "System._SYSTEMD_UNIT": "user@1000.service"
+ },
+ {
+  "System.Seq": 5019,
+  "System._SYSTEMD_UNIT": "user@1000.service"
+ },
+ {
+  "System.Seq": 5020,
+  "System._SYSTEMD_UNIT": "user@1000.service"
+ },
+ {
+  "System.Seq": 5021,
+  "System._SYSTEMD_UNIT": "user@1000.service"
+ }
+]
+
 # Test native parsing with the parse_journald() plugin
 Query: SELECT * FROM parse_journald(filename='/system.journal') LIMIT 2
 Output: [
@@ -684,4 +709,63 @@ Output: [
   }
  }
 ]
+
+# Index lookups with matches (keyed hash, compact file): one unit in a
+# time window.
+Query: SELECT System.Seq, System.Timestamp, EventData.SYSLOG_IDENTIFIER FROM parse_journald(filename='/compact.journal', matches='_SYSTEMD_UNIT=user@1000.service', start_time='2024-07-19T07:52:30.5Z', end_time='2024-07-19T07:52:30.51Z')
+Output: [
+ {
+  "System.Seq": 5017,
+  "System.Timestamp": "2024-07-19T07:52:30.503055Z",
+  "EventData.SYSLOG_IDENTIFIER": "systemd"
+ },
+ {
+  "System.Seq": 5018,
+  "System.Timestamp": "2024-07-19T07:52:30.505002Z",
+  "EventData.SYSLOG_IDENTIFIER": null
+ },
+ {
+  "System.Seq": 5019,
+  "System.Timestamp": "2024-07-19T07:52:30.506395Z",
+  "EventData.SYSLOG_IDENTIFIER": "systemd"
+ },
+ {
+  "System.Seq": 5020,
+  "System.Timestamp": "2024-07-19T07:52:30.508234Z",
+  "EventData.SYSLOG_IDENTIFIER": "systemd"
+ },
+ {
+  "System.Seq": 5021,
+  "System.Timestamp": "2024-07-19T07:52:30.509859Z",
+  "EventData.SYSLOG_IDENTIFIER": "systemd"
+ }
+]
+
+# Matches on the same field are ORed, on different fields ANDed.
+Query: SELECT EventData.SYSLOG_IDENTIFIER AS Identifier, EventData.PRIORITY AS Priority, count() AS Count FROM parse_journald(filename='/compact.journal', matches=['SYSLOG_IDENTIFIER=systemd', 'PRIORITY=3', 'PRIORITY=4']) GROUP BY Identifier, Priority
+Output: [
+ {
+  "Identifier": "systemd",
+  "Priority": 4,
+  "Count": 7
+ },
+ {
+  "Identifier": "systemd",
+  "Priority": 3,
+  "Count": 3
+ }
+]
+
+# Unkeyed (Jenkins) hash in a non-compact file.
+Query: SELECT System.Seq, System._COMM FROM parse_journald(filename='/2004.journal', matches='SYSLOG_IDENTIFIER=mytag')
+Output: [
+ {
+  "System.Seq": 3,
+  "System._COMM": "cat"
+ }
+]
+
+# A value that does not occur gives no rows.
+Query: SELECT * FROM parse_journald(filename='/compact.journal', matches='_SYSTEMD_UNIT=no-such.service')
+Output: []
 

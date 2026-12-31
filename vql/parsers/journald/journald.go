@@ -21,6 +21,7 @@ type JournalPluginArgs struct {
 	Raw       bool                `vfilter:"optional,field=raw,doc=Emit raw events (not parsed)."`
 	StartTime time.Time           `vfilter:"optional,field=start_time,doc=Only parse events newer than this time (default all times)."`
 	EndTime   time.Time           `vfilter:"optional,field=end_time,doc=Only parse events older than this time (default all times)."`
+	Matches   []string            `vfilter:"optional,field=matches,doc=Only parse events matching these FIELD=value pairs, like journalctl: matches on the same field are ORed, on different fields ANDed. Uses the journal index."`
 }
 
 type JournalPlugin struct{}
@@ -31,7 +32,7 @@ func (self JournalPlugin) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *
 		Doc:      "Parse a journald file.",
 		ArgType:  type_map.AddType(scope, &JournalPluginArgs{}),
 		Metadata: vql_subsystem.VQLMetadata().Permissions(acls.FILESYSTEM_READ).Build(),
-		Version:  2,
+		Version:  3,
 	}
 }
 
@@ -51,6 +52,11 @@ func (self JournalPlugin) Call(
 			scope.Log("parse_journald: %v", err)
 			return
 		}
+
+		// With a filter we read only the entries it selects, through
+		// the journal's index. Otherwise we scan every object.
+		use_index := len(arg.Matches) > 0 ||
+			!arg.StartTime.IsZero() || !arg.EndTime.IsZero()
 
 		for _, filename := range arg.Filenames {
 			func() {
@@ -75,7 +81,36 @@ func (self JournalPlugin) Call(
 				journal.MinTime = arg.StartTime
 				journal.MaxTime = arg.EndTime
 
-				for log := range journal.GetLogs(ctx) {
+				// Refuse a journal in a format newer than we know,
+				// whether we use its index or scan it.
+				err = journal.CheckIncompatibleFlags()
+				if err != nil {
+					scope.Error("parse_journald: %v: %v", filename, err)
+					return
+				}
+
+				var logs chan *ordereddict.Dict
+				if use_index {
+					logs, err = journal.GetIndexedLogs(ctx, arg.Matches)
+					if err != nil {
+						// Only the index can apply matches.
+						if len(arg.Matches) > 0 {
+							scope.Error("parse_journald: %v: cannot apply matches: %v",
+								filename, err)
+							return
+						}
+
+						// The scan returns the same rows, only slower.
+						scope.Log("INFO:parse_journald: %v: %v, scanning the whole file instead",
+							filename, err)
+					}
+				}
+
+				if logs == nil {
+					logs = journal.GetLogs(ctx)
+				}
+
+				for log := range logs {
 					select {
 					case <-ctx.Done():
 						return

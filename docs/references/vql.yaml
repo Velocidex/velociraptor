@@ -8885,7 +8885,7 @@
 - name: parse_journald
   description: Parse a journald file.
   type: Plugin
-  version: 2
+  version: 3
   args:
   - name: filename
     type: accessors.OSPath
@@ -8904,11 +8904,17 @@
   - name: end_time
     type: time.Time
     description: Only parse events older than this time (default all times).
+  - name: matches
+    type: string
+    description: 'Only parse events matching these FIELD=value pairs, like journalctl:
+      matches on the same field are ORed, on different fields ANDed. Uses the journal
+      index.'
+    repeated: true
   category: parsers
   metadata:
     File: vql/parsers/journald/journald.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/journald.JournalPlugin.Info
-    Line: "33"
+    Line: "34"
     permissions: FILESYSTEM_READ
   platforms:
   - darwin_amd64_cgo
@@ -15743,7 +15749,7 @@
   metadata:
     File: vql/parsers/journald/journald.go
     Fn: www.velocidex.com/golang/velociraptor/vql/parsers/journald.WatchJournaldPlugin.Info
-    Line: "163"
+    Line: "196"
     event: "true"
     permissions: FILESYSTEM_READ
   platforms:

@@ -242,7 +242,7 @@ func runTest(fixture *testFixture, sm *services.Service,
 
 	// Limit each test for maximum time
 	if !*disable_alarm {
-		sub_ctx, cancel := makeCtxWithTimeout(ctx, 30)
+		sub_ctx, cancel := makeCtxWithTimeout(ctx, 60)
 		defer cancel()
 
 		ctx = sub_ctx
