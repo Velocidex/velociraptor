@@ -87,19 +87,24 @@ sources:
       LET flushdns = SELECT *
         FROM execve(argv=['cmd.exe', '/c','ipconfig','/flushdns'])
 
-      -- Find existing entries to modify
+      -- When reapplying, the backup is the base for the new hosts file
+      LET BaseFile <= if(condition=check_backup,
+            then=HostsFileBackup, else=HostsFile)
+
+      -- Find existing entries to modify. An entry may have several
+      -- hostnames and a trailing comment.
       LET existing <= SELECT
             parse_string_with_regex(
             string=Line,
             regex=[
-                "^\\s+(?P<Resolution>[^\\s]+)\\s+" +
-                "(?P<Hostname>[^\\s]+)\\s*\\S*$"
+                "^\\s*(?P<Resolution>[^\\s#]+)\\s+" +
+                "(?P<Hostnames>[^#]*[^\\s#])\\s*(?P<Comment>.*)$"
             ]) as Record,
             Line
-        FROM parse_lines(filename=HostsFile)
-        WHERE
-            Record AND Line
-            AND NOT Line =~ '^#'
+        FROM parse_lines(filename=BaseFile)
+        WHERE Record.Hostnames
+
+      LET hostnames(Record) = split(string=Record.Hostnames, sep='\\s+')
 
       -- Parse a URL to get domain name.
       LET get_domain(URL) = parse_string_with_regex(
@@ -123,7 +128,7 @@ sources:
                     'modification' as Type
                 FROM existing
                 WHERE
-                    Record.Hostname = Domain
+                    Domain in hostnames(Record=Record)
                     AND NOT Domain in extracted_config.Domain
                 GROUP BY Line
             })
@@ -142,15 +147,25 @@ sources:
                     AND NOT Domain in extracted_config.Domain
             })
 
-      -- Determine which lines should stay the same
+      LET sinkholed <= find_modline.Domain + find_newline.Domain
+
+      LET other_hosts(Record) = filter(list=hostnames(Record=Record),
+            condition="x=>NOT x in sinkholed")
+
+      -- Keep all other hostnames. A line only changes when one of its
+      -- hostnames is sinkholed.
       LET find_line <= SELECT
-                Line,
-                Record.Hostname as Domain,
+                if(condition=len(list=other_hosts(Record=Record)) =
+                             len(list=hostnames(Record=Record)),
+                    then=Line,
+                    else=format(format='%v\t%v\t%v',
+                        args=[Record.Resolution,
+                              join(array=other_hosts(Record=Record), sep=' '),
+                              Record.Comment])) as Line,
+                other_hosts(Record=Record) as Domain,
                 'old entry' as Type
             FROM existing
-            WHERE
-                NOT Domain in find_modline.Domain
-                AND NOT Domain in find_newline.Domain
+            WHERE Domain
 
       -- Add all lines to staging object
       LET build_lines <= SELECT Line FROM chain(

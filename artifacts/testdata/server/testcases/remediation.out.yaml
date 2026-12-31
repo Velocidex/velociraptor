@@ -37,6 +37,59 @@ Output: [
  }
 ]
 
+# All the other entries should still be there.
+Query: SELECT Line from parse_lines(filename=hostfile) WHERE NOT Line =~ "evil.com"
+Output: [
+ {
+  "Line": "127.0.0.1\t\ttest.com"
+ },
+ {
+  "Line": "\t127.0.0.2\ttest2.com"
+ },
+ {
+  "Line": "\t127.0.3.3\t\tstandardcomment.com # testing standard comment"
+ },
+ {
+  "Line": "\t127.0.3.4\tsecond.com standardcomment2.com # testing standard comment"
+ }
+]
+
+# Reapply with another table. This starts from the backup, so evil.com
+# goes back to its old address and only second.com leaves its line.
+Query: SELECT Resolution, Hostname, Comment FROM Artifact.Windows.Remediation.Sinkhole( HostsFile=hostfile, HostsFileBackup=backupfile, SinkholeTable=SecondSinkHoleTable)
+Output: [
+ {
+  "Resolution": "127.0.0.1",
+  "Hostname": "second.com",
+  "Comment": "Velociraptor sinkhole: Second domain"
+ },
+ {
+  "Resolution": "127.0.0.1",
+  "Hostname": "test.com",
+  "Comment": ""
+ },
+ {
+  "Resolution": "127.0.0.2",
+  "Hostname": "test2.com",
+  "Comment": ""
+ },
+ {
+  "Resolution": "127.0.3.3",
+  "Hostname": "standardcomment.com",
+  "Comment": "testing standard comment"
+ },
+ {
+  "Resolution": "127.0.3.4",
+  "Hostname": "standardcomment2.com",
+  "Comment": "testing standard comment"
+ },
+ {
+  "Resolution": "8.8.8.8",
+  "Hostname": "evil.com",
+  "Comment": ""
+ }
+]
+
 # Test rolling back sinkhole - output none and check hosts file at end.
 Query: SELECT * FROM Artifact.Windows.Remediation.Sinkhole( HostsFile=hostfile, HostsFileBackup=backupfile, RestoreBackup=True)
 Output: [
