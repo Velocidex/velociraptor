@@ -1,0 +1,19 @@
+Query: LET _ <= SELECT mock(plugin='info', results=[dict(OS='linux')]), mock(artifact=Artifact.Linux.Sys.Users, results=[dict( Uid=1000, User='test', Homedir=srcDir + '/artifacts/testdata/files/linux')]) FROM scope()
+Output: []
+
+# Comments and empty lines are not hosts. The second source of the
+# artifact lists the host keys of the machine that runs the test.
+Query: SELECT Hostname, Type, PublicKey FROM Artifact.Linux.Ssh.KnownHosts( sshKnownHostsFiles='known_hosts.txt') WHERE _Source = 'Linux.Ssh.KnownHosts'
+Output: [
+ {
+  "Hostname": "build.example.com",
+  "Type": "ssh-ed25519",
+  "PublicKey": "AAAAC3NzaC1lZDI1NTE5AAAAIbuild"
+ },
+ {
+  "Hostname": "|1|c2FsdA==|aGFzaA==",
+  "Type": "ssh-rsa",
+  "PublicKey": "AAAAB3NzaC1yc2EAAAADAQABhashed"
+ }
+]
+

@@ -29,8 +29,8 @@ sources:
             FROM split_records(
                filenames=OSPath, regex=" ", record_regex="\n",
                columns=["Hostname", "Type", "PublicKey"])
-            /* Ignore comment lines. */
-            WHERE not Hostname =~ "^[^#]+#"
+            /* Ignore comment lines and empty lines. */
+            WHERE Type AND NOT Hostname =~ "^#"
           })
 
   - name: HostPublicKeys
