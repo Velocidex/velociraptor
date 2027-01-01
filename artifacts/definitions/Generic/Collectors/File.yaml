@@ -72,7 +72,7 @@ sources:
           FROM glob(globs=specs.Glob, accessor=Accessor)
           WHERE NOT IsDir
            AND log(message="Found " + SourceFile)
-           AND ( Size <= MaxFileSize OR
+           AND ( NOT MaxFileSize OR Size <= MaxFileSize OR
                  ( log(message="Skipping file " + SourceFile + " Due to MaxFileSize")
                    AND FALSE ))
 

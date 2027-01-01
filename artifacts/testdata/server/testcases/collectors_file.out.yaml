@@ -1,0 +1,23 @@
+Query: LET _ <= mock(plugin="glob", results=dict(OSPath="/a.txt", Size=1000, IsDir=FALSE, Mtime=timestamp(epoch=0), Atime=timestamp(epoch=0), Ctime=timestamp(epoch=0), Btime=timestamp(epoch=0)))
+Output: []
+
+# The limit drops larger files, and 0 disables it.
+Query: SELECT SourceFile, Size FROM Artifact.Generic.Collectors.File(source="All Matches Metadata", Root="/", MaxFileSize=2000)
+Output: [
+ {
+  "SourceFile": "/a.txt",
+  "Size": 1000
+ }
+]
+
+Query: SELECT SourceFile, Size FROM Artifact.Generic.Collectors.File(source="All Matches Metadata", Root="/", MaxFileSize=10)
+Output: []
+
+Query: SELECT SourceFile, Size FROM Artifact.Generic.Collectors.File(source="All Matches Metadata", Root="/", MaxFileSize=0)
+Output: [
+ {
+  "SourceFile": "/a.txt",
+  "Size": 1000
+ }
+]
+
