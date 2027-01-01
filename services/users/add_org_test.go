@@ -42,7 +42,7 @@ func (self *UserManagerTestSuite) TestAddUserToOrg() {
 		"OrgAdmin", "AdminO1", []string{"O2"}, admin_policy)
 	assert.NoError(self.T(), err)
 
-	user_record, err := users_manager.GetUser(self.Ctx, "OrgAdmin", "AdminO1")
+	user_record, err := users_manager.GetUser(self.Ctx, "OrgAdmin", "AdminO1", services.NoOrgs)
 	assert.NoError(self.T(), err)
 
 	golden.Set("AdminO1 belongs in O1 and O2", user_record)
@@ -54,7 +54,7 @@ func (self *UserManagerTestSuite) TestAddUserToOrg() {
 		"AdminO1", "UserO1", []string{"O2"}, reader_policy)
 	assert.NoError(self.T(), err)
 
-	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "UserO1")
+	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "UserO1", services.NoOrgs)
 	assert.NoError(self.T(), err)
 
 	golden.Set("UserO1 belongs in O1 and O2", user_record)
@@ -71,7 +71,7 @@ func (self *UserManagerTestSuite) TestAddUserToOrg() {
 		"AdminO2", "NoSuchUser", []string{"O2"}, reader_policy)
 	assert.NoError(self.T(), err)
 
-	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "NoSuchUser")
+	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "NoSuchUser", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("New Users NoSuchUser", user_record)
 

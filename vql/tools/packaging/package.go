@@ -347,7 +347,7 @@ func validateClientConfig(
 	// Load and validate the client config file.
 	client_config, err := new(config.Loader).
 		WithLiteralLoader([]byte(config_yaml)).
-		WithRequiredClient().
+		WithRequiredClient().WithReadonly().
 		LoadAndValidate()
 	if err != nil {
 		return nil, fmt.Errorf("Invalid client config provided: %w", err)

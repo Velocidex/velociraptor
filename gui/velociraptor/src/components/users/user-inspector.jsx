@@ -421,6 +421,8 @@ class UsersOverview extends Component {
             if (response.cancel)
                 return;
             this.setState({acl: response.data});
+        }).catch(response=>{
+            this.setState({acl: {}});
         });
     }
 

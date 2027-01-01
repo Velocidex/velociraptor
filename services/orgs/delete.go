@@ -26,7 +26,10 @@ func RemoveOrgFromUsers(
 	}
 
 	for _, u := range users {
-		record, err := user_manager.GetUserWithHashes(ctx, principal, u.Name)
+		// List all the orgs visible for the user, so we can remove
+		// their ACLs.
+		record, err := user_manager.GetUserWithHashes(
+			ctx, principal, u.Name, services.AllOrgs)
 		if err == nil {
 			new_orgs := []*api_proto.OrgRecord{}
 			for _, org := range record.Orgs {

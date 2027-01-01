@@ -96,7 +96,7 @@ type UserManager struct {
 
 	// This is the root org's config since there is only a single user
 	// manager.
-	config_obj *config_proto.Config
+	root_config_obj *config_proto.Config
 
 	storage IUserStorageManager
 }
@@ -162,7 +162,7 @@ func (self UserManager) SetUserStats(
 	return self.storage.SetUserStats(ctx, org_config_obj, username, stats)
 }
 
-func (self UserManager) SetUserOptions(ctx context.Context,
+func (self *UserManager) SetUserOptions(ctx context.Context,
 	principal, username string,
 	options *api_proto.SetGUIOptionsRequest) error {
 
@@ -170,7 +170,7 @@ func (self UserManager) SetUserOptions(ctx context.Context,
 	// can modify someone else's permissions.
 	if !utils.UsernamesEqual(principal, username) {
 		permissions := acls.SERVER_ADMIN
-		perm, err := services.CheckAccess(self.config_obj, principal, permissions)
+		perm, err := services.CheckAccess(self.root_config_obj, principal, permissions)
 		if !perm || err != nil {
 			return fmt.Errorf(
 				"Error: %w, User %v is not allowed to change options for %v",
@@ -209,9 +209,9 @@ func NewUserManager(
 	}
 
 	return &UserManager{
-		ca_pool:    CA_Pool,
-		config_obj: config_obj,
-		storage:    storage,
+		ca_pool:         CA_Pool,
+		root_config_obj: config_obj,
+		storage:         storage,
 	}
 }
 

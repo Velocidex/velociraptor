@@ -13,13 +13,13 @@ func (self *UserManagerTestSuite) TestListOrgs() {
 	golden := ordereddict.NewDict()
 	users_manager := services.GetUserManager()
 	golden.Set("OrgAdmin Sees all orgs",
-		users_manager.GetOrgs(self.Ctx, "OrgAdmin"))
+		users_manager.GetOrgs(self.Ctx, "OrgAdmin", services.AllOrgs))
 
 	golden.Set("AdminO1 Sees only O1 with nonce",
-		users_manager.GetOrgs(self.Ctx, "AdminO1"))
+		users_manager.GetOrgs(self.Ctx, "AdminO1", services.AllOrgs))
 
 	golden.Set("UserO1 Sees only O1 but does not see nonce",
-		users_manager.GetOrgs(self.Ctx, "UserO1"))
+		users_manager.GetOrgs(self.Ctx, "UserO1", services.AllOrgs))
 
 	goldie.Assert(self.T(), "TestListOrgs", json.MustMarshalIndent(golden))
 }

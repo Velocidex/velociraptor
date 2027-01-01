@@ -16,7 +16,7 @@ func (self *UserManager) DeleteUser(
 	principal, username string,
 	orgs []string) error {
 
-	err := ValidateUsername(self.config_obj, username)
+	err := ValidateUsername(self.root_config_obj, username)
 	if err != nil {
 		return err
 	}
@@ -26,13 +26,8 @@ func (self *UserManager) DeleteUser(
 		return err
 	}
 
-	root_config_obj, err := org_manager.GetOrgConfig(services.ROOT_ORG_ID)
-	if err != nil {
-		return err
-	}
-
 	principal_is_org_admin, err := services.CheckAccess(
-		root_config_obj, principal, acls.ORG_ADMIN)
+		self.root_config_obj, principal, acls.ORG_ADMIN)
 	if err != nil {
 		return err
 	}
@@ -51,7 +46,7 @@ func (self *UserManager) DeleteUser(
 	}
 
 	// Fill in the orgs this user is in.
-	self.normalizeOrgList(ctx, user_record)
+	self.normalizeOrgList(ctx, user_record, services.AllOrgs)
 
 	// Empty policy - no permissions.
 	policy := &acl_proto.ApiClientACL{}
@@ -80,7 +75,7 @@ func (self *UserManager) DeleteUser(
 		}
 
 		// Reset the user's ACLs in this org.
-		err = services.SetPolicy(org_config_obj, username, policy)
+		err = services.SetPolicy(org_config_obj, principal, username, policy)
 		if err != nil {
 			return err
 		}

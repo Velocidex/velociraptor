@@ -183,7 +183,8 @@ func (self *ServicesTestSuite) TestCreateUser() {
 
 	user_manager := services.GetUserManager()
 	user1_full, err := user_manager.GetUserWithHashes(
-		self.Ctx, utils.GetSuperuserName(self.ConfigObj), "User1")
+		self.Ctx, utils.GetSuperuserName(self.ConfigObj), "User1",
+		services.NoOrgs)
 	assert.NoError(self.T(), err)
 
 	// Should include the user hashes and their orgs list
@@ -257,7 +258,8 @@ func (self *ServicesTestSuite) TestCreateUserInOrgs() {
 
 		user_manager := services.GetUserManager()
 		user1_full, err := user_manager.GetUserWithHashes(
-			self.Ctx, utils.GetSuperuserName(self.ConfigObj), "User1")
+			self.Ctx, utils.GetSuperuserName(self.ConfigObj), "User1",
+			services.NoOrgs)
 		assert.NoError(self.T(), err)
 
 		// Should include the user hashes and all their orgs list

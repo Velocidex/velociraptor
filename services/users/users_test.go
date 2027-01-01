@@ -66,7 +66,8 @@ func (self *UserManagerTestSuite) makeUserWithRoles(username, org_id, role strin
 	org_config, err := org_manager.GetOrgConfig(org_id)
 	assert.NoError(self.T(), err)
 
-	err = services.GrantRoles(org_config, username, []string{role})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GrantRoles(org_config, principal, username, []string{role})
 	assert.NoError(self.T(), err)
 }
 
@@ -86,36 +87,36 @@ func (self *UserManagerTestSuite) TestMakeUsers() {
 
 	golden := ordereddict.NewDict()
 	users_manager := services.GetUserManager()
-	user_record, err := users_manager.GetUser(self.Ctx, "OrgAdmin", "OrgAdmin")
+	user_record, err := users_manager.GetUser(self.Ctx, "OrgAdmin", "OrgAdmin", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("OrgAdmin OrgAdmin", user_record)
 
-	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "UserO1")
+	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "UserO1", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("OrgAdmin UserO1", user_record)
 
-	user_record, err = users_manager.GetUser(self.Ctx, "AdminO1", "UserO1")
+	user_record, err = users_manager.GetUser(self.Ctx, "AdminO1", "UserO1", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("AdminO1 UserO1", user_record)
 
-	_, err = users_manager.GetUser(self.Ctx, "AdminO2", "UserO1")
+	_, err = users_manager.GetUser(self.Ctx, "AdminO2", "UserO1", services.NoOrgs)
 	assert.ErrorContains(self.T(), err, "PermissionDenied")
 	golden.Set("AdminO2 UserO1", err.Error())
 
-	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "UserO2")
+	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "UserO2", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("OrgAdmin UserO2", user_record)
 
-	user_record, err = users_manager.GetUser(self.Ctx, "AdminO2", "UserO2")
+	user_record, err = users_manager.GetUser(self.Ctx, "AdminO2", "UserO2", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("AdminO2 UserO2", user_record)
 
-	_, err = users_manager.GetUser(self.Ctx, "AdminO1", "UserO2")
+	_, err = users_manager.GetUser(self.Ctx, "AdminO1", "UserO2", services.NoOrgs)
 	assert.ErrorContains(self.T(), err, "PermissionDenied")
 	golden.Set("AdminO1 UserO2", err.Error())
 
 	// Check case insensitive user records
-	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "userO2")
+	user_record, err = users_manager.GetUser(self.Ctx, "OrgAdmin", "userO2", services.NoOrgs)
 	assert.NoError(self.T(), err)
 	golden.Set("Case insensitive user02", user_record)
 
@@ -200,8 +201,8 @@ func (self *UserManagerTestSuite) TestLastActive() {
 		})
 	assert.NoError(self.T(), err)
 
-	stats, err := user_manager.GetUser(self.Ctx,
-		utils.GetSuperuserName(self.ConfigObj), username)
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	stats, err := user_manager.GetUser(self.Ctx, principal, username, services.NoOrgs)
 	assert.NoError(self.T(), err)
 	assert.Equal(self.T(), int64(10), stats.Stats.LastActiveTime)
 
@@ -213,8 +214,7 @@ func (self *UserManagerTestSuite) TestLastActive() {
 	err = sm.BuildCache(self.Ctx)
 	assert.NoError(self.T(), err)
 
-	stats, err = user_manager.GetUser(self.Ctx,
-		utils.GetSuperuserName(self.ConfigObj), username)
+	stats, err = user_manager.GetUser(self.Ctx, principal, username, services.NoOrgs)
 	assert.NoError(self.T(), err)
 
 	assert.Equal(self.T(), int64(10), stats.Stats.LastActiveTime)

@@ -411,7 +411,7 @@ func (self *OauthTestSuire) TestAutoRoleCreation() {
 	email := "user1"
 
 	user_manager := services.GetUserManager()
-	_, err = user_manager.GetUser(self.Ctx, email, email)
+	_, err = user_manager.GetUser(self.Ctx, email, email, services.NoOrgs)
 
 	// User should not exist
 	assert.Error(t, err)
@@ -437,7 +437,8 @@ func (self *OauthTestSuire) TestAutoRoleCreation() {
 	g.Set("New Reader User", policy)
 
 	// Now give the user more permissions - make them into an admin
-	err = services.GrantRoles(self.ConfigObj, email, []string{"administrator"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GrantRoles(self.ConfigObj, principal, email, []string{"administrator"})
 	assert.NoError(t, err)
 
 	policy, err = services.GetPolicy(self.ConfigObj, email)

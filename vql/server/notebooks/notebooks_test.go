@@ -63,7 +63,9 @@ func (self *NotebookTestSuite) SetupTest() {
 	self.TestSuite.SetupTest()
 
 	// Create an administrator user
-	err := services.GrantRoles(self.ConfigObj, "admin", []string{"administrator"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err := services.GrantRoles(self.ConfigObj, principal,
+		"admin", []string{"administrator"})
 	assert.NoError(self.T(), err)
 
 	self.acl_manager = acl_managers.NewServerACLManager(
@@ -338,12 +340,13 @@ func (self *NotebookTestSuite) buildUserScope(
 }
 
 func (self *NotebookTestSuite) TestNotebookPermissions() {
+	principal := utils.GetSuperuserName(self.ConfigObj)
 	assert.NoError(self.T(), services.GrantRoles(
-		self.ConfigObj, "analyst1", []string{"analyst"}))
+		self.ConfigObj, principal, "analyst1", []string{"analyst"}))
 	assert.NoError(self.T(), services.GrantRoles(
-		self.ConfigObj, "investigator1", []string{"investigator"}))
+		self.ConfigObj, principal, "investigator1", []string{"investigator"}))
 	assert.NoError(self.T(), services.GrantRoles(
-		self.ConfigObj, "reader1", []string{"reader"}))
+		self.ConfigObj, principal, "reader1", []string{"reader"}))
 
 	repository := self.LoadArtifacts(testArtifacts...)
 	adminScope := self.buildUserScope(repository, "admin")

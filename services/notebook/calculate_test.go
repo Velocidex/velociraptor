@@ -101,7 +101,8 @@ func (self *NotebookManagerTestSuite) SetupTest() {
 	}
 
 	// Create an administrator user
-	err := services.GrantRoles(self.ConfigObj, "admin", []string{"administrator"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err := services.GrantRoles(self.ConfigObj, principal, "admin", []string{"administrator"})
 	assert.NoError(self.T(), err)
 
 	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)

@@ -666,8 +666,10 @@ sources:
 
 	acl_manager := acl_managers.NewServerACLManager(self.ConfigObj, "UserX")
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
+
 	// Lets give the user some permissions.
-	err := services.SetPolicy(self.ConfigObj, "UserX",
+	err := services.SetPolicy(self.ConfigObj, principal, "UserX",
 		&acl_proto.ApiClientACL{CollectClient: true})
 	assert.NoError(self.T(), err)
 
@@ -683,7 +685,7 @@ sources:
 	assert.Contains(self.T(), err.Error(), "EXECVE")
 
 	// Lets give the user some permissions.
-	err = services.SetPolicy(self.ConfigObj, "UserX",
+	err = services.SetPolicy(self.ConfigObj, principal, "UserX",
 		&acl_proto.ApiClientACL{Execve: true, CollectClient: true})
 	assert.NoError(self.T(), err)
 
@@ -728,7 +730,8 @@ sources:
 	assert.True(self.T(), errors.Is(err, acls.PermissionDenied))
 
 	// Lets give the user COLLECT_BASIC
-	err = services.SetPolicy(self.ConfigObj, "UserX",
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.SetPolicy(self.ConfigObj, principal, "UserX",
 		&acl_proto.ApiClientACL{CollectBasic: true})
 	assert.NoError(self.T(), err)
 

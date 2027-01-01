@@ -184,7 +184,8 @@ func (self *CertAuthenticator) AuthenticateUserHandler(
 
 			remote_addr := utils.RemoteAddr(r, self.config_obj.GUI.GetForwardedProxyHeader())
 			users_manager := services.GetUserManager()
-			user_record, err := users_manager.GetUser(r.Context(), username, username)
+			user_record, err := users_manager.GetUser(
+				r.Context(), username, username, services.NoOrgs)
 			if err != nil {
 				if utils.IsNotFound(err) ||
 					len(self.default_roles) == 0 {
@@ -221,7 +222,8 @@ func (self *CertAuthenticator) AuthenticateUserHandler(
 					return
 				}
 
-				user_record, err = users_manager.GetUser(r.Context(), username, username)
+				user_record, err = users_manager.GetUser(
+					r.Context(), username, username, services.NoOrgs)
 				if err != nil {
 					http.Error(w,
 						fmt.Sprintf("Failed creating user for %v: %v", username, err),

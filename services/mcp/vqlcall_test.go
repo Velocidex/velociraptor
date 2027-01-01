@@ -23,6 +23,7 @@ import (
 	api_proto "www.velocidex.com/golang/velociraptor/api/proto"
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	_ "www.velocidex.com/golang/velociraptor/vql/parsers"
 	_ "www.velocidex.com/golang/velociraptor/vql/server"
 	_ "www.velocidex.com/golang/velociraptor/vql/server/clients"
@@ -36,7 +37,8 @@ type LocalVQLTest struct {
 }
 
 func (self *LocalVQLTest) as(user string, policy *acl_proto.ApiClientACL) VQLCaller {
-	require.NoError(self.T(), services.SetPolicy(self.ConfigObj, user, policy))
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	require.NoError(self.T(), services.SetPolicy(self.ConfigObj, principal, user, policy))
 	return NewLocalVQL("root", user)
 }
 

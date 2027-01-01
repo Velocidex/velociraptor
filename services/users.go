@@ -41,10 +41,21 @@ var (
 )
 
 type AddUserOptions int
+type GetOrgsOptions int
 
 const (
 	UseExistingUser AddUserOptions = iota
 	AddNewUser
+
+	// List all the orgs this user potentially has access to. If the
+	// user is an org admin this will be all the orgs.
+	AllOrgs GetOrgsOptions = iota
+
+	// List the orgs that the user specifically has read access in.
+	DirectlyAccessibleOrgs
+
+	// Do not enumerate any orgs.
+	NoOrgs
 )
 
 /*
@@ -59,8 +70,9 @@ type UserManager interface {
 	SetUser(ctx context.Context,
 		user_record *api_proto.VelociraptorUser) error
 
-	GetUser(ctx context.Context, principal, username string) (
-		*api_proto.VelociraptorUser, error)
+	GetUser(ctx context.Context,
+		principal, username string,
+		opts GetOrgsOptions) (*api_proto.VelociraptorUser, error)
 
 	// Verify the User password (only used for Basic Authentication.
 	VerifyPassword(
@@ -81,8 +93,9 @@ type UserManager interface {
 	// Used to get the user's record including password hashes. This
 	// only makes sense when using the `Basic` authenticator because
 	// otherwise we don't maintain passwords.
-	GetUserWithHashes(ctx context.Context, principal, username string) (
-		*api_proto.VelociraptorUser, error)
+	GetUserWithHashes(ctx context.Context,
+		principal, username string,
+		opts GetOrgsOptions) (*api_proto.VelociraptorUser, error)
 
 	// Used to set and retrieve user GUI options.
 	SetUserOptions(ctx context.Context, principal, username string,
@@ -98,7 +111,7 @@ type UserManager interface {
 
 	// List all the orgs the user can see (i.e the users has READER
 	// level access)
-	GetOrgs(ctx context.Context, principal string) []*api_proto.OrgRecord
+	GetOrgs(ctx context.Context, principal string, opts GetOrgsOptions) []*api_proto.OrgRecord
 
 	// Adds the user to the org.
 	// - OrgAdmin can add any user to any org.
@@ -208,7 +221,8 @@ func VerifyFingerprint(
 	}
 
 	user_manager := GetUserManager()
-	record, err := user_manager.GetUser(ctx, utils.GetSuperuserName(config_obj), name)
+	record, err := user_manager.GetUserWithHashes(
+		ctx, utils.GetSuperuserName(config_obj), name, NoOrgs)
 	if err != nil {
 		return "", err
 	}

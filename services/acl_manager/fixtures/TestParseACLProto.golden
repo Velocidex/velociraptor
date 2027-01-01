@@ -1,0 +1,7 @@
+{
+ "label_clients": true,
+ "roles": [
+  "investigator",
+  "reader"
+ ]
+}

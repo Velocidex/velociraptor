@@ -19,11 +19,13 @@ import (
 // If the principal has READER in any orgs the user belongs in they
 // can only see the user name.
 func (self *UserManager) GetUser(
-	ctx context.Context, principal, username string) (*api_proto.VelociraptorUser, error) {
+	ctx context.Context,
+	principal, username string,
+	opts services.GetOrgsOptions) (*api_proto.VelociraptorUser, error) {
 
 	// For the server name we don't have a real user record, we make a
 	// hard coded user record instead.
-	if utils.IsSuperuser(self.config_obj, username) {
+	if utils.IsSuperuser(self.root_config_obj, username) {
 		return &api_proto.VelociraptorUser{
 			Name: username,
 		}, nil
@@ -31,7 +33,7 @@ func (self *UserManager) GetUser(
 
 	// Call our overloaded method which check permissions and
 	// visibility.
-	result, err := self.GetUserWithHashes(ctx, principal, username)
+	result, err := self.GetUserWithHashes(ctx, principal, username, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -39,13 +41,15 @@ func (self *UserManager) GetUser(
 	// Clear the hashes
 	result.PasswordHash = nil
 	result.PasswordSalt = nil
+	result.CertificateFingerprint = nil
 
 	return result, nil
 }
 
 func (self *UserManager) GetUserWithHashes(
 	ctx context.Context,
-	principal, username string) (*api_proto.VelociraptorUser, error) {
+	principal, username string,
+	opts services.GetOrgsOptions) (*api_proto.VelociraptorUser, error) {
 
 	org_manager, err := services.GetOrgManager()
 	if err != nil {
@@ -65,7 +69,7 @@ func (self *UserManager) GetUserWithHashes(
 
 	// Fill in the org memberships for the user record using the org
 	// manager.
-	self.normalizeOrgList(ctx, user)
+	self.normalizeOrgList(ctx, user, opts)
 
 	// A user can always get their own user record regardless of
 	// permissions.

@@ -348,7 +348,7 @@ func (self *OidcClaimsGetter) SetRolesForUser(
 	logger := logging.GetLogger(config_obj, &logging.GUIComponent)
 
 	// First check the user exist at all.
-	_, err := user_manager.GetUser(ctx, email, email)
+	_, err := user_manager.GetUser(ctx, email, email, services.NoOrgs)
 	if utils.IsNotFound(err) {
 		// If the user does not exist at all, create it.
 		user_record := &api_proto.VelociraptorUser{
@@ -422,9 +422,11 @@ func (self *OidcClaimsGetter) SetRolesForUser(
 				continue
 			}
 
+			principal := utils.GetSuperuserName(org_config_obj)
+
 			logger.Info("Granting acl %v to User %v in org %v",
 				json.MustMarshalString(new_acl), email, org.Id)
-			err = services.SetPolicy(org_config_obj, email, new_acl)
+			err = services.SetPolicy(org_config_obj, principal, email, new_acl)
 			if err != nil {
 				return err
 			}

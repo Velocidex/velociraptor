@@ -10,6 +10,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/hunt_dispatcher"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
@@ -95,6 +96,7 @@ func (self *TestSuite) TestHuntClientLimit() {
 	t := self.T()
 	self.LoadArtifacts(testArtifacts...)
 	scope := self.scopeAs(self.acl_manager)
+
 	defer scope.Close()
 
 	hunt_dispatcher.SetHuntIdForTests("H.2")
@@ -114,7 +116,8 @@ func (self *TestSuite) TestHuntClientLimit() {
 func (self *TestSuite) TestHuntProposerPermissions() {
 	t := self.T()
 	self.LoadArtifacts(testArtifacts...)
-	assert.NoError(t, services.SetPolicy(self.ConfigObj, "proposer",
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	assert.NoError(t, services.SetPolicy(self.ConfigObj, principal, "proposer",
 		&acl_proto.ApiClientACL{CollectClient: true}))
 	scope := self.scopeAs(acl_managers.NewServerACLManager(self.ConfigObj, "proposer"))
 	defer scope.Close()
@@ -153,9 +156,10 @@ func (self *TestSuite) TestHuntProposerInOtherOrgs() {
 	_, err = side_repository.LoadYaml(testArtifacts[0], services.ArtifactOptions{})
 	assert.NoError(t, err)
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
 	proposer := &acl_proto.ApiClientACL{CollectClient: true}
-	assert.NoError(t, services.SetPolicy(self.ConfigObj, "proposer", proposer))
-	assert.NoError(t, services.SetPolicy(side_config, "proposer", proposer))
+	assert.NoError(t, services.SetPolicy(self.ConfigObj, principal, "proposer", proposer))
+	assert.NoError(t, services.SetPolicy(side_config, principal, "proposer", proposer))
 
 	in_side := func(hunt_id string) bool {
 		dispatcher, err := services.GetHuntDispatcher(side_config)
@@ -177,7 +181,7 @@ func (self *TestSuite) TestHuntProposerInOtherOrgs() {
 	time.Sleep(200 * time.Millisecond)
 	assert.False(t, in_side("H.O1"))
 
-	assert.NoError(t, services.SetPolicy(side_config, "proposer",
+	assert.NoError(t, services.SetPolicy(side_config, principal, "proposer",
 		&acl_proto.ApiClientACL{CollectClient: true, StartHunt: true}))
 	create("H.O2")
 	vtesting.WaitUntil(5*time.Second, t, func() bool { return in_side("H.O2") })

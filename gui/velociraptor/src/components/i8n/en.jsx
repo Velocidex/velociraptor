@@ -180,7 +180,7 @@ const English = {
     </>,
     "ToolRole_org_admin" :
     <>
-    This role provides the ability to manage organizations.  It would typically be used together with another role.
+    This role provides the ability to manage organizations. It can only be set on the root org.
     </>,
     "ToolRole_reader" :
     <>

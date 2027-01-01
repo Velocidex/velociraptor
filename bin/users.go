@@ -94,7 +94,8 @@ func doAddUser() error {
 		return fmt.Errorf("add user: %s", err)
 	}
 
-	err = services.GrantRoles(config_obj, *user_add_name,
+	principal := utils.GetSuperuserName(config_obj)
+	err = services.GrantRoles(config_obj, principal, *user_add_name,
 		strings.Split(*user_add_roles, ","))
 	if err != nil {
 		return err
@@ -161,14 +162,16 @@ func doShowUser() error {
 
 	users_manager := services.GetUserManager()
 	user_record, err := users_manager.GetUser(ctx,
-		utils.GetSuperuserName(config_obj), *user_show_name)
+		utils.GetSuperuserName(config_obj),
+		*user_show_name, services.NoOrgs)
 	if err != nil {
 		return err
 	}
 
 	if *user_show_hashes {
 		user_record, err := users_manager.GetUserWithHashes(ctx,
-			utils.GetSuperuserName(config_obj), *user_show_name)
+			utils.GetSuperuserName(config_obj), *user_show_name,
+			services.NoOrgs)
 		if err != nil {
 			return err
 		}

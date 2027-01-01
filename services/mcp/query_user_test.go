@@ -124,7 +124,7 @@ func TestCheckQueryUserLooksAtEveryOrg(t *testing.T) {
 		"O1": {"READ_RESULTS", "COLLECT_CLIENT", "START_HUNT"}}
 	api.orgErr = map[string]error{
 		// Not allowed to ask: not allowed to move a query there either.
-		"O2": status.Error(codes.PermissionDenied, "User is not allowed to access org."),
+		"O2": status.Error(codes.PermissionDenied, "User is not allowed to access org O2."),
 		"O3": status.Error(codes.NotFound, "Not Found"),
 	}
 

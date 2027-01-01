@@ -89,12 +89,14 @@ func (self *MCPServiceTest) addUser(name string, policy *acl_proto.ApiClientACL)
 	bundle, err := crypto.GenerateServerCert(self.ConfigObj, name)
 	require.NoError(self.T(), err)
 
-	err = services.GetUserManager().SetUser(self.Ctx, &api_proto.VelociraptorUser{
-		Name:                   name,
-		CertificateFingerprint: bundle.Fingerprint(),
-	})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GetUserManager().
+		SetUser(self.Ctx, &api_proto.VelociraptorUser{
+			Name:                   name,
+			CertificateFingerprint: bundle.Fingerprint(),
+		})
 	require.NoError(self.T(), err)
-	require.NoError(self.T(), services.SetPolicy(self.ConfigObj, name, policy))
+	require.NoError(self.T(), services.SetPolicy(self.ConfigObj, principal, name, policy))
 
 	return self.keyPair(bundle)
 }
@@ -193,6 +195,8 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	self.refused(status, body, "")
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
+
 	// A user with no pinned certificate, such as one made in the GUI,
 	// on a certificate from the right CA with that name: every client
 	// config carries one of those, so it is refused...
@@ -200,7 +204,7 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	require.NoError(t, services.GetUserManager().SetUser(self.Ctx,
 		&api_proto.VelociraptorUser{Name: "gina"}))
-	require.NoError(t, services.SetPolicy(self.ConfigObj, "gina",
+	require.NoError(t, services.SetPolicy(self.ConfigObj, principal, "gina",
 		&acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true}))
 	gina := self.keyPair(gina_bundle)
 	status, _, body, err = self.post(&gina, "", mcpInitialize)
@@ -248,7 +252,7 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 
 	// Taking the permission away takes effect on the next request,
 	// in a session already open.
-	require.NoError(t, services.SetPolicy(self.ConfigObj, "alice",
+	require.NoError(t, services.SetPolicy(self.ConfigObj, principal, "alice",
 		&acl_proto.ApiClientACL{Roles: []string{"reader"}}))
 	status, _, body, err = self.post(&alice, session, mcpToolsList)
 	require.NoError(t, err)
@@ -260,8 +264,9 @@ func (self *MCPServiceTest) TestUsersAndPermissions() {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status, body)
 	user_manager := services.GetUserManager()
-	record, err := user_manager.GetUser(self.Ctx,
-		utils.GetSuperuserName(self.ConfigObj), "bob")
+	record, err := user_manager.GetUserWithHashes(self.Ctx,
+		utils.GetSuperuserName(self.ConfigObj), "bob",
+		services.NoOrgs)
 	require.NoError(t, err)
 	record.Locked = true
 	require.NoError(t, user_manager.SetUser(self.Ctx, record))
@@ -303,10 +308,12 @@ func (self *MCPServiceTest) TestOrgs() {
 	require.NoError(t, err)
 	side_url := self.url + "/OSIDE"
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
+
 	// erin has MCP in the root org only; frank in both.
 	erin := self.addUser("erin", &acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true})
 	frank := self.addUser("frank", &acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true})
-	require.NoError(t, services.SetPolicy(side_config, "frank",
+	require.NoError(t, services.SetPolicy(side_config, principal, "frank",
 		&acl_proto.ApiClientACL{Roles: []string{"reader"}, Mcp: true}))
 
 	status, _, body, err := self.postTo(side_url, &erin, "", mcpInitialize)
@@ -367,10 +374,12 @@ func (self *MCPServiceTest) TestQueryTierNeedsMCPInEveryOrg() {
 	require.NoError(t, api.StartMCPService(ctx, &sync.WaitGroup{}, config_obj))
 	url := fmt.Sprintf("https://127.0.0.1:%d/mcp", port)
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
+
 	// gina has MCP and the api role in the root org. In OSIDE she can
 	// only start hunts: query() can't move there, but hunt() can.
 	gina := self.addUser("gina", &acl_proto.ApiClientACL{Roles: []string{"api"}, Mcp: true})
-	require.NoError(t, services.SetPolicy(side_config, "gina",
+	require.NoError(t, services.SetPolicy(side_config, principal, "gina",
 		&acl_proto.ApiClientACL{StartHunt: true}))
 	refusal := "user can act in org SideOrg (OSIDE) from run_vql " +
 		"(query(org_id=...), hunt(org_id=[...]), collect_client(org_id=...)), " +
@@ -381,14 +390,14 @@ func (self *MCPServiceTest) TestQueryTierNeedsMCPInEveryOrg() {
 	self.refused(status, body, refusal)
 
 	// The api role in OSIDE, without MCP, is refused too.
-	require.NoError(t, services.SetPolicy(side_config, "gina",
+	require.NoError(t, services.SetPolicy(side_config, principal, "gina",
 		&acl_proto.ApiClientACL{Roles: []string{"api"}}))
 	status, _, body, err = self.postTo(url, &gina, "", mcpInitialize)
 	require.NoError(t, err)
 	self.refused(status, body, refusal)
 
 	// With MCP in OSIDE too, the session starts.
-	require.NoError(t, services.SetPolicy(side_config, "gina",
+	require.NoError(t, services.SetPolicy(side_config, principal, "gina",
 		&acl_proto.ApiClientACL{Roles: []string{"api"}, Mcp: true}))
 	status, session, body, err := self.postTo(url, &gina, "", mcpInitialize)
 	require.NoError(t, err)

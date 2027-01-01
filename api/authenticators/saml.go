@@ -218,7 +218,7 @@ func (self *SamlAuthenticator) AuthenticateUserHandler(
 
 func (self *SamlAuthenticator) MaybeCreateUser(ctx context.Context, username string, remote string) (*api_proto.VelociraptorUser, error) {
 	user_manager := services.GetUserManager()
-	user_record, err := user_manager.GetUser(ctx, username, username)
+	user_record, err := user_manager.GetUser(ctx, username, username, services.NoOrgs)
 
 	if utils.IsNotFound(err) {
 		// we only create users if the "user_roles" option is set
@@ -300,7 +300,8 @@ func (self *SamlAuthenticator) MaybeAssignRoles(
 			if err != nil {
 				continue
 			}
-			err = services.GrantRoles(org_config_obj, username, new_roles)
+			principal := utils.GetSuperuserName(org_config_obj)
+			err = services.GrantRoles(org_config_obj, principal, username, new_roles)
 			if err != nil {
 				return err
 			}

@@ -34,7 +34,7 @@ func (self *TimelineTestSuite) SetupTest() {
 	self.config_obj, err = new(config.Loader).WithFileLoader(
 		"../http_comms/test_data/server.config.yaml").
 		WithRequiredFrontend().WithWriteback().
-		LoadAndValidate()
+		WithReadonly().LoadAndValidate()
 	require.NoError(self.T(), err)
 
 	self.file_store = file_store.GetFileStore(self.config_obj)

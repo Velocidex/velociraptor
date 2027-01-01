@@ -91,7 +91,7 @@ func (self UserCreateFunction) Call(
 
 	if arg.Oid != "" {
 		record, err := users_manager.GetUserWithHashes(
-			ctx, principal, arg.Username)
+			ctx, principal, arg.Username, services.NoOrgs)
 		if err != nil {
 			scope.Log("user_create: %s", err)
 			return vfilter.Null{}

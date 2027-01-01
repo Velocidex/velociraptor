@@ -22,7 +22,7 @@ func (self *UserManager) ListUsers(
 	principal string, orgs []string) ([]*api_proto.VelociraptorUser, error) {
 
 	// ORG_ADMINs can see everything
-	principal_is_org_admin, _ := services.CheckAccess(self.config_obj,
+	principal_is_org_admin, _ := services.CheckAccess(self.root_config_obj,
 		principal, acls.ORG_ADMIN)
 
 	org_manager, err := services.GetOrgManager()

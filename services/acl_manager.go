@@ -17,7 +17,11 @@ type ACLManager interface {
 
 	SetPolicy(
 		config_obj *config_proto.Config,
-		principal string, acl_obj *acl_proto.ApiClientACL) error
+		// The user who is setting the policy.
+		principal string,
+
+		// The username that has the policy updated.
+		username string, acl_obj *acl_proto.ApiClientACL) error
 
 	CheckAccess(
 		config_obj *config_proto.Config,
@@ -26,7 +30,7 @@ type ACLManager interface {
 
 	GrantRoles(
 		config_obj *config_proto.Config,
-		principal string,
+		principal, username string,
 		roles []string) error
 }
 
@@ -67,13 +71,14 @@ func GetEffectivePolicy(
 
 func SetPolicy(
 	config_obj *config_proto.Config,
-	principal string, acl_obj *acl_proto.ApiClientACL) error {
+	principal string,
+	username string, acl_obj *acl_proto.ApiClientACL) error {
 	acl_manager, err := GetACLManager(config_obj)
 	if err != nil {
 		return err
 	}
 
-	return acl_manager.SetPolicy(config_obj, principal, acl_obj)
+	return acl_manager.SetPolicy(config_obj, principal, username, acl_obj)
 }
 
 // Check the user against **all** of the permissions
@@ -183,7 +188,7 @@ func CheckAccessWithToken(
 
 func GrantRoles(
 	config_obj *config_proto.Config,
-	principal string,
+	principal, username string,
 	roles []string) error {
 
 	acl_manager, err := GetACLManager(config_obj)
@@ -191,5 +196,5 @@ func GrantRoles(
 		return err
 	}
 
-	return acl_manager.GrantRoles(config_obj, principal, roles)
+	return acl_manager.GrantRoles(config_obj, principal, username, roles)
 }

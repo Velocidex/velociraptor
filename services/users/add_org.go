@@ -32,7 +32,7 @@ func (self *UserManager) AddUserToOrg(
 		return utils.Wrap(utils.InvalidArgError, "AddUserToOrg: An org must be specidied")
 	}
 
-	err := ValidateUsername(self.config_obj, username)
+	err := ValidateUsername(self.root_config_obj, username)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (self *UserManager) AddUserToOrg(
 	ok, err := services.CheckAccess(root_config_obj, principal, acls.ORG_ADMIN)
 	if err != nil || !ok {
 		effective_policy := proto.Clone(policy).(*acl_proto.ApiClientACL)
-		err = acls.GetRolePermissions(self.config_obj, effective_policy.Roles, effective_policy)
+		err = acls.GetRolePermissions(self.root_config_obj, effective_policy.Roles, effective_policy)
 		if err != nil {
 			return err
 		}
@@ -109,7 +109,7 @@ func (self *UserManager) AddUserToOrg(
 		}
 
 		// Grant the user the ACL in the specified Orgs.
-		err = services.SetPolicy(org_config_obj, username, policy)
+		err = services.SetPolicy(org_config_obj, principal, username, policy)
 		if err != nil {
 			return err
 		}

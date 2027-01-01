@@ -54,7 +54,17 @@ type Loader struct {
 	config_mutators []configMutator
 	validators      []validatorFunction
 
+	// Functions with side effects will be run only if the loader is
+	// not readonly.
+	readonly bool
+
 	logger *logging.LogContext
+}
+
+func (self *Loader) WithReadonly() *Loader {
+	self = self.Copy()
+	self.readonly = true
+	return self
 }
 
 func (self *Loader) WithTempdir(tmpdir string) *Loader {
@@ -84,6 +94,10 @@ func (self *Loader) WithLogFile(filename string) *Loader {
 	self.validators = append(self.validators, validatorFunction{
 		name: "WithLogFile",
 		validator: func(self *Loader, config_obj *config_proto.Config) error {
+			if self.readonly {
+				return nil
+			}
+
 			err := logging.AddLogFile(filename)
 			if err != nil {
 				return HardError{err}
@@ -432,10 +446,15 @@ func (self *Loader) Copy() *Loader {
 		loaders:         append([]loaderFunction{}, self.loaders...),
 		validators:      append([]validatorFunction{}, self.validators...),
 		config_mutators: append([]configMutator{}, self.config_mutators...),
+		readonly:        self.readonly,
 	}
 }
 
 func (self *Loader) Log(format string, v ...interface{}) {
+	if self.readonly {
+		return
+	}
+
 	if self.logger == nil {
 		logging.Prelog(format, v...)
 	} else {
@@ -446,8 +465,10 @@ func (self *Loader) Log(format string, v ...interface{}) {
 func (self *Loader) Validate(config_obj *config_proto.Config) error {
 	var err error
 
-	logging.Reset()
-	logging.SuppressLogging = !self.verbose
+	if !self.readonly {
+		logging.Reset()
+		logging.SuppressLogging = !self.verbose
+	}
 
 	// Mark the config as verbose.
 	config_obj.Verbose = self.verbose
@@ -463,15 +484,17 @@ func (self *Loader) Validate(config_obj *config_proto.Config) error {
 
 	// Initialize the logging and dump early messages into the
 	// correct log destination.
-	if self.required_logging {
-		err = logging.InitLogging(config_obj)
-		if err != nil {
-			return err
+	if !self.readonly {
+		if self.required_logging {
+			err = logging.InitLogging(config_obj)
+			if err != nil {
+				return err
+			}
+		} else {
+			// Logging is not required so if it fails we don't
+			// care.
+			_ = logging.InitLogging(config_obj)
 		}
-	} else {
-		// Logging is not required so if it fails we don't
-		// care.
-		_ = logging.InitLogging(config_obj)
 	}
 
 	// Set the logger for the rest of the loading process.
@@ -518,7 +541,7 @@ func (self *Loader) Validate(config_obj *config_proto.Config) error {
 		//
 		// The main programs will set this via WithWriteback()
 		// directive when they prepare the config loader.
-		if self.use_writeback {
+		if self.use_writeback && !self.readonly {
 			writeback_service := writeback.GetWritebackService()
 
 			// It is ok if writeback is not readable - we will create

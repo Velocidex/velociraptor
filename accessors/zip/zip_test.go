@@ -293,7 +293,8 @@ SELECT read_file(accessor="zip_nocase", filename=PathSpec) AS Data FROM scope()
 // zip accessor does not declare a permission required, the delegate
 // does in the case of a file.
 func (self *ZipTestSuite) TestPermissions() {
-	err := services.GrantRoles(self.ConfigObj, "user", []string{"reader"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err := services.GrantRoles(self.ConfigObj, principal, "user", []string{"reader"})
 	assert.NoError(self.T(), err)
 
 	log_buffer := &strings.Builder{}

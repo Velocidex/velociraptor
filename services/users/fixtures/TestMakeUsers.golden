@@ -3,14 +3,6 @@
   "name": "OrgAdmin",
   "orgs": [
    {
-    "name": "O1",
-    "id": "O1"
-   },
-   {
-    "name": "O2",
-    "id": "O2"
-   },
-   {
     "name": "\u003croot\u003e",
     "id": "root"
    }

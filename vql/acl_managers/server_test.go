@@ -9,6 +9,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/services"
 	"www.velocidex.com/golang/velociraptor/services/sanity"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 )
@@ -39,7 +40,9 @@ func (self *TestSuite) TestLockdown() {
 	})
 	assert.NoError(self.T(), err)
 
-	err = services.GrantRoles(self.ConfigObj, "admin", []string{"administrator"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GrantRoles(self.ConfigObj, principal,
+		"admin", []string{"administrator"})
 	assert.NoError(self.T(), err)
 
 	acl_manager := acl_managers.NewServerACLManager(self.ConfigObj, "admin")
@@ -84,8 +87,9 @@ func (self *TestSuite) TestOrgAdmin() {
 	org_config_obj, err := org_manager.GetOrgConfig(org_record.Id)
 	assert.NoError(self.T(), err)
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
 	// Assign the user an ORG_ADMIN on the child org only.
-	err = services.GrantRoles(org_config_obj, "admin",
+	err = services.GrantRoles(org_config_obj, principal, "admin",
 		[]string{"administrator", "org_admin"})
 	assert.NoError(self.T(), err)
 
@@ -112,7 +116,8 @@ func (self *TestSuite) TestOrgAdmin() {
 
 	// Now let's give the user org admin in the root org.
 	// Assign the user an ORG_ADMIN on the side org only.
-	err = services.GrantRoles(self.ConfigObj, "admin", []string{"org_admin"})
+	err = services.GrantRoles(self.ConfigObj, principal,
+		"admin", []string{"org_admin"})
 	assert.NoError(self.T(), err)
 
 	// Repeat the check in the child org, but this time it should pass.

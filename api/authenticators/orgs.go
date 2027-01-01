@@ -88,7 +88,18 @@ func CheckOrgAccess(
 			user_record.Name, user_options)
 	}
 
-	// Redirect the user to the first org they have access to
+	// Redirect the user to the first org they have access to. Below
+	// we get the enriched user record with the full list of orgs they
+	// have access to. This should only be done rarely, most of the
+	// time we don't care about all the orgs the user has access to.
+	username := user_record.Name
+	users_manager := services.GetUserManager()
+	user_record, err = users_manager.GetUserWithHashes(
+		ctx, username, username, services.DirectlyAccessibleOrgs)
+	if err != nil {
+		return fmt.Errorf("Unable to access any orgs: %w", err)
+	}
+
 	for _, org := range user_record.Orgs {
 		err = _checkOrgAccess(r, org.Id, permission, user_record)
 		if err == nil {

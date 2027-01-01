@@ -171,7 +171,7 @@ func (self *TestSuite) LoadConfig() *config_proto.Config {
 	config_obj, err := new(config.Loader).
 		WithEnvLiteralLoader(constants.VELOCIRAPTOR_LITERAL_CONFIG).
 		WithRequiredFrontend().
-		WithWriteback().WithVerbose(true).
+		WithWriteback().WithVerbose(true).WithReadonly().
 		LoadAndValidate()
 	require.NoError(self.T(), err)
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 
 	"github.com/Velocidex/ordereddict"
 	"www.velocidex.com/golang/velociraptor/constants"
@@ -47,12 +48,13 @@ type PagedReader struct {
 	lru      *LRU
 
 	// The size of the file
-	size int64
+	size       int64
+	size_known bool
 
 	freelist *FreeList
 
-	Hits int64
-	Miss int64
+	Hits atomic.Int64
+	Miss atomic.Int64
 }
 
 func (self *PagedReader) SetSize(size int64) {
@@ -60,27 +62,43 @@ func (self *PagedReader) SetSize(size int64) {
 	defer self.mu.Unlock()
 
 	self.size = size
+	self.size_known = true
 }
 
-func (self *PagedReader) ReadAt(buf []byte, offset int64) (
-	bytes_read int, err error) {
-	self.mu.Lock()
-	defer self.mu.Unlock()
+func (self *PagedReader) ReadAt(buf []byte, offset int64) (bytes_read int, err error) {
+	if offset < 0 {
+		return 0, io.EOF
+	}
 
-	if self.size > 0 {
-		if offset >= self.size {
+	self.mu.Lock()
+	size := self.size
+	size_known := self.size_known
+	pagesize := self.pagesize
+	self.mu.Unlock()
+
+	// If we know the size of the file, we can exit early if the read
+	// is past the end.
+	if size_known {
+		if size == 0 {
+			return 0, nil
+		}
+
+		// Offset is past the end of the file.
+		if offset >= size {
 			return 0, io.EOF
 		}
 
-		if int64(len(buf))+offset > self.size {
-			buf = buf[:self.size-offset]
+		// Offset is before the end, but the buffer is longer than the
+		// file. Only read up to the end.
+		if int64(len(buf))+offset > size {
+			buf = buf[:size-offset]
 		}
 	}
 
 	buf_idx := 0
 	for {
 		// How much is left in this page to read?
-		to_read := int(self.pagesize - offset%self.pagesize)
+		to_read := int(pagesize - offset%pagesize)
 
 		// How much do we need to read into the buffer?
 		if to_read > len(buf)-buf_idx {
@@ -94,23 +112,26 @@ func (self *PagedReader) ReadAt(buf []byte, offset int64) (
 
 		var page_buf []byte
 
-		page_number := offset / self.pagesize
-		page_offset := int(offset % self.pagesize)
+		page_number := offset / pagesize
+		page_offset := int(offset % pagesize)
 
 		cached_page_buf, pres := self.lru.Get(int(page_number))
 		if !pres {
-			self.Miss += 1
+			self.Miss.Add(1)
 
 			// Read this entire page into memory - already holding the
-			// lock.
+			// lock. The freelist page will become owned by the lru so
+			// we only want to put it back if there is an error.
 			page_buf = self.freelist.Get()
 			bytes_read, err = self.reader.ReadAt(
 				page_buf, page_number*self.pagesize)
 			if err != nil && err != io.EOF {
+				self.freelist.Put(page_buf)
 				return buf_idx, err
 			}
 
 			if bytes_read == 0 {
+				self.freelist.Put(page_buf)
 				return buf_idx, io.EOF
 			}
 
@@ -120,14 +141,14 @@ func (self *PagedReader) ReadAt(buf []byte, offset int64) (
 			self.lru.Add(int(page_number), page_buf)
 
 		} else {
-			self.Hits += 1
+			self.Hits.Add(1)
 			page_buf = cached_page_buf.([]byte)
 		}
 
 		// The cached page is shorter than we need to - return a short
 		// read.
 		if page_offset > len(page_buf) {
-			return 0, io.EOF
+			return buf_idx, io.EOF
 		}
 
 		// The page covers the entire required read. Return the
@@ -152,6 +173,9 @@ func (self *PagedReader) ReadAt(buf []byte, offset int64) (
 }
 
 func (self *PagedReader) Flush() {
+	self.mu.Lock()
+	defer self.mu.Unlock()
+
 	self.lru.Purge()
 
 	flusher, ok := self.reader.(Flusher)
@@ -178,15 +202,17 @@ func NewPagedReader(reader io.ReaderAt, pagesize int64, cache_size int) (*PagedR
 	}
 
 	// By default 10mb cache.
-	cache, err := NewLRU(cache_size, func(key int, value interface{}) {
-		slice := value.([]byte)
+	cache, err := NewLRU(cache_size,
+		// Evict callback function
+		func(key int, value interface{}) {
+			slice := value.([]byte)
 
-		// Extend the slice back to its capacity
-		slice = slice[:cap(slice)]
+			// Extend the slice back to its capacity
+			slice = slice[:cap(slice)]
 
-		// Put the page back on the free list
-		self.freelist.Put(slice)
-	}, "NewPagedReader")
+			// Put the page back on the free list
+			self.freelist.Put(slice)
+		}, "NewPagedReader")
 	if err != nil {
 		return nil, err
 	}

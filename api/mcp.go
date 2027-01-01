@@ -428,8 +428,9 @@ func mcpCertUser(r *http.Request, config_obj *config_proto.Config,
 			"not a user", name)
 	}
 
-	record, err := services.GetUserManager().GetUser(
-		r.Context(), utils.GetSuperuserName(config_obj), name)
+	record, err := services.GetUserManager().GetUserWithHashes(
+		r.Context(), utils.GetSuperuserName(config_obj),
+		name, services.NoOrgs)
 	if err != nil {
 		return "", fmt.Errorf("no user %v", name)
 	}
@@ -499,11 +500,13 @@ func (self *auditLimit) audit(r *http.Request, config_obj *config_proto.Config,
 
 func mcpAudit(r *http.Request, config_obj *config_proto.Config,
 	user, operation string, reason error) {
+	remote_addr := utils.RemoteAddr(r, config_obj.GUI.GetForwardedProxyHeader())
 	err := services.LogAudit(r.Context(), config_obj, user, operation,
 		ordereddict.NewDict().
 			Set("reason", reason.Error()).
 			Set("remote", r.RemoteAddr).
-			Set("path", r.URL.Path))
+			Set("path", r.URL.Path).
+			Set("ip", remote_addr))
 	if err != nil {
 		logger := logging.GetLogger(config_obj, &logging.FrontendComponent)
 		logger.Error("MCP audit: %v %v %v", operation, user, r.RemoteAddr)
