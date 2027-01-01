@@ -1,0 +1,23 @@
+# The kernel leaves only two spaces after a 15 character IP address.
+Query: SELECT * FROM Artifact.Linux.Proc.Arp( ProcNetArp=srcDir + '/artifacts/testdata/files/linux/proc_net_arp.txt')
+Output: [
+ {
+  "IP_address": "192.168.100.9",
+  "HW_type": "0x1",
+  "Flags": "0x2",
+  "HW_address": "ae:d5:4e:bb:b0:83",
+  "Mask": "*",
+  "Device": "eth0",
+  "_Source": "Linux.Proc.Arp"
+ },
+ {
+  "IP_address": "192.168.100.100",
+  "HW_type": "0x1",
+  "Flags": "0x2",
+  "HW_address": "66:0c:e6:50:1a:6e",
+  "Mask": "*",
+  "Device": "eth0",
+  "_Source": "Linux.Proc.Arp"
+ }
+]
+

@@ -12,5 +12,5 @@ sources:
     query: |
         SELECT * from split_records(
            filenames=ProcNetArp,
-           regex='\\s{3,20}',
+           regex='\\s{2,20}',
            first_row_is_headers=true)
