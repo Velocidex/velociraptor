@@ -1,0 +1,5 @@
+# Build servers
+build.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIbuild
+
+#old.example.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABold
+|1|c2FsdA==|aGFzaA== ssh-rsa AAAAB3NzaC1yc2EAAAADAQABhashed
