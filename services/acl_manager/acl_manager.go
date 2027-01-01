@@ -34,6 +34,9 @@ type ACLManager struct {
 
 	// Cache the effective policy for each principal in this org for 60 sec.
 	cache map[string]*_CachedACLObject
+
+	root_acl_manager services.ACLManager
+	root_config_obj  *config_proto.Config
 }
 
 func (self *ACLManager) reloadCache(
@@ -100,8 +103,12 @@ func (self *ACLManager) reloadCache(
 func NewACLManager(
 	ctx context.Context,
 	wg *sync.WaitGroup,
-	config_obj *config_proto.Config) (*ACLManager, error) {
-	self := &ACLManager{}
+	config_obj *config_proto.Config,
+	root_config_obj *config_proto.Config,
+	root_acl_manager services.ACLManager) (*ACLManager, error) {
+	self := &ACLManager{
+		root_acl_manager: root_acl_manager,
+	}
 
 	refresh_duration := time.Duration(300 * time.Second)
 	if config_obj.Defaults != nil &&
@@ -188,18 +195,9 @@ func (self *ACLManager) GetEffectivePolicy(
 	// OrgAdmin is only relevant for the root org. If the user has the
 	// org admin set in the root org, then it will propagate to other
 	// orgs automatically.
-	if !utils.IsRootOrg(config_obj.OrgId) {
-		org_manager, err := services.GetOrgManager()
-		if err != nil {
-			return nil, err
-		}
-
-		root_config_obj, err := org_manager.GetOrgConfig(services.ROOT_ORG_ID)
-		if err != nil {
-			return nil, err
-		}
-
-		ok, err := services.CheckAccess(root_config_obj, principal, acls.ORG_ADMIN)
+	if !utils.IsRootOrg(config_obj.OrgId) && self.root_acl_manager != nil {
+		ok, err := self.root_acl_manager.CheckAccess(
+			self.root_config_obj, principal, acls.ORG_ADMIN)
 		if ok && err == nil {
 			policy.OrgAdmin = true
 		}

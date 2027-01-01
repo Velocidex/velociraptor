@@ -564,6 +564,9 @@ func (self *HTTPConnector) ReKeyNextServer(ctx context.Context) {
 				return
 			}
 
+			logger := logging.GetLogger(self.config_obj, &logging.ClientComponent)
+			logger.Debug("ReKeyNextServer: %v", err)
+
 			self.advanceToNextServer(ctx)
 		}
 	}
