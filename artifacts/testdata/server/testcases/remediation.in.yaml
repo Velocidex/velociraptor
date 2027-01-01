@@ -3,6 +3,10 @@ Parameters:
         Domain,Sinkhole,Description
         evil.com,127.0.0.1,Evilcorp C2 domain
 
+  SecondSinkHoleTable: |
+        Domain,Sinkhole,Description
+        second.com,127.0.0.1,Second domain
+
 Queries:
   - LET tmpdir <= tempdir()
   - LET hostfile <= tmpdir + "/hosts"
@@ -21,6 +25,17 @@ Queries:
 
   # Now it should have evil.com in it as well.
   - SELECT Line from parse_lines(filename=hostfile) WHERE Line =~ "evil.com"
+
+  # All the other entries should still be there.
+  - SELECT Line from parse_lines(filename=hostfile) WHERE NOT Line =~ "evil.com"
+
+  # Reapply with another table. This starts from the backup, so evil.com
+  # goes back to its old address and only second.com leaves its line.
+  - SELECT Resolution, Hostname, Comment
+    FROM Artifact.Windows.Remediation.Sinkhole(
+          HostsFile=hostfile,
+          HostsFileBackup=backupfile,
+          SinkholeTable=SecondSinkHoleTable)
 
   # Test rolling back sinkhole - output none and check hosts file at end.
   - SELECT * FROM Artifact.Windows.Remediation.Sinkhole(
