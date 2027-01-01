@@ -103,7 +103,6 @@ func (self JournalOptions) TagRows(
 	rows []*ordereddict.Dict) error {
 	// Should never happen! Make sure it is obvious there is a bug.
 	if self.Username == "" || self.From == "" {
-		utils.PrintStack()
 		return utils.Wrap(utils.InvalidArgError,
 			"Journal parameters not set correctly")
 	}

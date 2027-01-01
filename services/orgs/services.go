@@ -474,7 +474,17 @@ func (self *OrgManager) startOrgFromContext(org_ctx *OrgContext) (err error) {
 
 	// ACL manager exist for each org
 	if spec.UserManager {
-		m, err := acl_manager.NewACLManager(ctx, wg, org_config)
+		root_org_config, _ := self.GetOrgConfig("")
+
+		var root_acl_manager services.ACLManager
+		if !utils.IsRootOrg(org_id) {
+			root_acl_manager, err = self.Services("").ACLManager()
+			if err != nil {
+				return err
+			}
+		}
+		m, err := acl_manager.NewACLManager(
+			ctx, wg, org_config, root_org_config, root_acl_manager)
 		if err != nil {
 			return err
 		}

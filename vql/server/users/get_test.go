@@ -8,6 +8,7 @@ import (
 	"www.velocidex.com/golang/velociraptor/file_store/test_utils"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
+	"www.velocidex.com/golang/velociraptor/utils"
 	"www.velocidex.com/golang/velociraptor/vql/acl_managers"
 	"www.velocidex.com/golang/velociraptor/vtesting/assert"
 	"www.velocidex.com/golang/vfilter"
@@ -21,7 +22,9 @@ type UserTest struct {
 // record: user() still tells it its own permissions, and only its own.
 func (self *UserTest) TestOwnPolicyWithoutRecord() {
 	t := self.T()
-	assert.NoError(t, services.GrantRoles(self.ConfigObj, "api_user", []string{"api"}))
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	assert.NoError(t, services.GrantRoles(self.ConfigObj, principal,
+		"api_user", []string{"api"}))
 
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
 	assert.NoError(t, err)

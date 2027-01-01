@@ -187,7 +187,7 @@ func (self *CommsTestSuite) SetupTest() {
 	self.frontend2 = NewFakeServer("frontend2")
 
 	config_obj, err := new(config.Loader).WithFileLoader(
-		"../http_comms/test_data/server.config.yaml").
+		"../http_comms/test_data/server.config.yaml").WithReadonly().
 		WithRequiredClient().WithWriteback().LoadAndValidate()
 
 	require.NoError(self.T(), err)

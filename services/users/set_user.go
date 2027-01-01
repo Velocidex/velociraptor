@@ -49,7 +49,8 @@ func (self *UserManager) SetUserPassword(
 
 	user_manager := services.GetUserManager()
 
-	user_record, err := user_manager.GetUser(ctx, principal, username)
+	user_record, err := user_manager.GetUserWithHashes(
+		ctx, principal, username, services.DirectlyAccessibleOrgs)
 	if err != nil {
 		return err
 	}
@@ -163,7 +164,8 @@ func (self *UserManager) VerifyPassword(
 	principal, username string,
 	password string) (bool, error) {
 
-	user_record, err := self.GetUserWithHashes(ctx, principal, username)
+	user_record, err := self.GetUserWithHashes(
+		ctx, principal, username, services.NoOrgs)
 	if err != nil {
 		return false, err
 	}

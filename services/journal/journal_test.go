@@ -36,7 +36,7 @@ func (self *JournalTestSuite) SetupTest() {
 	os.Setenv(constants.VELOCIRAPTOR_LITERAL_CONFIG, test_utils.SERVER_CONFIG)
 	self.ConfigObj, err = new(config.Loader).
 		WithEnvLiteralLoader(constants.VELOCIRAPTOR_LITERAL_CONFIG).
-		WithRequiredFrontend().
+		WithRequiredFrontend().WithReadonly().
 		WithVerbose(true).LoadAndValidate()
 	require.NoError(self.T(), err)
 

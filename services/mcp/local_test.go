@@ -26,6 +26,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
 
@@ -92,9 +93,11 @@ type: SERVER_EVENT
 `})
 	self.TestSuite.SetupTest()
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
 	for user, role := range map[string]string{
 		"admin": "administrator", "reader": "reader", "api_user": "api"} {
-		require.NoError(self.T(), services.GrantRoles(self.ConfigObj, user, []string{role}))
+		require.NoError(self.T(), services.GrantRoles(self.ConfigObj, principal,
+			user, []string{role}))
 	}
 
 	client_info_manager, err := services.GetClientInfoManager(self.ConfigObj)
@@ -580,7 +583,7 @@ func (self *LocalToolsTest) TestFindClientsByLabel() {
 		assert.ElementsMatch(t, expected, ids, query)
 	}
 
-	// none is a plain word too, not the search for unlabelled clients.
+	// none is a plain word too, not the search for unlabeled clients.
 	require.NoError(t, labeler.RemoveClientLabel(
 		self.Ctx, self.ConfigObj, "C.3", "Do NOT Touch"))
 	require.NoError(t, labeler.SetClientLabel(
@@ -747,7 +750,8 @@ name: Test.NotBasic
 sources:
 - query: SELECT * FROM scope()
 `)
-	require.NoError(t, services.SetPolicy(self.ConfigObj, "basic",
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	require.NoError(t, services.SetPolicy(self.ConfigObj, principal, "basic",
 		&acl_proto.ApiClientACL{Roles: []string{"reader"}, CollectBasic: true}))
 	manager, err := services.GetRepositoryManager(self.ConfigObj)
 	require.NoError(t, err)
@@ -814,8 +818,10 @@ func (self *LocalToolsTest) TestToolsInAnotherOrg() {
 	require.NoError(t, err)
 	require.NoError(t, indexer.RebuildIndex(ctx, org_config))
 
+	principal := utils.GetSuperuserName(self.ConfigObj)
 	// admin administers both orgs; reader is a member of root only.
-	require.NoError(t, services.GrantRoles(org_config, "admin", []string{"administrator"}))
+	require.NoError(t, services.GrantRoles(org_config, principal,
+		"admin", []string{"administrator"}))
 	in_org := func(user string) *Server {
 		s := self.server(user)
 		s.backend = LocalBackend(user, "OTOOLS")
@@ -933,7 +939,8 @@ func (self *LocalToolsTest) TestQueryUserInAnotherOrg() {
 
 	// READ_RESULTS lets a query move there; COLLECT_CLIENT is more
 	// than the api role allows. No ANY_QUERY there.
-	require.NoError(t, services.SetPolicy(side_config, "api_user",
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	require.NoError(t, services.SetPolicy(side_config, principal, "api_user",
 		&acl_proto.ApiClientACL{ReadResults: true, CollectClient: true}))
 
 	logging.ClearMemoryLogs()
@@ -945,8 +952,9 @@ func (self *LocalToolsTest) TestQueryUserInAnotherOrg() {
 		`"purpose":"checking the query tier's user"`)
 
 	// Without READ_RESULTS there, no query can move there.
-	require.NoError(t, services.SetPolicy(side_config, "api_user",
+	require.NoError(t, services.SetPolicy(side_config, principal, "api_user",
 		&acl_proto.ApiClientACL{CollectClient: true}))
-	_, err = CheckQueryUserFor(self.Ctx, LocalBackend("api_user", ""), false, CLISettings, nil)
+	_, err = CheckQueryUserFor(self.Ctx,
+		LocalBackend("api_user", ""), false, CLISettings, nil)
 	assert.NoError(t, err)
 }

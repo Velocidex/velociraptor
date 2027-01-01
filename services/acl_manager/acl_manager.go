@@ -24,8 +24,9 @@ var (
 )
 
 type _CachedACLObject struct {
-	policy   *acl_proto.ApiClientACL
-	username string
+	policy    *acl_proto.ApiClientACL
+	username  string
+	timestamp time.Time
 }
 
 type ACLManager struct {
@@ -33,6 +34,9 @@ type ACLManager struct {
 
 	// Cache the effective policy for each principal in this org for 60 sec.
 	cache map[string]*_CachedACLObject
+
+	root_acl_manager services.ACLManager
+	root_config_obj  *config_proto.Config
 }
 
 func (self *ACLManager) reloadCache(
@@ -82,8 +86,9 @@ func (self *ACLManager) reloadCache(
 		}
 
 		cache[lower_user_name] = &_CachedACLObject{
-			policy:   policy,
-			username: username,
+			policy:    policy,
+			username:  username,
+			timestamp: utils.GetTime().Now(),
 		}
 	}
 
@@ -98,8 +103,13 @@ func (self *ACLManager) reloadCache(
 func NewACLManager(
 	ctx context.Context,
 	wg *sync.WaitGroup,
-	config_obj *config_proto.Config) (*ACLManager, error) {
-	self := &ACLManager{}
+	config_obj *config_proto.Config,
+	root_config_obj *config_proto.Config,
+	root_acl_manager services.ACLManager) (*ACLManager, error) {
+	self := &ACLManager{
+		root_acl_manager: root_acl_manager,
+		root_config_obj:  root_config_obj,
+	}
 
 	refresh_duration := time.Duration(300 * time.Second)
 	if config_obj.Defaults != nil &&
@@ -183,9 +193,15 @@ func (self *ACLManager) GetEffectivePolicy(
 	// Reserved for the server itself - can not be set by normal means.
 	policy.SuperUser = false
 
-	// OrgAdmin is only relevant for the root org.
-	if !utils.IsRootOrg(config_obj.OrgId) {
-		policy.OrgAdmin = false
+	// OrgAdmin is only relevant for the root org. If the user has the
+	// org admin set in the root org, then it will propagate to other
+	// orgs automatically.
+	if !utils.IsRootOrg(config_obj.OrgId) && self.root_acl_manager != nil {
+		ok, err := self.root_acl_manager.CheckAccess(
+			self.root_config_obj, principal, acls.ORG_ADMIN)
+		if ok && err == nil {
+			policy.OrgAdmin = true
+		}
 	}
 
 	return policy, nil
@@ -193,7 +209,8 @@ func (self *ACLManager) GetEffectivePolicy(
 
 func (self *ACLManager) SetPolicy(
 	config_obj *config_proto.Config,
-	principal string, acl_obj *acl_proto.ApiClientACL) error {
+	principal, username string,
+	acl_obj *acl_proto.ApiClientACL) error {
 
 	self.mu.Lock()
 	defer self.mu.Unlock()
@@ -208,15 +225,16 @@ func (self *ACLManager) SetPolicy(
 	}
 
 	// Normalize the username casing.
-	lower_user_name := utils.ToLower(principal)
+	lower_user_name := utils.ToLower(username)
 	cache, pres := self.cache[lower_user_name]
 	if pres {
-		principal = cache.username
+		username = cache.username
 	}
 
 	self.cache[lower_user_name] = &_CachedACLObject{
-		policy:   acl_obj,
-		username: principal,
+		policy:    acl_obj,
+		username:  username,
+		timestamp: utils.GetTime().Now(),
 	}
 
 	db, err := datastore.GetDB(config_obj)
@@ -225,7 +243,7 @@ func (self *ACLManager) SetPolicy(
 	}
 
 	// Store the ACL with the original user casing.
-	user_path_manager := paths.UserPathManager{Name: principal}
+	user_path_manager := paths.UserPathManager{Name: username}
 	return db.SetSubject(config_obj, user_path_manager.ACL(), acl_obj)
 }
 
@@ -285,7 +303,7 @@ func (self *ACLManager) CheckAccess(
 
 func (self *ACLManager) GrantRoles(
 	config_obj *config_proto.Config,
-	principal string,
+	principal, username string,
 	roles []string) error {
 	new_policy := &acl_proto.ApiClientACL{}
 
@@ -297,5 +315,5 @@ func (self *ACLManager) GrantRoles(
 			new_policy.Roles = append(new_policy.Roles, role)
 		}
 	}
-	return self.SetPolicy(config_obj, principal, new_policy)
+	return self.SetPolicy(config_obj, principal, username, new_policy)
 }

@@ -14,7 +14,7 @@ import (
 )
 
 type UserFunctionArgs struct {
-	Username string `vfilter:"required,field=user,doc=The user to create or update."`
+	Username string `vfilter:"required,field=user,doc=The user to query."`
 	OrgId    string `vfilter:"optional,field=org,doc=The org under which we query the user's ACL."`
 }
 
@@ -47,7 +47,8 @@ func (self UserFunction) Call(
 
 	principal := vql_subsystem.GetPrincipal(scope)
 	users_manager := services.GetUserManager()
-	user_details, err := users_manager.GetUser(ctx, principal, arg.Username)
+	user_details, err := users_manager.GetUser(
+		ctx, principal, arg.Username, services.NoOrgs)
 
 	// A user can always see their own permissions, as the GUI shows
 	// them, even with no stored user record: an API client made with

@@ -176,8 +176,9 @@ func (self *ApiServer) redirectCall(
 		"/proto.API/GetUsers",
 		"/proto.API/GetGlobalUsers",
 		"/proto.API/GetUserRoles",
-		"/proto.API/SetUserRoles",
 		"/proto.API/GetUser",
+		"/proto.API/SetPassword",
+		"/proto.API/SetUserRoles",
 		"/proto.API/CreateUser":
 		return handler(ctx, req)
 

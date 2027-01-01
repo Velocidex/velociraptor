@@ -13,7 +13,8 @@ import (
 // cookie too large. Not critical if it fails, just move on.
 func setUserPicture(ctx context.Context, username, url string) {
 	user_manager := services.GetUserManager()
-	user_record, err := user_manager.GetUserWithHashes(ctx, username, username)
+	user_record, err := user_manager.GetUserWithHashes(
+		ctx, username, username, services.NoOrgs)
 	if err == nil && user_record.Picture != url {
 		user_record.Picture = url
 		_ = user_manager.SetUser(ctx, user_record)
@@ -26,7 +27,7 @@ func checkUserOID(
 
 	user_manager := services.GetUserManager()
 	user_record, err := user_manager.GetUserWithHashes(
-		ctx, username, username)
+		ctx, username, username, services.NoOrgs)
 
 	// If the user does not exist, then we unpin the email, this can
 	// be used later to create the user.

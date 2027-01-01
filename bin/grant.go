@@ -71,12 +71,12 @@ func doGrant() error {
 	}
 	defer sm.Close()
 
-	principal := *grant_command_principal
+	username := *grant_command_principal
+	principal := utils.GetSuperuserName(config_obj)
 
 	// Check the user actually exists first
 	user_manager := services.GetUserManager()
-	_, err = user_manager.GetUser(ctx,
-		utils.GetSuperuserName(config_obj), principal)
+	_, err = user_manager.GetUser(ctx, principal, username, services.NoOrgs)
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func doGrant() error {
 		return err
 	}
 
-	existing_policy, err := services.GetPolicy(org_config_obj, principal)
+	existing_policy, err := services.GetPolicy(org_config_obj, username)
 	if err != nil && err != io.EOF {
 		existing_policy = &acl_proto.ApiClientACL{}
 	}
@@ -136,7 +136,7 @@ func doGrant() error {
 		}
 	}
 
-	err = services.SetPolicy(org_config_obj, principal, new_policy)
+	err = services.SetPolicy(org_config_obj, principal, username, new_policy)
 	if err != nil {
 		return err
 	}

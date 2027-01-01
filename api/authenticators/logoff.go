@@ -9,6 +9,7 @@ import (
 	config_proto "www.velocidex.com/golang/velociraptor/config/proto"
 	"www.velocidex.com/golang/velociraptor/logging"
 	"www.velocidex.com/golang/velociraptor/services"
+	utils "www.velocidex.com/golang/velociraptor/utils"
 )
 
 func installLogoff(config_obj *config_proto.Config, mux *api_utils.ServeMux) {
@@ -16,18 +17,22 @@ func installLogoff(config_obj *config_proto.Config, mux *api_utils.ServeMux) {
 		IpFilter(config_obj,
 			api_utils.HandlerFunc(nil,
 				func(w http.ResponseWriter, r *http.Request) {
-					params := r.URL.Query()
-					old_username, ok := params["username"]
-					username := ""
-					if ok && len(old_username) == 1 {
-						err := services.LogAudit(r.Context(),
-							config_obj, old_username[0], "LogOff", ordereddict.NewDict())
-						if err != nil {
-							logger := logging.GetLogger(
-								config_obj, &logging.FrontendComponent)
-							logger.Error("LogAudit: LogOff %v", old_username[0])
-						}
-						username = old_username[0]
+					claims, err := getDetailsFromCookie(config_obj, r)
+					if err != nil {
+						renderLogoffMessage(config_obj, w, "")
+						return
+					}
+
+					username := claims.Username
+					remote_addr := utils.RemoteAddr(r, config_obj.GUI.GetForwardedProxyHeader())
+					err = services.LogAudit(r.Context(),
+						config_obj, username, "LogOff",
+						ordereddict.NewDict().
+							Set("remote", remote_addr))
+					if err != nil {
+						logger := logging.GetLogger(
+							config_obj, &logging.FrontendComponent)
+						logger.Error("LogAudit: LogOff %v", username)
 					}
 
 					// Clear the cookie

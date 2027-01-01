@@ -17,7 +17,7 @@ import (
 func BenchmarkArtifactGet(b *testing.B) {
 	config_obj, err := new(config.Loader).
 		WithFileLoader("../../http_comms/test_data/server.config.yaml").
-		LoadAndValidate()
+		WithReadonly().LoadAndValidate()
 	if err != nil {
 		b.Fatalf("LoadConfig: %v", err)
 	}

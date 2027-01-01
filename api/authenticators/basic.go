@@ -95,8 +95,8 @@ func (self *BasicAuthenticator) AuthenticateUserHandler(
 			// Get the full user record with hashes so we can
 			// verify it below.
 			users_manager := services.GetUserManager()
-			user_record, err := users_manager.GetUserWithHashes(r.Context(),
-				username, username)
+			user_record, err := users_manager.GetUserWithHashes(
+				r.Context(), username, username, services.NoOrgs)
 			if err != nil {
 				err := services.LogAudit(r.Context(),
 					self.config_obj, username, "Unknown username",

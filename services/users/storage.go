@@ -200,6 +200,7 @@ func (self *UserStorageManager) GetUserWithHashes(ctx context.Context, username 
 	// Check the LRU for a cache if it is there
 	key := makeKey(username)
 	cache, pres := self.cache[key]
+
 	if pres && cache.user_record != nil {
 		// Return a copy to protect our version.
 		return proto.Clone(cache.user_record).(*api_proto.VelociraptorUser), nil
@@ -756,6 +757,7 @@ func (self *UserStorageManager) handleMessageEvent(
 		if err == nil {
 			self.mu.Lock()
 			self.cache[key] = cache_obj
+
 			self.mu.Unlock()
 
 			// Delete the user account if we cant load it from disk.
@@ -873,8 +875,8 @@ func (self *UserManager) Storage() IUserStorageManager {
 
 func NewNullStorageManager() *UserManager {
 	return &UserManager{
-		config_obj: &config_proto.Config{},
-		storage:    &NullStorageManager{},
+		root_config_obj: &config_proto.Config{},
+		storage:         &NullStorageManager{},
 	}
 }
 

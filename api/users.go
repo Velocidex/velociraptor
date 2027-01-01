@@ -164,7 +164,18 @@ func (self *ApiServer) GetUser(
 		return nil, err
 	}
 
-	user, err := users_manager.GetUser(ctx, user_record.Name, in.Name)
+	opts := services.NoOrgs
+	switch in.OrgEnrichment {
+	case "all":
+		opts = services.AllOrgs
+	case "direct":
+		opts = services.DirectlyAccessibleOrgs
+	}
+
+	// This is used by the GUI to figure out all the orgs this user
+	// has access to .
+	user, err := users_manager.GetUser(
+		ctx, user_record.Name, in.Name, opts)
 	if err != nil {
 		if errors.Is(err, acls.PermissionDenied) {
 			return nil, status.Error(codes.PermissionDenied,
@@ -218,24 +229,22 @@ func (self *ApiServer) GetUserRoles(
 		}
 	}
 
-	// Users need at least read access to see other users in the org.
-	permissions := acls.READ_RESULTS
-	perm, err := services.CheckAccess(org_config_obj, principal, permissions)
-	if !perm || err != nil {
-		// If the user is org admin they can do anything in any org.
-		org_manager, err := services.GetOrgManager()
-		if err != nil {
-			return nil, Status(self.verbose, err)
-		}
-		root_config_obj, err := org_manager.GetOrgConfig(services.ROOT_ORG_ID)
-		if err != nil {
-			return nil, Status(self.verbose, err)
-		}
-		permissions := acls.ORG_ADMIN
-		perm, err := services.CheckAccess(
-			root_config_obj, principal, permissions)
+	is_org_admin := false
+
+	// If the user is org admin they can do anything in any org.
+	perm, err := services.CheckAccess(org_config_obj, principal, acls.ORG_ADMIN)
+	if perm && err == nil {
+		is_org_admin = true
+	}
+
+	// Regular users need at least read access to see other users in
+	// the org.
+	if !is_org_admin {
+		perm, err := services.CheckAccess(org_config_obj, principal, acls.READ_RESULTS)
 		if !perm || err != nil {
-			return nil, PermissionDenied(err, "User is not allowed to access org.")
+			utils.DlvBreak()
+			return nil, PermissionDenied(err, "User %v is not allowed to access org %v.",
+				principal, services.GetOrgName(org_config_obj))
 		}
 	}
 
@@ -247,6 +256,10 @@ func (self *ApiServer) GetUserRoles(
 	policy, err := acl_manager.GetPolicy(org_config_obj, in.Name)
 	if err != nil {
 		policy = &acl_proto.ApiClientACL{}
+	}
+	// Add the org admin role, if the user is org admin
+	if is_org_admin && !utils.InString(policy.Roles, acls.POLICY_ORG_ADMIN) {
+		policy.Roles = append(policy.Roles, acls.POLICY_ORG_ADMIN)
 	}
 
 	user_roles := &api_proto.UserRoles{

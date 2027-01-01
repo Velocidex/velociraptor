@@ -188,7 +188,9 @@ func (self *ServerTestSuite) SetupTest() {
 		})
 	assert.NoError(self.T(), err)
 
-	err = services.GrantRoles(self.ConfigObj, self.investigator_username,
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GrantRoles(self.ConfigObj, principal,
+		self.investigator_username,
 		[]string{"investigator"})
 	assert.NoError(self.T(), err)
 }

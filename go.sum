@@ -1075,8 +1075,8 @@ software.sslmate.com/src/go-pkcs12 v0.2.0 h1:nlFkj7bTysH6VkC4fGphtjXRbezREPgrHuJ
 software.sslmate.com/src/go-pkcs12 v0.2.0/go.mod h1:23rNcYsMabIc1otwLpTkCCPwUq6kQsTyowttG/as0kQ=
 www.velocidex.com/golang/binparsergen v0.1.1-0.20240404114946-8f66c7cf586e h1:uf1AsYiIzUMJMIdFsVdrIw/BjrGzZbrsnz9xmeZmlYU=
 www.velocidex.com/golang/binparsergen v0.1.1-0.20240404114946-8f66c7cf586e/go.mod h1:jk+uZGukrJZWgnNH6q9tJLUnbugHEDPCQdIOmBBMXY4=
-www.velocidex.com/golang/evtx v0.2.1-0.20261228142242-aca2a952d891 h1:z8g0ySvmUDN7VX+2LAfPsm/IUluErPm/yovW/PKI8YM=
-www.velocidex.com/golang/evtx v0.2.1-0.20261228142242-aca2a952d891/go.mod h1:AEH50xeMcAUGiCXLAueUOq800jFgFyqngyPt88fDzow=
+www.velocidex.com/golang/evtx v0.2.1-0.20270101020610-c597af88aa0c h1:lmFuCqW3lmGyoF8sT3BZq2f5qJWCuAnQlHmLUjFZCX0=
+www.velocidex.com/golang/evtx v0.2.1-0.20270101020610-c597af88aa0c/go.mod h1:AEH50xeMcAUGiCXLAueUOq800jFgFyqngyPt88fDzow=
 www.velocidex.com/golang/go-ese v0.2.1-0.20261230100317-186c112a0117 h1:M6Gz8vcA3kU2QerEOsXQbInOWYkauuf+xRBd1YBKDKg=
 www.velocidex.com/golang/go-ese v0.2.1-0.20261230100317-186c112a0117/go.mod h1:HxWwg+k/MV0GkpkPsr6iA/SX8ZEaVLYzv1biYldcqdY=
 www.velocidex.com/golang/go-ntfs v0.2.2-0.20261230080608-a88f80ee061b h1:0zxiD94qhxcPidtcrlg0vFib2X7P5oW0OcC6n+1w02U=

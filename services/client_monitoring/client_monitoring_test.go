@@ -128,7 +128,8 @@ sources:
 		})
 	assert.NoError(self.T(), err)
 
-	err = services.GrantRoles(self.ConfigObj, self.investigator_username,
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GrantRoles(self.ConfigObj, principal, self.investigator_username,
 		[]string{"investigator"})
 	assert.NoError(self.T(), err)
 
@@ -139,7 +140,7 @@ sources:
 		})
 	assert.NoError(self.T(), err)
 
-	err = services.GrantRoles(self.ConfigObj, self.admin_user,
+	err = services.GrantRoles(self.ConfigObj, principal, self.admin_user,
 		[]string{"administrator"})
 	assert.NoError(self.T(), err)
 }

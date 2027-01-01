@@ -91,7 +91,7 @@ func (self *SanityChecks) CheckRootOrg(
 	// so they can add new orgs as required.
 	service_account_name := utils.GetSuperuserName(config_obj)
 	err = services.GrantRoles(
-		config_obj, service_account_name,
+		config_obj, service_account_name, service_account_name,
 		[]string{"administrator", "org_admin"})
 	if err != nil {
 		return err

@@ -357,11 +357,16 @@ func (self *OrgManager) InitFromConfig(config_obj *config_proto.Config) error {
 			RedirectedOrgId: redirected_org.RedirectedOrgId,
 		}
 
+		org_config_obj := self.makeNewConfigObj(org_record)
 		org_ctx := &OrgContext{
 			record:     org_record,
-			config_obj: self.makeNewConfigObj(org_record),
-			service:    &NullServiceContainer{},
-			redirect:   redirected_org,
+			config_obj: org_config_obj,
+			service: &RemoteServiceContainer{
+				ctx:        self.ctx,
+				config_obj: org_config_obj,
+				org_record: org_record,
+			},
+			redirect: redirected_org,
 		}
 		self.orgs[redirected_org.OrgId] = org_ctx
 	}

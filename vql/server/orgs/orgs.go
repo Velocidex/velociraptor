@@ -42,7 +42,7 @@ func (self OrgsPlugin) Call(
 
 		// ACLs are checked by the users module
 		principal := vql_subsystem.GetOriginalPrincipal(scope)
-		for _, org_record := range user_manager.GetOrgs(ctx, principal) {
+		for _, org_record := range user_manager.GetOrgs(ctx, principal, services.AllOrgs) {
 			org_config_obj, err := org_manager.GetOrgConfig(org_record.Id)
 			if err != nil {
 				continue

@@ -127,7 +127,8 @@ func (self RepackFunction) Call(ctx context.Context,
 
 	// Validate the config file.
 	_, err = new(config.Loader).
-		WithLiteralLoader([]byte(arg.Config)).LoadAndValidate()
+		WithLiteralLoader([]byte(arg.Config)).
+		WithReadonly().LoadAndValidate()
 	if err != nil {
 		scope.Log("ERROR:client_repack: Provided config file not valid: %v", err)
 		return vfilter.Null{}

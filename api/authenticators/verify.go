@@ -59,7 +59,8 @@ func authenticateUserHandle(
 
 			// Now check if the user is allowed to log in.
 			users := services.GetUserManager()
-			user_record, err := users.GetUser(r.Context(), username, username)
+			user_record, err := users.GetUser(
+				r.Context(), username, username, services.NoOrgs)
 			if err != nil {
 				reject_cb(w, r, fmt.Errorf("Invalid user: %v", err), username)
 				return

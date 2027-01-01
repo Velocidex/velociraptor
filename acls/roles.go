@@ -9,10 +9,28 @@ import (
 	"www.velocidex.com/golang/velociraptor/utils"
 )
 
+type POLICY_NAME string
+
+const (
+	POLICY_ORG_ADMIN       = "org_admin"
+	POLICY_ADMIN           = "administrator"
+	POLICY_READER          = "reader"
+	POLICY_ANALYST         = "analyst"
+	POLICY_INVESTIGATOR    = "investigator"
+	POLICY_ARTIFACT_WRITER = "artifact_writer"
+	POLICY_API             = "api"
+)
+
 var (
-	ALL_ROLES = []string{"org_admin", "administrator", "reader",
-		"analyst", "investigator",
-		"artifact_writer", "api"}
+	ALL_ROLES = []string{
+		POLICY_ORG_ADMIN,
+		POLICY_ADMIN,
+		POLICY_READER,
+		POLICY_ANALYST,
+		POLICY_INVESTIGATOR,
+		POLICY_ARTIFACT_WRITER,
+		POLICY_API,
+	}
 
 	ALL_PERMISSIONS = []string{
 		"ANY_QUERY",
@@ -186,11 +204,15 @@ func GetRolePermissions(
 	for _, role := range roles {
 		switch role {
 
-		case "org_admin":
+		case POLICY_ORG_ADMIN:
 			result.OrgAdmin = true
 
+			// An org admin can see all the orgs so they can add users
+			// to them.
+			result.ReadResults = true
+
 		// Admins get all query access
-		case "administrator":
+		case POLICY_ADMIN:
 			result.ReadResults = true
 
 			// This is a very powerful permission, do not add it by
@@ -222,12 +244,12 @@ func GetRolePermissions(
 
 			// Readers can view results but not edit or
 			// modify anything.
-		case "reader":
+		case POLICY_READER:
 			result.ReadResults = true
 
 			// An API client can read results
 			// (e.g watch_monitoring)
-		case "api":
+		case POLICY_API:
 			result.AnyQuery = true
 			result.ReadResults = true
 
@@ -235,7 +257,7 @@ func GetRolePermissions(
 			// notebooks. They can issue new VQL that
 			// looks at existing results but not VQL that
 			// collects new data or runs anything.
-		case "analyst":
+		case POLICY_ANALYST:
 			result.ReadResults = true
 			result.NotebookEditor = true
 			result.LabelClients = true
@@ -244,7 +266,7 @@ func GetRolePermissions(
 
 			// Investigators are like analysts but can
 			// also issue new collections from endpoints.
-		case "investigator":
+		case POLICY_INVESTIGATOR:
 			result.ReadResults = true
 			result.NotebookEditor = true
 			result.CollectClient = true
@@ -256,7 +278,7 @@ func GetRolePermissions(
 			// Artifact writers are allowed to edit and
 			// create artifacts. NOTE This role is akin to
 			// administrator, it allows root on endpoints!
-		case "artifact_writer":
+		case POLICY_ARTIFACT_WRITER:
 			result.ArtifactWriter = true
 
 		default:

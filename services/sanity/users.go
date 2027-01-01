@@ -39,7 +39,8 @@ func createInitialUsers(
 
 	for _, user := range user_names {
 		users_manager := services.GetUserManager()
-		user_record, err := users_manager.GetUser(ctx, superuser, user.Name)
+		user_record, err := users_manager.GetUser(
+			ctx, superuser, user.Name, services.NoOrgs)
 		if err != nil || user_record.Name != user.Name {
 			logger.Info("Initial user %v not present, creating", user.Name)
 			new_user, err := users.NewUserRecord(config_obj, user.Name)
@@ -92,7 +93,7 @@ func createInitialUsers(
 
 				// Give them the administrator role in the respective org
 				err = services.GrantRoles(
-					org_config_obj, user.Name, []string{"administrator"})
+					org_config_obj, superuser, user.Name, []string{"administrator"})
 				if err != nil {
 					return err
 				}

@@ -451,14 +451,9 @@ func (self *ApiServer) GetUserUITraits(
 	result.InterfaceTraits.Picture = user_record.Picture
 	result.InterfaceTraits.Permissions, _ = services.GetEffectivePolicy(org_config_obj,
 		result.Username)
-	result.Orgs = user_record.Orgs
 
-	for _, item := range result.Orgs {
-		if utils.IsRootOrg(item.Id) {
-			item.Name = services.ROOT_ORG_NAME
-			item.Id = services.ROOT_ORG_ID
-		}
-	}
+	// All the orgs that the user has access to.
+	result.Orgs = users.GetOrgs(ctx, principal, services.DirectlyAccessibleOrgs)
 
 	user_options, err := users.GetUserOptions(ctx, result.Username)
 	if err == nil {

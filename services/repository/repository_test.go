@@ -24,7 +24,7 @@ import (
 func TestLoadingFromFilestore(t *testing.T) {
 	config_obj, err := new(config.Loader).
 		WithFileLoader("../../http_comms/test_data/server.config.yaml").
-		LoadAndValidate()
+		WithReadonly().LoadAndValidate()
 	assert.NoError(t, err)
 
 	tmpdir, err := tempfile.TempDir("tmp")
@@ -73,7 +73,7 @@ func TestLoadingFromFilestore(t *testing.T) {
 func TestOverrideBuiltInArtifacts(t *testing.T) {
 	config_obj, err := new(config.Loader).
 		WithFileLoader("../../http_comms/test_data/server.config.yaml").
-		LoadAndValidate()
+		WithReadonly().LoadAndValidate()
 	assert.NoError(t, err)
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*60)
@@ -134,7 +134,7 @@ description: Override
 func TestArtifactMetadata(t *testing.T) {
 	config_obj, err := new(config.Loader).
 		WithFileLoader("../../http_comms/test_data/server.config.yaml").
-		LoadAndValidate()
+		WithReadonly().LoadAndValidate()
 	assert.NoError(t, err)
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*60)

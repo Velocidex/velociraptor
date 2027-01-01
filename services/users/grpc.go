@@ -17,9 +17,10 @@ import (
 )
 
 func (self UserManager) GetUserFromContext(ctx context.Context) (
-	user_record *api_proto.VelociraptorUser, org_config_obj *config_proto.Config, err error) {
+	user_record *api_proto.VelociraptorUser,
+	org_config_obj *config_proto.Config, err error) {
 
-	grpc_user_info, err := GetGRPCUserInfo(self.config_obj, ctx, self.ca_pool)
+	grpc_user_info, err := GetGRPCUserInfo(self.root_config_obj, ctx, self.ca_pool)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -36,13 +37,13 @@ func (self UserManager) GetUserFromContext(ctx context.Context) (
 		if err != nil {
 			return nil, nil, err
 		}
-
-		self.normalizeOrgList(ctx, user_record)
 	}
 
 	user_record.CurrentOrg = grpc_user_info.CurrentOrg
 	user_record.PasswordSalt = nil
 	user_record.PasswordHash = nil
+	user_record.CertificateFingerprint = nil
+	user_record.UserIsSuperuser = false
 
 	// Fetch the appropriate config file from the org manager.
 	org_manager, err := services.GetOrgManager()
@@ -51,7 +52,6 @@ func (self UserManager) GetUserFromContext(ctx context.Context) (
 	}
 
 	org_config_obj, err = org_manager.GetOrgConfig(user_record.CurrentOrg)
-	user_record.UserIsSuperuser = false
 	return user_record, org_config_obj, err
 }
 

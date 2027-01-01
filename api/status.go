@@ -57,10 +57,9 @@ func InvalidStatus(message string) error {
 	return fmt.Errorf("%w: %s", utils.InvalidStatus, message)
 }
 
-func PermissionDenied(err error, message string) error {
+func PermissionDenied(err error, message string, args ...interface{}) error {
 	if err != nil {
-		return status.Error(codes.PermissionDenied,
-			fmt.Sprintf("%v: %v", err, message))
+		message = fmt.Sprintf("%v: %v", err, message)
 	}
-	return status.Error(codes.PermissionDenied, message)
+	return status.Error(codes.PermissionDenied, fmt.Sprintf(message, args...))
 }

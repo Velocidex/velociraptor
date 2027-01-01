@@ -56,7 +56,9 @@ type: CLIENT_EVENT
 	self.TestSuite.SetupTest()
 
 	// Create an administrator user
-	err := services.GrantRoles(self.ConfigObj, "admin", []string{"administrator"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err := services.GrantRoles(self.ConfigObj, principal,
+		"admin", []string{"administrator"})
 	assert.NoError(self.T(), err)
 }
 
@@ -529,7 +531,8 @@ sources:
 
 	// Create a reader user called gumby - reader role lacks the
 	// COLLECT_SERVER permission.
-	err = services.GrantRoles(self.ConfigObj, "gumby", []string{"reader"})
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = services.GrantRoles(self.ConfigObj, principal, "gumby", []string{"reader"})
 	assert.NoError(self.T(), err)
 
 	// Can not launch collection.
@@ -540,7 +543,7 @@ sources:
 	// Now give the user an investigator role with COLLECT_SERVER so
 	// they can collect the artifact but they still do not have
 	// MACHINE_STATE so the artifact will fail at run time.
-	err = services.SetPolicy(self.ConfigObj, "gumby", &acl_proto.ApiClientACL{
+	err = services.SetPolicy(self.ConfigObj, principal, "gumby", &acl_proto.ApiClientACL{
 		Roles:         []string{"investigator"},
 		CollectServer: true,
 	})
@@ -610,7 +613,8 @@ sources:
 		// Allowed to launch basic artifacts only.
 		CollectBasic: true,
 	}
-	err = acl_manager.SetPolicy(self.ConfigObj, "reader", policy)
+	principal := utils.GetSuperuserName(self.ConfigObj)
+	err = acl_manager.SetPolicy(self.ConfigObj, principal, "reader", policy)
 	assert.NoError(self.T(), err)
 
 	{

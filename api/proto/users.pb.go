@@ -469,9 +469,15 @@ func (x *DeleteUserRequest) GetOrgs() []string {
 }
 
 type UserRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Org           string                 `protobuf:"bytes,2,opt,name=org,proto3" json:"org,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Org   string                 `protobuf:"bytes,2,opt,name=org,proto3" json:"org,omitempty"`
+	// Enrich the response with all the orgs the user has access to.
+	// Can be:
+	// - all - shows all the orgs the user has access to - if the user is an org admin the all the orgs.
+	// - direct - shows orgs the user has read_results in
+	// - "" empty string - does not enrich orgs
+	OrgEnrichment string `protobuf:"bytes,3,opt,name=org_enrichment,json=orgEnrichment,proto3" json:"org_enrichment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -516,6 +522,13 @@ func (x *UserRequest) GetName() string {
 func (x *UserRequest) GetOrg() string {
 	if x != nil {
 		return x.Org
+	}
+	return ""
+}
+
+func (x *UserRequest) GetOrgEnrichment() string {
+	if x != nil {
+		return x.OrgEnrichment
 	}
 	return ""
 }
@@ -1414,10 +1427,11 @@ const file_users_proto_rawDesc = "" +
 	"addNewUser\"\x91\x01\n" +
 	"\x11DeleteUserRequest\x12(\n" +
 	"\x04name\x18\x01 \x01(\tB\x14\xe2\xfc\xe3\xc4\x01\x0e\x12\fThe usernameR\x04name\x12R\n" +
-	"\x04orgs\x18\x02 \x03(\tB>\xe2\xfc\xe3\xc4\x018\x126The org IDs to remove this user (empty means all orgs)R\x04orgs\"3\n" +
+	"\x04orgs\x18\x02 \x03(\tB>\xe2\xfc\xe3\xc4\x018\x126The org IDs to remove this user (empty means all orgs)R\x04orgs\"Z\n" +
 	"\vUserRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
-	"\x03org\x18\x02 \x01(\tR\x03org\"\xae\x05\n" +
+	"\x03org\x18\x02 \x01(\tR\x03org\x12%\n" +
+	"\x0eorg_enrichment\x18\x03 \x01(\tR\rorgEnrichment\"\xae\x05\n" +
 	"\x16ApiUserInterfaceTraits\x125\n" +
 	"\vPermissions\x18\t \x01(\v2\x13.proto.ApiClientACLR\vPermissions\x12@\n" +
 	"\x0ecustomizations\x18\n" +

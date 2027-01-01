@@ -10,7 +10,8 @@ import Select from 'react-select';
 import T from '../i8n/i8n.jsx';
 import InputGroup from 'react-bootstrap/InputGroup';
 import Button from 'react-bootstrap/Button';
-
+import {CancelToken} from 'axios';
+import api from '../core/api-service.jsx';
 
 export default class OrgSelector extends Component {
     static propTypes = {
@@ -18,25 +19,42 @@ export default class OrgSelector extends Component {
         onChange: PropTypes.func,
     };
 
-    static contextType = UserConfig;
-
     state = {
         options: [],
+        orgs: [],
+    }
+
+    static contextType = UserConfig;
+
+    componentDidMount = () => {
+        this.source = CancelToken.source();
+        this.getOrgs();
+    }
+
+    componentWillUnmount() {
+        this.source.cancel();
+    }
+
+    getOrgs = ()=>{
+        let username = this.context.traits.username;
+        if(username) {
+            api.get("v1/GetUser/" + username, {
+                org_enrichment: "all",
+            }, this.source.token).then(response=>{
+                if (response && response.data) {
+                    this.setState({orgs: response.data.orgs || []});
+                };
+            });
+        }
     }
 
     render() {
-        // Check if the user has permissions to launch on different
-        // orgs at all.
-        let has_perm = this.context.traits &&
-            this.context.traits.Permissions &&
-            this.context.traits.Permissions.org_admin;
-
-        let orgs = this.context.traits && this.context.traits.orgs;
-        if (!has_perm || !orgs) {
+        let orgs = this.state.orgs || [];
+        if (!orgs) {
             return <></>;
         }
 
-        let options = _.map(this.context.traits.orgs, x=>{
+        let options = _.map(orgs, x=>{
             return {value: x.id, label: x.name,
                     isFixed: true, color: "#00B8D9"};
         });
