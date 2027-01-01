@@ -108,6 +108,7 @@ func NewACLManager(
 	root_acl_manager services.ACLManager) (*ACLManager, error) {
 	self := &ACLManager{
 		root_acl_manager: root_acl_manager,
+		root_config_obj:  root_config_obj,
 	}
 
 	refresh_duration := time.Duration(300 * time.Second)

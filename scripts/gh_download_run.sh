@@ -15,6 +15,7 @@ if [ -z "$failed_runs" ]; then
     exit 0
 fi
 
+rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
 for id in $failed_runs; do
@@ -22,3 +23,6 @@ for id in $failed_runs; do
     echo "Downloading artifacts matching '${ARTIFACT_PATTERN}' to $RUN_DIR..."
     gh run download "$id" -R "$REPO" --pattern "$ARTIFACT_PATTERN" --dir "$RUN_DIR" || echo "No matching artifacts found for Run ID: $id"
 done
+
+mv artifact-golden/server/testcases/* artifacts/testdata/server/testcases/
+mv artifact-golden/windows/* artifacts/testdata/windows/
