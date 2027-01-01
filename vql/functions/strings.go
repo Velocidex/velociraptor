@@ -109,17 +109,26 @@ func (self *SubStrFunction) Call(ctx context.Context,
 		return nil
 	}
 
-	counter, start_index := 0, 0
+	// Walk the string counting runes but slicing by byte offset, so that
+	// non-UTF8 (binary) data is not corrupted. A Start or End past the last
+	// rune defaults to the end of the string, so a start at or past the end
+	// yields an empty string instead of the whole string.
+	counter := 0
+	start_index, end_index := len(arg.Str), len(arg.Str)
 	for i := range arg.Str {
 		if counter == arg.Start {
 			start_index = i
 		}
 		if counter == arg.End {
-			return arg.Str[start_index:i]
+			end_index = i
+			break
 		}
 		counter++
 	}
-	return arg.Str[start_index:]
+	if start_index > end_index {
+		start_index = end_index
+	}
+	return arg.Str[start_index:end_index]
 }
 
 func (self *SubStrFunction) Info(scope vfilter.Scope, type_map *vfilter.TypeMap) *vfilter.FunctionInfo {
