@@ -1,0 +1,24 @@
+Query: LET _ <= mock(plugin='watch_syslog', results=[
+  dict(Line='Dec 30 10:11:10 host1 sshd[1233]: Failed password for root from 192.0.2.10 port 51120 ssh2'),
+  dict(Line='Dec 30 10:11:12 host1 sshd[1234]: Accepted password for root from 192.0.2.10 port 51122 ssh2'),
+  dict(Line='Dec 30 10:12:30 host1 sshd[1240]: Accepted publickey for admin from 2001:db8::10 port 51130 ssh2: ED25519 SHA256:abcdef')])
+
+Output: []
+
+# Time is left out because syslog lines have no year.
+Query: SELECT User, Method, SourceIP, Pid FROM Artifact.Linux.Events.SSHLogin()
+Output: [
+ {
+  "User": "root",
+  "Method": "password",
+  "SourceIP": "192.0.2.10",
+  "Pid": "1234"
+ },
+ {
+  "User": "admin",
+  "Method": "publickey",
+  "SourceIP": "2001:db8::10",
+  "Pid": "1240"
+ }
+]
+

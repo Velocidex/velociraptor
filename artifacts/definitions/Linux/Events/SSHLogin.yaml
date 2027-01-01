@@ -27,6 +27,6 @@ sources:
       SELECT timestamp(string=Event.timestamp) AS Time,
               Event.user AS User,
               Event.method AS Method,
-              Event.IP AS SourceIP,
+              Event.ip AS SourceIP,
               Event.pid AS Pid
         FROM success_login
