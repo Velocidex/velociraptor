@@ -1,0 +1,24 @@
+Queries:
+  - |
+    LET MockFiles <= SELECT
+        srcDir + "/artifacts/testdata/files/" + Name AS OSPath,
+        Name, 1000 AS Size, FALSE AS IsDir, FALSE AS IsLink,
+        timestamp(epoch=Time) AS Mtime, timestamp(epoch=Time) AS Atime,
+        timestamp(epoch=Time) AS Ctime, timestamp(epoch=Time) AS Btime
+      FROM foreach(row=[
+        dict(Name="old.exe", Time=1577836800),
+        dict(Name="new.exe", Time=1704067200)
+      ])
+  - LET _ <= mock(plugin="glob", results=MockFiles)
+  - LET _ <= mock(function="hash", results=dict(MD5="aaaa"))
+  - LET _ <= mock(function="read_file", results="MZ")
+
+# Each date can be given on its own, or both together.
+  - SELECT Name FROM Artifact.Generic.Detection.HashHunter(MD5List="aaaa", DateBefore="2022-01-01")
+  - SELECT Name FROM Artifact.Generic.Detection.HashHunter(MD5List="aaaa", DateAfter="2022-01-01")
+  - SELECT Name FROM Artifact.Generic.Detection.HashHunter(MD5List="aaaa", DateAfter="2019-01-01", DateBefore="2022-01-01")
+  - SELECT File.Name AS Name FROM Artifact.Windows.Detection.BinaryHunter(DateBefore="2022-01-01")
+  - SELECT File.Name AS Name FROM Artifact.Windows.Detection.BinaryHunter(DateAfter="2022-01-01")
+
+# The Authenticode whitelist removes matching files.
+  - SELECT File.Name AS Name FROM Artifact.Windows.Detection.BinaryHunter(AuthenticodeWhitelistRegex=".")

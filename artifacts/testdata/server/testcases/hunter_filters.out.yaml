@@ -1,0 +1,61 @@
+Query: LET MockFiles <= SELECT
+    srcDir + "/artifacts/testdata/files/" + Name AS OSPath,
+    Name, 1000 AS Size, FALSE AS IsDir, FALSE AS IsLink,
+    timestamp(epoch=Time) AS Mtime, timestamp(epoch=Time) AS Atime,
+    timestamp(epoch=Time) AS Ctime, timestamp(epoch=Time) AS Btime
+  FROM foreach(row=[
+    dict(Name="old.exe", Time=1577836800),
+    dict(Name="new.exe", Time=1704067200)
+  ])
+
+Output: []
+
+Query: LET _ <= mock(plugin="glob", results=MockFiles)
+Output: []
+
+Query: LET _ <= mock(function="hash", results=dict(MD5="aaaa"))
+Output: []
+
+Query: LET _ <= mock(function="read_file", results="MZ")
+Output: []
+
+# Each date can be given on its own, or both together.
+Query: SELECT Name FROM Artifact.Generic.Detection.HashHunter(MD5List="aaaa", DateBefore="2022-01-01")
+Output: [
+ {
+  "Name": "old.exe"
+ }
+]
+
+Query: SELECT Name FROM Artifact.Generic.Detection.HashHunter(MD5List="aaaa", DateAfter="2022-01-01")
+Output: [
+ {
+  "Name": "new.exe"
+ }
+]
+
+Query: SELECT Name FROM Artifact.Generic.Detection.HashHunter(MD5List="aaaa", DateAfter="2019-01-01", DateBefore="2022-01-01")
+Output: [
+ {
+  "Name": "old.exe"
+ }
+]
+
+Query: SELECT File.Name AS Name FROM Artifact.Windows.Detection.BinaryHunter(DateBefore="2022-01-01")
+Output: [
+ {
+  "Name": "old.exe"
+ }
+]
+
+Query: SELECT File.Name AS Name FROM Artifact.Windows.Detection.BinaryHunter(DateAfter="2022-01-01")
+Output: [
+ {
+  "Name": "new.exe"
+ }
+]
+
+# The Authenticode whitelist removes matching files.
+Query: SELECT File.Name AS Name FROM Artifact.Windows.Detection.BinaryHunter(AuthenticodeWhitelistRegex=".")
+Output: []
+
