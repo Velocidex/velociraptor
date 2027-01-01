@@ -1,0 +1,5 @@
+Queries:
+  # The kernel leaves only two spaces after a 15 character IP address.
+  - SELECT *
+    FROM Artifact.Linux.Proc.Arp(
+      ProcNetArp=srcDir + '/artifacts/testdata/files/linux/proc_net_arp.txt')
