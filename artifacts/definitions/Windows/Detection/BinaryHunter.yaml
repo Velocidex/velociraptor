@@ -104,7 +104,7 @@ sources:
             else={ SELECT * FROM  if(condition=DateBefore,
                 then={
                     SELECT OSPath, Name, Size,Mtime,Atime,Ctime,Btime
-                    FROM glob(globs=OSPath,accessor=Accessor)
+                    FROM glob(globs=TargetGlob,accessor=Accessor)
                     WHERE NOT IsDir AND NOT IsLink
                         AND Size > SizeMin AND Size < SizeMax
                         AND ( Mtime < DateBefore OR Ctime < DateBefore OR Btime < DateBefore )
@@ -140,7 +140,7 @@ sources:
       FROM find_files
       WHERE
         serialize(item=Authenticode) =~ AuthenticodeRegex
-        AND NOT if(condition=WhitelistRegex,
+        AND NOT if(condition=AuthenticodeWhitelistRegex,
             then= serialize(item=Authenticode) =~ AuthenticodeWhitelistRegex,
             else= False)
         AND serialize(item=PE) =~ PEInformationRegex

@@ -74,7 +74,7 @@ sources:
             else={ SELECT * FROM  if(condition=DateBefore,
                 then={
                     SELECT OSPath, Name, Size,Mtime,Atime,Ctime,Btime
-                    FROM glob(globs=OSPath,accessor=Accessor)
+                    FROM glob(globs=TargetGlob,accessor=Accessor)
                     WHERE NOT IsDir AND NOT IsLink
                         AND Size > SizeMin AND Size < SizeMax
                         AND ( Mtime < DateBefore OR Ctime < DateBefore OR Btime < DateBefore )
