@@ -421,7 +421,7 @@ func (self *Loader) WithApiLoader(filename string) *Loader {
 func (self *Loader) WithEnvApiLoader(env_var string) *Loader {
 	self = self.Copy()
 	self.loaders = append(self.loaders, loaderFunction{
-		name: "WithApiLoader",
+		name: "WithEnvApiLoader",
 		loader_func: func(self *Loader) (*config_proto.Config, error) {
 			env_config := os.Getenv(env_var)
 			if env_config != "" {
@@ -432,6 +432,11 @@ func (self *Loader) WithEnvApiLoader(env_var string) *Loader {
 						fmt.Errorf("EnvApiLoader: %w", err),
 					}
 				}
+				self.Log("Loaded api config from %v (User %v - %v)",
+					env_config,
+					result.ApiConfig.Name,
+					result.ApiConfig.ClientCertFingerprint)
+				return result, nil
 			}
 			return nil, fmt.Errorf("Env var %v is not set", env_var)
 		}})
