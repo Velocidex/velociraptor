@@ -25,11 +25,13 @@ sources:
       // Remove the part after the :: for the IPv6 address
       LET _GetIP6Part(X) = regex_replace(source=X, re="::.+", replace="")
 
-      // Insert a : between each 4 digits - IPv6 addresses look like
+      // The kernel prints the address as four 32 bit words in host
+      // byte order, so reverse the bytes of each word (little endian)
+      // and insert a : between each 4 digits - IPv6 addresses look like
       // 0000:0000:0000:0000:0000:0000:0000:0000
       LET ParseIP6(addr) = ip(parse=_GetIP6Part(
-                                X=regex_replace(re="(....)",
-                                                replace="$1:",
+                                X=regex_replace(re="(..)(..)(..)(..)",
+                                                replace="$4$3:$2$1:",
                                                 source=addr)))
 
       // Extract the first 4 hex digits in reverse order
