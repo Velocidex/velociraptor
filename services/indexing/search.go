@@ -281,50 +281,16 @@ func (self *Indexer) searchClientIndex(
 		return hits, nil
 	}
 
-	// Microseconds
-	now := uint64(time.Now().UnixNano() / 1000)
-	seen := make(map[string]bool)
-	result := &api_proto.SearchClientsResponse{}
-	total_count := uint64(0)
-
-	client_info_manager, err := services.GetClientInfoManager(config_obj)
+	client_ids, err := self.searchClientIds(
+		ctx, config_obj, in.Query, in.Filter)
 	if err != nil {
 		return nil, err
 	}
 
-	scope := vql_subsystem.MakeScope()
-	prefix, filter := splitSearchTermIntoPrefixAndFilter(scope, in.Query)
-	for hit := range self.SearchIndexWithPrefix(ctx, config_obj, prefix) {
-		if hit == nil {
-			continue
-		}
+	result := &api_proto.SearchClientsResponse{}
+	total_count := uint64(0)
 
-		if filter != nil && !filter.MatchString(hit.Term) {
-			continue
-		}
-		client_id := hit.Entity
-
-		// Uniquify the client ID
-		_, pres := seen[client_id]
-		if pres {
-			continue
-		}
-		seen[client_id] = true
-
-		// Skip clients that are offline
-		if in.Filter == api_proto.SearchClientsRequest_ONLINE {
-			stats, err := client_info_manager.GetStats(ctx, client_id)
-			if err != nil {
-				continue
-			}
-
-			// SKip clients that are too old
-			if now > stats.Ping &&
-				now-stats.Ping > 1000000*60*15 {
-				continue
-			}
-		}
-
+	for _, client_id := range client_ids {
 		total_count++
 		if uint64(total_count) < in.Offset {
 			continue
@@ -344,6 +310,65 @@ func (self *Indexer) searchClientIndex(
 	result.Total = total_count
 	result.SearchTerm = in
 	return result, nil
+}
+
+// Return the IDs of the clients matching a single indexed search
+// term, in index order and without duplicates. Callers that combine
+// several terms need the full ID sets to count a client that matches
+// more than one term only once.
+func (self *Indexer) searchClientIds(
+	ctx context.Context,
+	config_obj *config_proto.Config,
+	query string,
+	filter api_proto.SearchClientsRequest_Filters) ([]string, error) {
+
+	// Microseconds
+	now := uint64(time.Now().UnixNano() / 1000)
+	seen := make(map[string]bool)
+	client_ids := []string{}
+
+	client_info_manager, err := services.GetClientInfoManager(config_obj)
+	if err != nil {
+		return nil, err
+	}
+
+	scope := vql_subsystem.MakeScope()
+	prefix, term_filter := splitSearchTermIntoPrefixAndFilter(scope, query)
+	for hit := range self.SearchIndexWithPrefix(ctx, config_obj, prefix) {
+		if hit == nil {
+			continue
+		}
+
+		if term_filter != nil && !term_filter.MatchString(hit.Term) {
+			continue
+		}
+		client_id := hit.Entity
+
+		// Uniquify the client ID
+		_, pres := seen[client_id]
+		if pres {
+			continue
+		}
+		seen[client_id] = true
+
+		// Skip clients that are offline
+		if filter == api_proto.SearchClientsRequest_ONLINE {
+			stats, err := client_info_manager.GetStats(ctx, client_id)
+			if err != nil {
+				continue
+			}
+
+			// Skip clients that are too old
+			if now > stats.Ping &&
+				now-stats.Ping > 1000000*60*15 {
+				continue
+			}
+		}
+
+		client_ids = append(client_ids, client_id)
+	}
+
+	return client_ids, nil
 }
 
 // Return only clients that are unlabeled.
@@ -500,17 +525,15 @@ func (self *Indexer) searchClientIndexNameOnly(
 }
 
 // Free form search term, try to fill in as many suggestions as
-// possible.
+// possible. A bare term matches clients by hostname and by label, so
+// a client can match both ways: it is returned once and counted once
+// in the total.
 func (self *Indexer) searchVerbs(ctx context.Context,
 	config_obj *config_proto.Config,
 	in *api_proto.SearchClientsRequest,
 	limit uint64) (*api_proto.SearchClientsResponse, error) {
 
-	total := uint64(0)
 	terms := []string{}
-
-	// Dedup by client id
-	items := ordereddict.NewDict()
 
 	term := strings.ToLower(in.Query)
 	for _, verb := range self.getVerbs() {
@@ -519,46 +542,138 @@ func (self *Indexer) searchVerbs(ctx context.Context,
 		}
 	}
 
-	// Not a verb maybe a hostname
-	if uint64(len(terms)) < in.Limit {
-		res, err := self.searchClientIndex(ctx, config_obj,
-			&api_proto.SearchClientsRequest{
-				NameOnly: in.NameOnly,
-				Offset:   in.Offset,
-				Query:    "host:" + in.Query,
-				Limit:    in.Limit,
-				Filter:   in.Filter,
-			}, limit)
-		if err == nil {
-			terms = append(terms, res.Names...)
-			for _, i := range res.Items {
-				items.Update(i.ClientId, i)
+	if in.NameOnly {
+		return self.searchVerbsNameOnly(ctx, config_obj, in, limit, terms)
+	}
+
+	result := &api_proto.SearchClientsResponse{
+		Names:      terms,
+		SearchTerm: in,
+	}
+
+	// The verb suggestions already fill the page.
+	if uint64(len(terms)) >= limit {
+		return result, nil
+	}
+
+	// Collect the matching client IDs from both searches first, so
+	// the total and the paging below are over distinct clients
+	// instead of over the sum of the two searches.
+	seen := make(map[string]bool)
+	client_ids := []string{}
+	for _, query := range []string{
+		"host:" + in.Query,
+		"label:" + in.Query,
+	} {
+		ids, err := self.searchClientIds(
+			ctx, config_obj, query, in.Filter)
+		if err != nil {
+			continue
+		}
+
+		for _, client_id := range ids {
+			if seen[client_id] {
+				continue
 			}
-			total += res.Total
+			seen[client_id] = true
+			client_ids = append(client_ids, client_id)
 		}
 	}
 
-	if uint64(len(terms)) < in.Limit {
+	result.Total = uint64(len(client_ids))
+
+	// When sorting we need to see all the hits before we can page
+	// them, otherwise only fetch the page we need.
+	page_ids := client_ids
+	if in.Sort == api_proto.SearchClientsRequest_UNSORTED {
+		page_ids = pageClientIds(client_ids, in.Offset, limit)
+	}
+
+	for _, client_id := range page_ids {
+		api_client, err := self.FastGetApiClient(
+			ctx, self.config_obj, client_id)
+		if err != nil {
+			result.Total--
+			continue
+		}
+
+		result.Items = append(result.Items, api_client)
+	}
+
+	if in.Sort != api_proto.SearchClientsRequest_UNSORTED {
+		sort.Slice(result.Items, func(x, y int) bool {
+			x_hostname := getHostname(result.Items[x])
+			y_hostname := getHostname(result.Items[y])
+			if in.Sort == api_proto.SearchClientsRequest_SORT_DOWN {
+				return x_hostname > y_hostname
+			}
+			return x_hostname < y_hostname
+		})
+
+		if in.Offset >= uint64(len(result.Items)) {
+			result.Items = nil
+			return result, nil
+		}
+
+		result.Items = result.Items[in.Offset:]
+		if limit < uint64(len(result.Items)) {
+			result.Items = result.Items[:limit]
+		}
+	}
+
+	return result, nil
+}
+
+// Return the page of client IDs starting at offset.
+func pageClientIds(client_ids []string, offset, limit uint64) []string {
+	if offset >= uint64(len(client_ids)) {
+		return nil
+	}
+
+	client_ids = client_ids[offset:]
+	if limit < uint64(len(client_ids)) {
+		client_ids = client_ids[:limit]
+	}
+	return client_ids
+}
+
+// Name only searches are used for the suggestion box completions: a
+// bare term suggests matching hostnames and labels.
+func (self *Indexer) searchVerbsNameOnly(ctx context.Context,
+	config_obj *config_proto.Config,
+	in *api_proto.SearchClientsRequest,
+	limit uint64,
+	terms []string) (*api_proto.SearchClientsResponse, error) {
+
+	// Dedup by client id
+	items := ordereddict.NewDict()
+
+	for _, query := range []string{
+		"host:" + in.Query,
+		"label:" + in.Query,
+	} {
+		if uint64(len(terms)) >= limit {
+			break
+		}
+
 		res, err := self.searchClientIndex(ctx, config_obj,
 			&api_proto.SearchClientsRequest{
-				NameOnly: in.NameOnly,
+				NameOnly: true,
 				Offset:   in.Offset,
-				Query:    "label:" + in.Query,
-				Filter:   in.Filter,
+				Query:    query,
 				Limit:    in.Limit,
+				Filter:   in.Filter,
 			}, limit)
 		if err == nil {
 			terms = append(terms, res.Names...)
 			for _, i := range res.Items {
 				items.Update(i.ClientId, i)
 			}
-			total += res.Total
 		}
 	}
 
 	res := &api_proto.SearchClientsResponse{
 		Names:      terms,
-		Total:      total,
 		SearchTerm: in,
 	}
 
