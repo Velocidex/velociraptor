@@ -1,0 +1,40 @@
+# The kernel prints IPv6 addresses as four 32 bit words in host byte order.
+Query: LET _ <= mock(plugin='info', results=[dict(OS='linux')])
+
+Output: []
+
+Query: LET _ <= mock(plugin='split_records', results=[
+  dict(sl='0:', local_address='B80D0120000000000000000001000000:01BB',
+       rem_address='B80D0120000000000000000002000000:C350', st='01', uid='0', inode='1'),
+  dict(sl='1:', local_address='00000000000000000000000001000000:0019',
+       rem_address='00000000000000000000000000000000:0000', st='0A', uid='0', inode='2'),
+  dict(sl='2:', local_address='0000000000000000FFFF00000100007F:1F90',
+       rem_address='0000000000000000FFFF00000100007F:C351', st='01', uid='0', inode='3')])
+
+Output: []
+
+Query: SELECT State, LocalAddr, LocalPort, RemoteAddr, RemotePort FROM Artifact.Linux.Network.Netstat() WHERE Type = 'TCP6'
+Output: [
+ {
+  "State": "Established",
+  "LocalAddr": "2001:db8::1",
+  "LocalPort": 443,
+  "RemoteAddr": "2001:db8::2",
+  "RemotePort": 50000
+ },
+ {
+  "State": "Listening",
+  "LocalAddr": "::1",
+  "LocalPort": 25,
+  "RemoteAddr": "::",
+  "RemotePort": 0
+ },
+ {
+  "State": "Established",
+  "LocalAddr": "127.0.0.1",
+  "LocalPort": 8080,
+  "RemoteAddr": "127.0.0.1",
+  "RemotePort": 50001
+ }
+]
+
