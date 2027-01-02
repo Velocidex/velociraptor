@@ -70,9 +70,9 @@ Output: [
    "Type": "socket",
    "Inode": "15440305"
   },
-  "LocalAddr": "::ffff:0:100:7f",
+  "LocalAddr": "127.0.0.1",
   "LocalPort": 8000,
-  "RemoteAddr": "::ffff:0:b01:a8c0",
+  "RemoteAddr": "192.168.1.11",
   "RemotePort": 56630,
   "_Source": "Linux.Network.Netstat/TCP6"
  }
